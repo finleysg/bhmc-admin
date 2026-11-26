@@ -45,6 +45,12 @@ import { SlotSetupService } from "./setup/slot-setup.service"
 		SlotSetupRepository,
 		SlotSetupService,
 	],
-	exports: [EventsRepository, EventsService],
+	exports: [
+		EventsRepository,
+		EventsService,
+		EventSetupService,
+		SeasonFeeChangeService,
+		SeasonRollForwardService,
+	],
 })
 export class EventsModule {}

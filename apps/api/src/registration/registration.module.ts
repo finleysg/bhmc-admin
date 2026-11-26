@@ -71,6 +71,7 @@ import {
 		ChangeLogRepository,
 		ChangeLogService,
 		CleanupService,
+		InspectorService,
 		PaymentsService,
 		PlayerService,
 		RefundService,

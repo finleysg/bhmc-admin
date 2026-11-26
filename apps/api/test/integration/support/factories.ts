@@ -10,8 +10,13 @@ import {
 	ADMIN_ROLE_GROUPS,
 } from "@repo/domain/types"
 
+import { pbkdf2Sync } from "crypto"
+import { inArray } from "drizzle-orm"
+
 import {
+	authGroup,
 	authUser,
+	authUserGroups,
 	course,
 	event,
 	eventCourses,
@@ -33,18 +38,26 @@ export interface TestUser extends DjangoUser {
 	playerId: number
 }
 
+/** A Django-format password hash (pbkdf2_sha256, few iterations to keep tests fast). */
+export function djangoPassword(password: string): string {
+	const salt = "integrationsalt"
+	const hash = pbkdf2Sync(password, salt, 1000, 32, "sha256").toString("base64")
+	return `pbkdf2_sha256$1000$${salt}$${hash}`
+}
+
 /**
- * Creates an auth_user and its player. `roles` become the user's groups as
- * returned by the (faked) Django token check.
+ * Creates an auth_user and its player. `roles` become the user's groups, both in
+ * auth_user_groups and as returned by the (faked) Django token check. Without a
+ * `password` the user has Django's unusable password.
  */
 export async function createUser(
-	options: { roles?: AdminRole[]; superuser?: boolean; staff?: boolean } = {},
+	options: { roles?: AdminRole[]; superuser?: boolean; staff?: boolean; password?: string } = {},
 ): Promise<TestUser> {
 	const n = next()
 	const email = `user${n}@example.com`
 	const db = testDb()
 	const [userRow] = await db.insert(authUser).values({
-		password: "!",
+		password: options.password ? djangoPassword(options.password) : "!",
 		isSuperuser: options.superuser ? 1 : 0,
 		username: email,
 		firstName: "Test",
@@ -54,6 +67,13 @@ export async function createUser(
 		isActive: 1,
 		dateJoined: now(),
 	})
+	const groupNames = (options.roles ?? []).map((role) => ADMIN_ROLE_GROUPS[role])
+	if (groupNames.length > 0) {
+		const groups = await db.select().from(authGroup).where(inArray(authGroup.name, groupNames))
+		await db
+			.insert(authUserGroups)
+			.values(groups.map((g) => ({ userId: userRow.insertId, groupId: g.id })))
+	}
 	const [playerRow] = await db.insert(player).values({
 		firstName: "Test",
 		lastName: `User${n}`,
@@ -74,7 +94,7 @@ export async function createUser(
 		ghin: null,
 		birthDate: null,
 		playerId: playerRow.insertId,
-		groups: (options.roles ?? []).map((role) => ADMIN_ROLE_GROUPS[role]),
+		groups: groupNames,
 	}
 }
 

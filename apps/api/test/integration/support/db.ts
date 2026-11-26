@@ -53,6 +53,9 @@ const RESET_TABLES = [
 	"courses_course",
 	"core_adminauditentry",
 	"core_adminsetting",
+	"core_oauthtoken",
+	"core_oauthauthorizationcode",
+	"core_oauthclient",
 	"auth_user_groups",
 	"auth_user",
 ]

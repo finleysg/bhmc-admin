@@ -4,8 +4,6 @@ import type { EventReadiness, ReadinessSummary } from "@repo/domain/types"
 
 import {
 	adminAuditEntry,
-	authGroup,
-	authUserGroups,
 	eventCourses,
 	eventFee,
 	eventSession,
@@ -349,13 +347,7 @@ describe("readiness", () => {
 				signupStart: mysql(later),
 			})
 
-			// Alerts go to members of the Event Admin group.
-			const [group] = await testDb()
-				.select()
-				.from(authGroup)
-				.where(eq(authGroup.name, "Event Admin"))
-			await testDb().insert(authUserGroups).values({ userId: eventAdmin.id, groupId: group.id })
-
+			// Alerts go to members of the Event Admin group (eventAdmin is one).
 			const res = await t.http(eventAdmin).get("/alerts/preview")
 
 			expect(res.status).toBe(200)

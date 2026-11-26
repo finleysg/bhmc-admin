@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Golf tournament management system for Bunker Hills Men's Club (BHMC). This monorepo contains the admin API, admin web dashboard, public-facing Next.js site (bhmc.org), and the `bhmc` admin CLI (`apps/cli`). It complements a separate Django backend (data.bhmc.org) that owns the database schema.
+Golf tournament management system for Bunker Hills Men's Club (BHMC). This monorepo contains the admin API, admin web dashboard, public-facing Next.js site (bhmc.org), the `bhmc` admin CLI (`apps/cli`), and an MCP server on the API for agents (`apps/api/src/mcp`). It complements a separate Django backend (data.bhmc.org) that owns the database schema.
 
 ## Code Style
 

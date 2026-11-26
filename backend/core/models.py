@@ -101,7 +101,7 @@ class AdminAuditEntry(models.Model):
     fields only. Entries are never updated or deleted.
     """
 
-    CLIENT_CHOICES = (("ui", "Admin UI"), ("cli", "CLI"))
+    CLIENT_CHOICES = (("ui", "Admin UI"), ("cli", "CLI"), ("mcp", "MCP"))
 
     created_at = models.DateTimeField(verbose_name="When", auto_now_add=True)
     actor = models.ForeignKey(verbose_name="Who", to=settings.AUTH_USER_MODEL, on_delete=DO_NOTHING)
@@ -166,3 +166,61 @@ class ReadinessDismissal(models.Model):
 
     def __str__(self):
         return f"{self.event_id} {self.code} {self.subject}"
+
+
+class OAuthClient(models.Model):
+    """
+    An OAuth client (an MCP client such as claude.ai or Claude Code) registered with the
+    NestJS API through dynamic client registration. Written only by the NestJS API.
+    """
+
+    client_id = models.CharField(verbose_name="Client id", max_length=64, unique=True)
+    client_name = models.CharField(verbose_name="Name", max_length=200, blank=True, default="")
+    redirect_uris = models.JSONField(verbose_name="Redirect URIs")
+    created_at = models.DateTimeField(verbose_name="Created at")
+
+    def __str__(self):
+        return self.client_name or self.client_id
+
+
+class OAuthAuthorizationCode(models.Model):
+    """A single-use OAuth authorization code (stored hashed), issued after sign-in."""
+
+    code_hash = models.CharField(verbose_name="Code hash", max_length=64, unique=True)
+    client = models.ForeignKey(verbose_name="Client", to=OAuthClient, on_delete=CASCADE)
+    user = models.ForeignKey(verbose_name="User", to=settings.AUTH_USER_MODEL, on_delete=CASCADE)
+    code_challenge = models.CharField(verbose_name="Code challenge", max_length=128)
+    redirect_uri = models.CharField(verbose_name="Redirect URI", max_length=500)
+    resource = models.CharField(verbose_name="Resource", max_length=500, blank=True, default="")
+    expires_at = models.DateTimeField(verbose_name="Expires at")
+    used_at = models.DateTimeField(verbose_name="Used at", null=True, blank=True)
+
+    def __str__(self):
+        return f"{self.client_id} {self.user_id} {self.expires_at}"
+
+
+class OAuthToken(models.Model):
+    """
+    An OAuth access/refresh token pair (stored hashed) issued by the NestJS API. Refreshing
+    revokes the pair and issues a new one in the same family; presenting a revoked refresh
+    token revokes the whole family.
+    """
+
+    access_token_hash = models.CharField(
+        verbose_name="Access token hash", max_length=64, unique=True
+    )
+    refresh_token_hash = models.CharField(
+        verbose_name="Refresh token hash", max_length=64, unique=True
+    )
+    client = models.ForeignKey(verbose_name="Client", to=OAuthClient, on_delete=CASCADE)
+    user = models.ForeignKey(verbose_name="User", to=settings.AUTH_USER_MODEL, on_delete=CASCADE)
+    family_id = models.CharField(verbose_name="Family", max_length=36, db_index=True)
+    resource = models.CharField(verbose_name="Resource", max_length=500, blank=True, default="")
+    access_expires_at = models.DateTimeField(verbose_name="Access expires at")
+    refresh_expires_at = models.DateTimeField(verbose_name="Refresh expires at")
+    created_at = models.DateTimeField(verbose_name="Created at")
+    last_used_at = models.DateTimeField(verbose_name="Last used at", null=True, blank=True)
+    revoked_at = models.DateTimeField(verbose_name="Revoked at", null=True, blank=True)
+
+    def __str__(self):
+        return f"{self.client_id} {self.user_id} {self.created_at}"

@@ -1,7 +1,7 @@
 /** Who made an administrative change, and from which client. */
 export interface AuditContext {
 	actorId: number
-	client: "ui" | "cli"
+	client: "ui" | "cli" | "mcp"
 }
 
 /** Changed fields only: { field: { before, after } }. */

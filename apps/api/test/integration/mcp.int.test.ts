@@ -1,0 +1,285 @@
+import { createHash, randomBytes } from "crypto"
+import { eq } from "drizzle-orm"
+import request from "supertest"
+import type { App } from "supertest/types"
+
+import { adminAuditEntry, eventFee, feeType } from "../../src/database"
+import { createTestApp, TestApp } from "./support/app"
+import { closeTestDb, resetDb, testDb } from "./support/db"
+import { createEvent, createUser, TestUser } from "./support/factories"
+
+const REDIRECT = "https://claude.ai/api/mcp/auth_callback"
+const PASSWORD = "fairway-2027"
+
+interface Tokens {
+	access_token: string
+	refresh_token: string
+	token_type: string
+	expires_in: number
+}
+
+/** Parses a JSON-RPC response sent as JSON or as a server-sent event. */
+function rpcBody(res: request.Response): { result?: unknown; error?: { message: string } } {
+	const text = res.text
+	if (res.headers["content-type"]?.includes("text/event-stream")) {
+		const data = text
+			.split("\n")
+			.filter((line) => line.startsWith("data: "))
+			.map((line) => line.slice(6))
+			.join("")
+		return JSON.parse(data) as { result?: unknown }
+	}
+	return JSON.parse(text) as { result?: unknown }
+}
+
+describe("MCP over OAuth", () => {
+	let t: TestApp
+	let server: ReturnType<typeof request>
+
+	beforeAll(async () => {
+		t = await createTestApp()
+		server = request(t.app.getHttpServer() as App)
+	})
+
+	beforeEach(async () => {
+		await resetDb()
+	})
+
+	afterAll(async () => {
+		await t.close()
+		await closeTestDb()
+	})
+
+	/** Registers a client and runs the authorization code flow with PKCE for the user. */
+	async function connect(user: TestUser, password = PASSWORD) {
+		const reg = await server
+			.post("/oauth/register")
+			.send({ redirect_uris: [REDIRECT], client_name: "Claude" })
+		expect(reg.status).toBe(201)
+		const clientId = (reg.body as { client_id: string }).client_id
+
+		const verifier = randomBytes(32).toString("base64url")
+		const challenge = createHash("sha256").update(verifier).digest("base64url")
+		const page = await server.get("/oauth/authorize").query({
+			response_type: "code",
+			client_id: clientId,
+			redirect_uri: REDIRECT,
+			code_challenge: challenge,
+			code_challenge_method: "S256",
+			state: "s1",
+			resource: "https://api.test/mcp",
+		})
+		expect(page.status).toBe(200)
+		expect(page.text).toContain("Claude")
+		const signed = /name="request" value="([^"]+)"/.exec(page.text)![1]
+
+		const signIn = await server
+			.post("/oauth/authorize")
+			.type("form")
+			.send({ request: signed, email: user.email, password })
+		return { clientId, verifier, signIn }
+	}
+
+	async function tokensFor(user: TestUser): Promise<{ clientId: string; tokens: Tokens }> {
+		const { clientId, verifier, signIn } = await connect(user)
+		expect(signIn.status).toBe(302)
+		const location = new URL(signIn.headers.location)
+		expect(`${location.origin}${location.pathname}`).toBe(REDIRECT)
+		expect(location.searchParams.get("state")).toBe("s1")
+
+		const res = await server
+			.post("/oauth/token")
+			.type("form")
+			.send({
+				grant_type: "authorization_code",
+				code: location.searchParams.get("code"),
+				code_verifier: verifier,
+				client_id: clientId,
+				redirect_uri: REDIRECT,
+				resource: "https://api.test/mcp",
+			})
+		expect(res.status).toBe(200)
+		return { clientId, tokens: res.body as Tokens }
+	}
+
+	let rpcId = 0
+	function mcp(token: string | undefined, method: string, params: object = {}) {
+		const req = server
+			.post("/mcp")
+			.set("Accept", "application/json, text/event-stream")
+			.set("Content-Type", "application/json")
+		if (token) req.set("Authorization", `Bearer ${token}`)
+		return req.send({ jsonrpc: "2.0", id: ++rpcId, method, params })
+	}
+
+	async function toolNames(token: string): Promise<string[]> {
+		const res = await mcp(token, "tools/list")
+		expect(res.status).toBe(200)
+		return (rpcBody(res).result as { tools: { name: string }[] }).tools.map((x) => x.name)
+	}
+
+	async function callTool(token: string, name: string, args: object) {
+		const res = await mcp(token, "tools/call", { name, arguments: args })
+		expect(res.status).toBe(200)
+		const result = rpcBody(res).result as { isError?: boolean; content: { text: string }[] }
+		return { isError: result.isError ?? false, text: result.content[0].text }
+	}
+
+	it("publishes discovery documents for the resource and the authorization server", async () => {
+		const resource = await server.get("/.well-known/oauth-protected-resource/mcp")
+		expect(resource.body).toMatchObject({
+			resource: "https://api.test/mcp",
+			authorization_servers: ["https://api.test"],
+		})
+		const as = await server.get("/.well-known/oauth-authorization-server")
+		expect(as.body).toMatchObject({
+			issuer: "https://api.test",
+			token_endpoint: "https://api.test/oauth/token",
+			registration_endpoint: "https://api.test/oauth/register",
+			code_challenge_methods_supported: ["S256"],
+		})
+	})
+
+	it("challenges an MCP request without a token with the resource metadata URL", async () => {
+		const res = await mcp(undefined, "tools/list")
+		expect(res.status).toBe(401)
+		expect(res.headers["www-authenticate"]).toBe(
+			'Bearer resource_metadata="https://api.test/.well-known/oauth-protected-resource/mcp"',
+		)
+	})
+
+	it("refuses to register a redirect URI outside the allowlist", async () => {
+		const res = await server
+			.post("/oauth/register")
+			.send({ redirect_uris: ["https://evil.example/cb"] })
+		expect(res.status).toBe(400)
+		expect(res.body).toMatchObject({ error: "invalid_redirect_uri" })
+	})
+
+	it("signs in an Event Admin and offers them the event tools", async () => {
+		const user = await createUser({ roles: ["event-admin"], password: PASSWORD })
+		const { tokens } = await tokensFor(user)
+
+		const init = await mcp(tokens.access_token, "initialize", {
+			protocolVersion: "2025-06-18",
+			capabilities: {},
+			clientInfo: { name: "test", version: "1" },
+		})
+		expect(init.status).toBe(200)
+		expect(rpcBody(init).result).toMatchObject({ serverInfo: { name: "bhmc-admin" } })
+
+		expect(await toolNames(tokens.access_token)).toEqual(
+			expect.arrayContaining([
+				"whoami",
+				"get_event_readiness",
+				"change_season_fee",
+				"roll_forward_season",
+			]),
+		)
+		const whoami = await callTool(tokens.access_token, "whoami", {})
+		expect(JSON.parse(whoami.text)).toMatchObject({ id: user.id, roles: ["event-admin"] })
+	})
+
+	it("offers a Club Admin only the tools their role allows", async () => {
+		const user = await createUser({ roles: ["club-admin"], password: PASSWORD })
+		const { tokens } = await tokensFor(user)
+		expect(await toolNames(tokens.access_token)).toEqual(["whoami"])
+	})
+
+	it("refuses sign-in to a member without an admin role, and a wrong password", async () => {
+		const member = await createUser({ password: PASSWORD })
+		const refused = (await connect(member)).signIn
+		expect(refused.status).toBe(401)
+		expect(refused.text).toContain("Only Event Admins and Club Admins")
+
+		const admin = await createUser({ roles: ["event-admin"], password: PASSWORD })
+		const wrong = (await connect(admin, "not-it")).signIn
+		expect(wrong.status).toBe(401)
+		expect(wrong.text).toContain("don&#39;t match")
+	})
+
+	it("previews a season fee change without apply and audits the applied change as mcp", async () => {
+		const user = await createUser({ roles: ["event-admin"], password: PASSWORD })
+		const { tokens } = await tokensFor(user)
+		const [ft] = await testDb()
+			.insert(feeType)
+			.values({ name: "Cart Fee", code: "CAR", payout: "Passthru", restriction: "None" })
+		const ev = await createEvent({ season: 2027 })
+		const [fee] = await testDb().insert(eventFee).values({
+			eventId: ev.id,
+			feeTypeId: ft.insertId,
+			amount: "14.00",
+			isRequired: 0,
+			displayOrder: 9,
+		})
+		const amount = async () =>
+			(await testDb().select().from(eventFee).where(eq(eventFee.id, fee.insertId)))[0].amount
+		const args = { season: 2027, feeType: "Cart Fee", fromAmount: 14, toAmount: 15 }
+
+		const preview = await callTool(tokens.access_token, "change_season_fee", args)
+		expect(preview.isError).toBe(false)
+		expect(JSON.parse(preview.text)).toMatchObject({ dryRun: true })
+		expect(await amount()).toBe("14.00")
+
+		const applied = await callTool(tokens.access_token, "change_season_fee", {
+			...args,
+			apply: true,
+		})
+		expect(applied.isError).toBe(false)
+		expect(await amount()).toBe("15.00")
+		const audit = await testDb().select().from(adminAuditEntry)
+		expect(audit.length).toBeGreaterThan(0)
+		expect(audit.every((a) => a.client === "mcp" && a.actorId === user.id)).toBe(true)
+	})
+
+	it("rotates refresh tokens, revokes the grant when an old one is reused", async () => {
+		const user = await createUser({ roles: ["event-admin"], password: PASSWORD })
+		const { clientId, tokens } = await tokensFor(user)
+		const refresh = (token: string) =>
+			server
+				.post("/oauth/token")
+				.type("form")
+				.send({ grant_type: "refresh_token", refresh_token: token, client_id: clientId })
+
+		const next = await refresh(tokens.refresh_token)
+		expect(next.status).toBe(200)
+		const rotated = next.body as Tokens
+		expect((await mcp(tokens.access_token, "tools/list")).status).toBe(401)
+		expect((await mcp(rotated.access_token, "tools/list")).status).toBe(200)
+
+		const reused = await refresh(tokens.refresh_token)
+		expect(reused.status).toBe(400)
+		expect(reused.body).toMatchObject({ error: "invalid_grant" })
+		const revoked = await mcp(rotated.access_token, "tools/list")
+		expect(revoked.status).toBe(401)
+		expect(revoked.headers["www-authenticate"]).toContain('error="invalid_token"')
+	})
+
+	it("leaves no live token when the same refresh token is presented twice at once", async () => {
+		const user = await createUser({ roles: ["event-admin"], password: PASSWORD })
+		for (let round = 0; round < 5; round++) {
+			const { clientId, tokens } = await tokensFor(user)
+			const refresh = () =>
+				server.post("/oauth/token").type("form").send({
+					grant_type: "refresh_token",
+					refresh_token: tokens.refresh_token,
+					client_id: clientId,
+				})
+
+			const results = await Promise.all([refresh(), refresh()])
+
+			// One rotates; the other is a replay, which revokes the grant, including the
+			// pair the first was issued, however the two interleave.
+			expect(results.map((r) => r.status).sort()).toEqual([200, 400])
+			const issued = results.find((r) => r.status === 200)!.body as Tokens
+			expect((await mcp(issued.access_token, "tools/list")).status).toBe(401)
+		}
+	})
+
+	it("stops a connected user's token working once they lose their admin role", async () => {
+		const user = await createUser({ roles: ["event-admin"], password: PASSWORD })
+		const { tokens } = await tokensFor(user)
+		await testDb().execute(`DELETE FROM auth_user_groups WHERE user_id = ${user.id}`)
+		expect((await mcp(tokens.access_token, "tools/list")).status).toBe(401)
+	})
+})

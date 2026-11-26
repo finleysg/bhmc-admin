@@ -109,3 +109,75 @@ export const readinessDismissal = mysqlTable(
 		unique("readiness_dismissal_unique").on(table.eventId, table.code, table.subject),
 	],
 )
+
+/**
+ * An OAuth client registered with the API's authorization server (Django model
+ * core.OAuthClient). `clientId` is the public OAuth client_id; other tables reference `id`.
+ */
+export const oauthClient = mysqlTable(
+	"core_oauthclient",
+	{
+		id: int().autoincrement().notNull(),
+		clientId: varchar("client_id", { length: 64 }).notNull(),
+		clientName: varchar("client_name", { length: 200 }).notNull(),
+		redirectUris: json("redirect_uris").$type<string[]>().notNull(),
+		createdAt: datetime("created_at", { mode: "string", fsp: 6 }).notNull(),
+	},
+	(table) => [
+		primaryKey({ columns: [table.id], name: "core_oauthclient_id" }),
+		unique("client_id").on(table.clientId),
+	],
+)
+
+/** A single-use authorization code, stored hashed (Django model core.OAuthAuthorizationCode). */
+export const oauthAuthorizationCode = mysqlTable(
+	"core_oauthauthorizationcode",
+	{
+		id: int().autoincrement().notNull(),
+		codeHash: varchar("code_hash", { length: 64 }).notNull(),
+		clientPk: int("client_id")
+			.notNull()
+			.references(() => oauthClient.id),
+		userId: int("user_id")
+			.notNull()
+			.references(() => authUser.id),
+		codeChallenge: varchar("code_challenge", { length: 128 }).notNull(),
+		redirectUri: varchar("redirect_uri", { length: 500 }).notNull(),
+		resource: varchar({ length: 500 }).notNull(),
+		expiresAt: datetime("expires_at", { mode: "string", fsp: 6 }).notNull(),
+		usedAt: datetime("used_at", { mode: "string", fsp: 6 }),
+	},
+	(table) => [
+		primaryKey({ columns: [table.id], name: "core_oauthauthorizationcode_id" }),
+		unique("code_hash").on(table.codeHash),
+	],
+)
+
+/** An access/refresh token pair, stored hashed (Django model core.OAuthToken). */
+export const oauthToken = mysqlTable(
+	"core_oauthtoken",
+	{
+		id: int().autoincrement().notNull(),
+		accessTokenHash: varchar("access_token_hash", { length: 64 }).notNull(),
+		refreshTokenHash: varchar("refresh_token_hash", { length: 64 }).notNull(),
+		clientPk: int("client_id")
+			.notNull()
+			.references(() => oauthClient.id),
+		userId: int("user_id")
+			.notNull()
+			.references(() => authUser.id),
+		familyId: varchar("family_id", { length: 36 }).notNull(),
+		resource: varchar({ length: 500 }).notNull(),
+		accessExpiresAt: datetime("access_expires_at", { mode: "string", fsp: 6 }).notNull(),
+		refreshExpiresAt: datetime("refresh_expires_at", { mode: "string", fsp: 6 }).notNull(),
+		createdAt: datetime("created_at", { mode: "string", fsp: 6 }).notNull(),
+		lastUsedAt: datetime("last_used_at", { mode: "string", fsp: 6 }),
+		revokedAt: datetime("revoked_at", { mode: "string", fsp: 6 }),
+	},
+	(table) => [
+		primaryKey({ columns: [table.id], name: "core_oauthtoken_id" }),
+		unique("access_token_hash").on(table.accessTokenHash),
+		unique("refresh_token_hash").on(table.refreshTokenHash),
+		index("core_oauthtoken_family_id").on(table.familyId),
+	],
+)
