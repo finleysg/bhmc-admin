@@ -17,6 +17,7 @@ The board needs a private place for minutes, bylaws, budgets, financial statemen
 
 ## Consequences
 
+- Buckets and IAM users are created by `scripts/setup-aws-library.sh`: `bhmc-library` with its `bhmc-library` user for production, and `bhmc-library-test` with a `bhmc-dev` user for development. The public `bhmc` media bucket is unchanged.
 - Configuration: `LIBRARY_BUCKET`, `LIBRARY_REGION`, `LIBRARY_ACCESS_KEY_ID`, `LIBRARY_SECRET_ACCESS_KEY` (and `LIBRARY_ENDPOINT` for a local S3-compatible server). Without them the API still boots, and library uploads and downloads answer 503.
 - Uploads go from the browser to an admin route handler and on to the API, not through server actions, so the admin's proxy body limit (`experimental.proxyClientMaxBodySize`) and CapRover's nginx `client_max_body_size` must allow 50 MB on the admin and api apps.
 - Scanned PDFs with no text layer, PowerPoint files, images and legacy Office files match by name only. OCR is a later phase.

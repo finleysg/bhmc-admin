@@ -110,3 +110,22 @@ Tagged releases trigger GitHub Actions workflows that build Docker images, uploa
 | bhmc-backend | Django        |
 | CapRover     | Orchestration |
 | nginx        | Reverse proxy |
+
+### Storage (S3)
+
+| Bucket              | Used for                             | Access                                |
+| ------------------- | ------------------------------------ | ------------------------------------- |
+| `bhmc`              | Public media and Django static files | Public read                           |
+| `bhmc-library`      | Document Library (ADR 0007)          | Private; IAM user `bhmc-library` only |
+| `bhmc-library-test` | Document Library in development      | Private; IAM user `bhmc-dev` only     |
+
+To create or repair the library buckets and their IAM users, write the dev library settings to
+`apps/api/.env.development`, and get the production key for CapRover, run the interactive wizard:
+
+```sh
+bash scripts/setup-aws-library.sh
+```
+
+It asks before every change and is safe to re-run. It doesn't touch the `bhmc` bucket. Production
+needs the `LIBRARY_*` variables set on the api app in CapRover before the Document Library is
+deployed.
