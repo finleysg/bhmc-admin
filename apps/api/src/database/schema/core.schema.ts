@@ -1,8 +1,10 @@
 import {
+	type AnyMySqlColumn,
 	datetime,
 	index,
 	int,
 	json,
+	mediumtext,
 	mysqlTable,
 	primaryKey,
 	tinyint,
@@ -179,5 +181,160 @@ export const oauthToken = mysqlTable(
 		unique("access_token_hash").on(table.accessTokenHash),
 		unique("refresh_token_hash").on(table.refreshTokenHash),
 		index("core_oauthtoken_family_id").on(table.familyId),
+	],
+)
+
+/*
+ * Document Library (Django models core.Library*, ADR 0007). The API holds the rules: visibility,
+ * unique names outside Trash, and the 4-level depth limit. FULLTEXT indexes
+ * (library_file_name_ft, library_file_text_ft) and the generated live-name columns with their
+ * unique indexes (library_file_live_name, library_folder_live_name) exist in the database but
+ * not here.
+ */
+
+/** A folder; a null parent is a top-level folder. */
+export const libraryFolder = mysqlTable(
+	"core_libraryfolder",
+	{
+		id: int().autoincrement().notNull(),
+		name: varchar({ length: 200 }).notNull(),
+		parentId: int("parent_id").references((): AnyMySqlColumn => libraryFolder.id),
+		restricted: tinyint().notNull(),
+		createdById: int("created_by_id")
+			.notNull()
+			.references(() => authUser.id),
+		createdAt: datetime("created_at", { mode: "string", fsp: 6 }).notNull(),
+		deletedAt: datetime("deleted_at", { mode: "string", fsp: 6 }),
+		deletedById: int("deleted_by_id").references(() => authUser.id),
+		deletedBatchId: varchar("deleted_batch_id", { length: 36 }),
+	},
+	(table) => [
+		primaryKey({ columns: [table.id], name: "core_libraryfolder_id" }),
+		index("core_libraryfolder_deleted_batch_id_d18dfa18").on(table.deletedBatchId),
+	],
+)
+
+/** Who may see a restricted folder. */
+export const libraryFolderMember = mysqlTable(
+	"core_libraryfoldermember",
+	{
+		id: int().autoincrement().notNull(),
+		folderId: int("folder_id")
+			.notNull()
+			.references(() => libraryFolder.id),
+		userId: int("user_id")
+			.notNull()
+			.references(() => authUser.id),
+	},
+	(table) => [
+		primaryKey({ columns: [table.id], name: "core_libraryfoldermember_id" }),
+		unique("library_folder_member_unique").on(table.folderId, table.userId),
+	],
+)
+
+/** A file; a null folder is the library root. */
+export const libraryFile = mysqlTable(
+	"core_libraryfile",
+	{
+		id: int().autoincrement().notNull(),
+		folderId: int("folder_id").references(() => libraryFolder.id),
+		name: varchar({ length: 255 }).notNull(),
+		currentVersionId: int("current_version_id").references(
+			(): AnyMySqlColumn => libraryFileVersion.id,
+		),
+		createdById: int("created_by_id")
+			.notNull()
+			.references(() => authUser.id),
+		createdAt: datetime("created_at", { mode: "string", fsp: 6 }).notNull(),
+		updatedById: int("updated_by_id")
+			.notNull()
+			.references(() => authUser.id),
+		updatedAt: datetime("updated_at", { mode: "string", fsp: 6 }).notNull(),
+		deletedAt: datetime("deleted_at", { mode: "string", fsp: 6 }),
+		deletedById: int("deleted_by_id").references(() => authUser.id),
+		deletedBatchId: varchar("deleted_batch_id", { length: 36 }),
+	},
+	(table) => [
+		primaryKey({ columns: [table.id], name: "core_libraryfile_id" }),
+		index("core_libraryfile_deleted_batch_id_214ecd04").on(table.deletedBatchId),
+	],
+)
+
+/** One uploaded version of a file. */
+export const libraryFileVersion = mysqlTable(
+	"core_libraryfileversion",
+	{
+		id: int().autoincrement().notNull(),
+		fileId: int("file_id")
+			.notNull()
+			.references((): AnyMySqlColumn => libraryFile.id),
+		version: int({ unsigned: true }).notNull(),
+		storageKey: varchar("storage_key", { length: 100 }).notNull(),
+		originalFilename: varchar("original_filename", { length: 255 }).notNull(),
+		contentType: varchar("content_type", { length: 100 }).notNull(),
+		size: int({ unsigned: true }).notNull(),
+		sha256: varchar({ length: 64 }).notNull(),
+		uploadedById: int("uploaded_by_id")
+			.notNull()
+			.references(() => authUser.id),
+		uploadedAt: datetime("uploaded_at", { mode: "string", fsp: 6 }).notNull(),
+		restoredFromVersionId: int("restored_from_version_id").references(
+			(): AnyMySqlColumn => libraryFileVersion.id,
+		),
+	},
+	(table) => [
+		primaryKey({ columns: [table.id], name: "core_libraryfileversion_id" }),
+		unique("library_file_version_unique").on(table.fileId, table.version),
+		index("core_libraryfileversion_storage_key_f2d1751d").on(table.storageKey),
+	],
+)
+
+/** Text extracted from a version, for full-text search. */
+export const libraryFileText = mysqlTable(
+	"core_libraryfiletext",
+	{
+		id: int().autoincrement().notNull(),
+		versionId: int("version_id")
+			.notNull()
+			.references(() => libraryFileVersion.id),
+		body: mediumtext().notNull(),
+	},
+	(table) => [
+		primaryKey({ columns: [table.id], name: "core_libraryfiletext_id" }),
+		unique("version_id").on(table.versionId),
+	],
+)
+
+/** A free-form tag; `name` has a case-insensitive collation. */
+export const libraryTag = mysqlTable(
+	"core_librarytag",
+	{
+		id: int().autoincrement().notNull(),
+		name: varchar({ length: 60 }).notNull(),
+		createdById: int("created_by_id")
+			.notNull()
+			.references(() => authUser.id),
+		createdAt: datetime("created_at", { mode: "string", fsp: 6 }).notNull(),
+	},
+	(table) => [
+		primaryKey({ columns: [table.id], name: "core_librarytag_id" }),
+		unique("name").on(table.name),
+	],
+)
+
+export const libraryFileTag = mysqlTable(
+	"core_libraryfiletag",
+	{
+		id: int().autoincrement().notNull(),
+		fileId: int("file_id")
+			.notNull()
+			.references(() => libraryFile.id),
+		tagId: int("tag_id")
+			.notNull()
+			.references(() => libraryTag.id),
+	},
+	(table) => [
+		primaryKey({ columns: [table.id], name: "core_libraryfiletag_id" }),
+		unique("library_file_tag_unique").on(table.fileId, table.tagId),
 	],
 )

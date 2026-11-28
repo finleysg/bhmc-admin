@@ -8,6 +8,7 @@ import type { DjangoUser } from "@repo/domain/types"
 
 import { AppModule } from "../../../src/app.module"
 import { DjangoAuthService } from "../../../src/auth/django-auth.service"
+import { LibraryStorageService } from "../../../src/library"
 import { MailService } from "../../../src/mail/mail.service"
 import { StripeService } from "../../../src/stripe/stripe.service"
 
@@ -33,6 +34,8 @@ export interface TestApp {
 	/** Fakes for the services that reach outside the process. */
 	mail: Fake
 	stripe: Fake
+	/** The library's S3 bucket. `signedUrl` answers https://storage.test/<key>?… */
+	storage: Fake
 	/** Supertest client; pass a user to send their auth token. */
 	http(user?: DjangoUser): {
 		get: (url: string) => request.Test
@@ -46,7 +49,7 @@ export interface TestApp {
 
 /**
  * Boots the real AppModule against the test database. Only the Django token
- * check, mail, and Stripe are replaced.
+ * check, mail, Stripe, and the library's S3 storage are replaced.
  */
 export async function createTestApp(
 	options: {
@@ -57,6 +60,13 @@ export async function createTestApp(
 	const users = new Map<string, DjangoUser>()
 	const mail = createFake()
 	const stripe = createFake()
+	const storage = createFake()
+	storage.signedUrl.mockImplementation(
+		(key: string, filename: string, contentType: string, disposition: string) =>
+			Promise.resolve(
+				`https://storage.test/${key}?${new URLSearchParams({ filename, contentType, disposition })}`,
+			),
+	)
 
 	const builder = Test.createTestingModule({ imports: [AppModule] })
 		.overrideProvider(DjangoAuthService)
@@ -65,6 +75,8 @@ export async function createTestApp(
 		.useValue(mail)
 		.overrideProvider(StripeService)
 		.useValue(stripe)
+		.overrideProvider(LibraryStorageService)
+		.useValue(storage)
 	for (const [token, value] of options.overrides ?? []) {
 		builder.overrideProvider(token).useValue(value)
 	}
@@ -91,5 +103,5 @@ export async function createTestApp(
 		}
 	}
 
-	return { app, mail, stripe, http, close: () => app.close() }
+	return { app, mail, stripe, storage, http, close: () => app.close() }
 }

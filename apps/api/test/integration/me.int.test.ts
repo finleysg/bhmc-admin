@@ -38,7 +38,10 @@ describe("GET /me", () => {
 
 		const res = await t.http(user).get("/me")
 
-		expect(res.body).toMatchObject({ isSuperuser: true, roles: ["club-admin", "event-admin"] })
+		expect(res.body).toMatchObject({
+			isSuperuser: true,
+			roles: ["board", "club-admin", "event-admin"],
+		})
 	})
 
 	it("works for a member with no admin role", async () => {

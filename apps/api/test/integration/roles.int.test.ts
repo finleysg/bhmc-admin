@@ -18,6 +18,7 @@ describe("admin roles (ADR 0003)", () => {
 		users.staff = await createUser({ staff: true })
 		users.eventAdmin = await createUser({ roles: ["event-admin"] })
 		users.clubAdmin = await createUser({ roles: ["club-admin"] })
+		users.board = await createUser({ roles: ["board"] })
 		users.superuser = await createUser({ superuser: true })
 	})
 
@@ -61,6 +62,11 @@ describe("admin roles (ADR 0003)", () => {
 			call: (u) => t.http(u).get("/registration/players?searchText=test"),
 			allowed: ["event-admin", "club-admin"],
 		},
+		{
+			name: "GET library folders (Document Library)",
+			call: (u) => t.http(u).get("/library/folders"),
+			allowed: ["board"],
+		},
 	]
 
 	const roleOf: Record<string, AdminRole | null> = {
@@ -68,6 +74,7 @@ describe("admin roles (ADR 0003)", () => {
 		staff: null,
 		eventAdmin: "event-admin",
 		clubAdmin: "club-admin",
+		board: "board",
 	}
 
 	for (const endpoint of endpoints) {

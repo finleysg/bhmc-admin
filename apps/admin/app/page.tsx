@@ -1,12 +1,15 @@
 "use client"
 
+import { hasAdminRole } from "@repo/domain/functions"
+
 import { useAuth } from "../lib/auth-context"
 import LinkCard from "./components/link-card"
 import { PageLayout } from "./components/ui/page-layout"
 import { PageHeader } from "./components/ui/page-header"
 
 export default function Home() {
-	const { isAuthenticated: signedIn } = useAuth()
+	const { user, hasBoardAccess } = useAuth()
+	const signedIn = user !== null
 
 	return (
 		<PageLayout maxWidth="5xl">
@@ -28,24 +31,35 @@ export default function Home() {
 					/>
 				)}
 
-				{signedIn && (
-					<>
-						<LinkCard
-							title="Club Administration"
-							description="Manage club-wide settings and members."
-							href="/club"
-							disabled={false}
-							icon={"⛳"}
-						/>
+				{/* One card per role the user holds (superusers hold them all). */}
+				{user && hasAdminRole(user, ["club-admin"]) && (
+					<LinkCard
+						title="Club Administration"
+						description="Manage club-wide settings and members."
+						href="/club"
+						disabled={false}
+						icon={"⛳"}
+					/>
+				)}
 
-						<LinkCard
-							title="Event Administration"
-							description="Manage tournaments and events."
-							href="/events"
-							disabled={false}
-							icon={"📅"}
-						/>
-					</>
+				{user && hasAdminRole(user, ["event-admin"]) && (
+					<LinkCard
+						title="Event Administration"
+						description="Manage tournaments and events."
+						href="/events"
+						disabled={false}
+						icon={"📅"}
+					/>
+				)}
+
+				{hasBoardAccess && (
+					<LinkCard
+						title="Document Library"
+						description="Board documents, minutes, budgets, and contracts."
+						href="/library"
+						disabled={false}
+						icon={"📁"}
+					/>
 				)}
 			</div>
 		</PageLayout>

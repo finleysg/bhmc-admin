@@ -169,6 +169,12 @@ Golf Genius's API supports writing roster players and reading data (tee sheets, 
 
 Completion: club maintenance no longer requires Django admin.
 
+### Document Library (club slice)
+
+- A private library for board documents at `/library`, behind a new Board role, with folders, restricted folders, versions, tags, full-text search and Trash. See [the plan](document-library-plan.md) and [ADR 0007](adr/0007-document-library.md).
+- Existing board documents are imported by script from the public bucket and a Box export.
+- MCP tools for the library are a later phase.
+
 ## Design Boundaries
 
 - Event configuration owns event validity. Roll-forward composes it across many events.

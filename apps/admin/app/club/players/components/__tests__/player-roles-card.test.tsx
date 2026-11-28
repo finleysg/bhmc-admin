@@ -28,6 +28,7 @@ describe("PlayerRolesCard", () => {
 
 		expect(screen.getByRole("checkbox", { name: "Event Admin" })).toBeChecked()
 		expect(screen.getByRole("checkbox", { name: "Club Admin" })).not.toBeChecked()
+		expect(screen.getByRole("checkbox", { name: "Board" })).not.toBeChecked()
 		expect(screen.queryByText(/superuser/i)).not.toBeInTheDocument()
 	})
 
@@ -45,12 +46,13 @@ describe("PlayerRolesCard", () => {
 		)
 
 		await user.click(screen.getByRole("checkbox", { name: "Club Admin" }))
+		await user.click(screen.getByRole("checkbox", { name: "Board" }))
 		await user.click(screen.getByRole("button", { name: /save roles/i }))
 
 		await waitFor(() => expect(setPlayerRolesMock).toHaveBeenCalled())
 		const [playerId, , formData] = setPlayerRolesMock.mock.calls[0]
 		expect(playerId).toBe(7)
-		expect(formData.getAll("roles")).toEqual(["event-admin", "club-admin"])
+		expect(formData.getAll("roles")).toEqual(["event-admin", "club-admin", "board"])
 	})
 
 	it("shows the action's error message", async () => {

@@ -1,0 +1,160 @@
+/**
+ * Document Library: private board documents in the admin (ADR 0007).
+ * Ids are numbers; a folder id of null means the library root.
+ */
+
+/** Largest file the library accepts. */
+export const LIBRARY_MAX_FILE_BYTES = 50 * 1024 * 1024
+
+/** Folders nest at most this many levels (a top-level folder is level 1). */
+export const LIBRARY_MAX_DEPTH = 4
+
+/** Allowed file extensions (lower case, no dot) and the content type each is stored and served as. */
+export const LIBRARY_FILE_TYPES: Record<string, string> = {
+	pdf: "application/pdf",
+	doc: "application/msword",
+	docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+	xls: "application/vnd.ms-excel",
+	xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+	ppt: "application/vnd.ms-powerpoint",
+	pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+	jpg: "image/jpeg",
+	jpeg: "image/jpeg",
+	png: "image/png",
+	gif: "image/gif",
+	webp: "image/webp",
+	txt: "text/plain",
+	csv: "text/csv",
+	md: "text/markdown",
+}
+
+/** How the browser shows a file: PDFs and images open inline, everything else downloads. */
+export type LibraryPreviewKind = "pdf" | "image" | null
+
+export type LibraryDisposition = "inline" | "attachment"
+
+/** One step of a folder path, outermost first. */
+export interface LibraryPathItem {
+	id: number
+	name: string
+}
+
+export interface LibraryTagRef {
+	id: number
+	name: string
+}
+
+/** A folder in the visible tree. */
+export interface LibraryFolderNode {
+	id: number
+	name: string
+	parentId: number | null
+	restricted: boolean
+}
+
+/** GET /library/folders */
+export interface LibraryTree {
+	folders: LibraryFolderNode[]
+	/** Board member who also holds Club Admin (or a superuser). */
+	isDocumentAdmin: boolean
+}
+
+/** A file as listed in a folder, a tag view, or search results. */
+export interface LibraryFileItem {
+	id: number
+	name: string
+	folderId: number | null
+	contentType: string
+	size: number
+	/** Current version number. */
+	version: number
+	versionCount: number
+	tags: LibraryTagRef[]
+	updatedAt: string
+	updatedBy: string
+}
+
+/** GET /library/folders/:id (or /library/folders/root) */
+export interface LibraryFolderContents {
+	/** Null for the root. */
+	folder: {
+		id: number
+		name: string
+		parentId: number | null
+		restricted: boolean
+		/** Who may see a restricted folder; only sent to document admins. */
+		memberIds: number[] | null
+	} | null
+	/** Breadcrumb, outermost first, ending with this folder. Empty for the root. */
+	path: LibraryPathItem[]
+	folders: LibraryFolderNode[]
+	files: LibraryFileItem[]
+}
+
+export interface LibraryFileVersionView {
+	version: number
+	originalFilename: string
+	contentType: string
+	size: number
+	uploadedAt: string
+	uploadedBy: string
+	/** Set when this version restored an earlier one. */
+	restoredFromVersion: number | null
+}
+
+/** GET /library/files/:id */
+export interface LibraryFileDetail extends LibraryFileItem {
+	/** The file's folder path, outermost first. Empty at the root. */
+	path: LibraryPathItem[]
+	preview: LibraryPreviewKind
+	createdAt: string
+	createdBy: string
+	/** Newest first. */
+	versions: LibraryFileVersionView[]
+}
+
+/** POST /library/folders/:id/files answers 409 with this when the name is taken and no choice was given. */
+export interface LibraryUploadConflict {
+	message: string
+	conflict: { fileId: number; name: string }
+}
+
+export type LibraryUploadConflictChoice = "version" | "keep-both"
+
+/** GET /library/search?q=&tag= */
+export interface LibrarySearchResult {
+	file: LibraryFileItem
+	path: LibraryPathItem[]
+	/** Text around the first match inside the file, when the match was in its contents. */
+	snippet: string | null
+}
+
+/** GET /library/tags */
+export interface LibraryTagView {
+	id: number
+	name: string
+	/** Files using the tag that the requester can see (not in Trash). */
+	fileCount: number
+}
+
+/** GET /library/trash: one row per deletion (a deleted folder stands for its whole subtree). */
+export interface LibraryTrashItem {
+	type: "folder" | "file"
+	id: number
+	name: string
+	/** Where it was, e.g. "Minutes / 2026". Empty at the root. */
+	location: string
+	/** The parent folder is itself in Trash, so a restore goes to the root or a chosen folder. */
+	parentInTrash: boolean
+	deletedAt: string
+	deletedBy: string
+}
+
+/** GET /library/members: board members, for the access dialog. */
+export interface LibraryMember {
+	userId: number
+	name: string
+	email: string
+	/** Always has access to restricted folders. */
+	isDocumentAdmin: boolean
+}

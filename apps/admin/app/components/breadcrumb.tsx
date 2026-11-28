@@ -27,6 +27,15 @@ function generateBreadcrumbs(pathname: string): BreadcrumbItem[] {
 
 	const breadcrumbs: BreadcrumbItem[] = [{ label: "Dashboard", href: "/" }]
 
+	// The library shows its own folder path below this one.
+	if (segments[0] === "library") {
+		breadcrumbs.push({
+			label: "Document Library",
+			href: segments.length > 1 ? "/library" : undefined,
+		})
+		return breadcrumbs
+	}
+
 	let currentPath = ""
 
 	for (let i = 0; i < segments.length; i++) {

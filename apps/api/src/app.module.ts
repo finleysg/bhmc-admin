@@ -12,6 +12,7 @@ import { DatabaseModule } from "./database/database.module"
 import { EventsModule } from "./events/events.module"
 import { GolfgeniusModule } from "./golfgenius/golfgenius.module"
 import { HealthModule } from "./health/health.module"
+import { LibraryModule } from "./library"
 import { MailModule } from "./mail/mail.module"
 import { McpModule } from "./mcp/mcp.module"
 import { OAuthModule } from "./oauth"
@@ -35,6 +36,7 @@ import { StripeModule } from "./stripe/stripe.module"
 		EventsModule,
 		GolfgeniusModule,
 		HealthModule,
+		LibraryModule,
 		MailModule,
 		McpModule,
 		OAuthModule,

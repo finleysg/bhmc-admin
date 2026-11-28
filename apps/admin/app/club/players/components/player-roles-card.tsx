@@ -33,6 +33,11 @@ const ROLE_OPTIONS: { role: AdminRole; label: string; description: string }[] = 
 		label: "Club Admin",
 		description: "Membership, players, documents, announcements, and settings.",
 	},
+	{
+		role: "board",
+		label: "Board",
+		description: "Document Library: board documents, minutes, and budgets.",
+	},
 ]
 
 interface PlayerRolesCardProps {

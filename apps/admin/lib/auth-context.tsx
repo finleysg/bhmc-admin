@@ -12,6 +12,8 @@ interface AuthContextType {
 	isAuthenticated: boolean
 	/** Holds Event Admin or Club Admin (superusers hold both) */
 	hasAdminAccess: boolean
+	/** Holds Board, which opens the Document Library (superusers hold it too) */
+	hasBoardAccess: boolean
 	login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>
 	logout: () => Promise<void>
 	refreshUser: () => Promise<void>
@@ -71,6 +73,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 			isLoading,
 			isAuthenticated: user !== null,
 			hasAdminAccess: user ? hasAdminRole(user, ["event-admin", "club-admin"]) : false,
+			hasBoardAccess: user ? hasAdminRole(user, ["board"]) : false,
 			login,
 			logout,
 			refreshUser,

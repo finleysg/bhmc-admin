@@ -26,6 +26,7 @@ function getTitle(pathname: string): string {
 		}
 		return "Event Administration"
 	}
+	if (segments[0] === "library") return "Document Library"
 	return "BHMC Administration"
 }
 

@@ -1,7 +1,5 @@
 # Document Library for BHMC (in the bhmc admin)
 
-Status: tentative, not scheduled. A proposal to revisit before any implementation.
-
 ## Context
 
 The BHMC board needs a private place for board documents (minutes, bylaws, budgets, financial statements, contracts). Per-user SaaS (Box and similar) is what we're avoiding. I compared self-hosted open source:

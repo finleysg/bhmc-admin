@@ -21,4 +21,5 @@ New and touched screens follow [ADR 0005](../../docs/adr/0005-admin-server-compo
 - **Credentials**: email and password protected accounts, owned by the Django backend
 - **Roles**: Django auth groups, enforced by the API ([ADR 0003](../../docs/adr/0003-admin-roles.md))
   - Event Admin and Club Admin — either one admits a user to the admin site
+  - Board — admits a user to the Document Library (`/library`) only ([ADR 0007](../../docs/adr/0007-document-library.md)); Board + Club Admin are its document admins
   - Superusers hold every role

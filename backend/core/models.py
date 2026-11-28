@@ -1,6 +1,6 @@
 from django.conf import settings
 from django.db import models
-from django.db.models import CASCADE, DO_NOTHING
+from django.db.models import CASCADE, DO_NOTHING, PROTECT
 
 from events.models import Event
 from register.models import Player
@@ -224,3 +224,168 @@ class OAuthToken(models.Model):
 
     def __str__(self):
         return f"{self.client_id} {self.user_id} {self.created_at}"
+
+
+# Document Library (docs/adr/0007-document-library.md). Written only by the NestJS API, which
+# holds the rules (visibility, unique names, Trash); not registered in Django admin. Files live
+# in a private S3 bucket under `storage_key`.
+
+
+class LibraryFolder(models.Model):
+    """A folder, nested at most 4 levels. `restricted` limits it (and below) to its members."""
+
+    name = models.CharField(verbose_name="Name", max_length=200)
+    parent = models.ForeignKey(
+        verbose_name="Parent", to="self", null=True, blank=True, on_delete=PROTECT
+    )
+    restricted = models.BooleanField(verbose_name="Restricted", default=False)
+    created_by = models.ForeignKey(
+        verbose_name="Created by",
+        to=settings.AUTH_USER_MODEL,
+        on_delete=DO_NOTHING,
+        related_name="+",
+    )
+    created_at = models.DateTimeField(verbose_name="Created at")
+    deleted_at = models.DateTimeField(verbose_name="Deleted at", null=True, blank=True)
+    deleted_by = models.ForeignKey(
+        verbose_name="Deleted by",
+        to=settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=DO_NOTHING,
+        related_name="+",
+    )
+    deleted_batch_id = models.CharField(
+        verbose_name="Deleted batch", max_length=36, null=True, blank=True, db_index=True
+    )
+
+    def __str__(self):
+        return self.name
+
+
+class LibraryFolderMember(models.Model):
+    """A board member who may see a restricted folder."""
+
+    folder = models.ForeignKey(verbose_name="Folder", to=LibraryFolder, on_delete=CASCADE)
+    user = models.ForeignKey(verbose_name="User", to=settings.AUTH_USER_MODEL, on_delete=CASCADE)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["folder", "user"], name="library_folder_member_unique")
+        ]
+
+
+class LibraryFile(models.Model):
+    """A file. A null folder is the library root. Names are unique per folder outside Trash."""
+
+    folder = models.ForeignKey(
+        verbose_name="Folder", to=LibraryFolder, null=True, blank=True, on_delete=PROTECT
+    )
+    name = models.CharField(verbose_name="Name", max_length=255)
+    current_version = models.ForeignKey(
+        verbose_name="Current version",
+        to="LibraryFileVersion",
+        null=True,
+        blank=True,
+        on_delete=DO_NOTHING,
+        related_name="+",
+    )
+    created_by = models.ForeignKey(
+        verbose_name="Created by",
+        to=settings.AUTH_USER_MODEL,
+        on_delete=DO_NOTHING,
+        related_name="+",
+    )
+    created_at = models.DateTimeField(verbose_name="Created at")
+    updated_by = models.ForeignKey(
+        verbose_name="Updated by",
+        to=settings.AUTH_USER_MODEL,
+        on_delete=DO_NOTHING,
+        related_name="+",
+    )
+    updated_at = models.DateTimeField(verbose_name="Updated at")
+    deleted_at = models.DateTimeField(verbose_name="Deleted at", null=True, blank=True)
+    deleted_by = models.ForeignKey(
+        verbose_name="Deleted by",
+        to=settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=DO_NOTHING,
+        related_name="+",
+    )
+    deleted_batch_id = models.CharField(
+        verbose_name="Deleted batch", max_length=36, null=True, blank=True, db_index=True
+    )
+
+    def __str__(self):
+        return self.name
+
+
+class LibraryFileVersion(models.Model):
+    """One uploaded version of a file. Versions are never deleted."""
+
+    file = models.ForeignKey(verbose_name="File", to=LibraryFile, on_delete=CASCADE)
+    version = models.PositiveIntegerField(verbose_name="Version")
+    storage_key = models.CharField(verbose_name="Storage key", max_length=100, db_index=True)
+    original_filename = models.CharField(verbose_name="Original filename", max_length=255)
+    content_type = models.CharField(verbose_name="Content type", max_length=100)
+    size = models.PositiveIntegerField(verbose_name="Size")
+    sha256 = models.CharField(verbose_name="SHA-256", max_length=64)
+    uploaded_by = models.ForeignKey(
+        verbose_name="Uploaded by",
+        to=settings.AUTH_USER_MODEL,
+        on_delete=DO_NOTHING,
+        related_name="+",
+    )
+    uploaded_at = models.DateTimeField(verbose_name="Uploaded at")
+    restored_from_version = models.ForeignKey(
+        verbose_name="Restored from",
+        to="self",
+        null=True,
+        blank=True,
+        on_delete=DO_NOTHING,
+        related_name="+",
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["file", "version"], name="library_file_version_unique")
+        ]
+
+    def __str__(self):
+        return f"{self.file_id} v{self.version}"
+
+
+class LibraryFileText(models.Model):
+    """Text extracted from a version, for full-text search (MEDIUMTEXT, about 1 MB at most)."""
+
+    version = models.OneToOneField(verbose_name="Version", to=LibraryFileVersion, on_delete=CASCADE)
+    body = models.TextField(verbose_name="Body")
+
+
+class LibraryTag(models.Model):
+    """A free-form tag. Names are unique without regard to case."""
+
+    name = models.CharField(
+        verbose_name="Name", max_length=60, unique=True, db_collation="utf8mb4_0900_ai_ci"
+    )
+    created_by = models.ForeignKey(
+        verbose_name="Created by",
+        to=settings.AUTH_USER_MODEL,
+        on_delete=DO_NOTHING,
+        related_name="+",
+    )
+    created_at = models.DateTimeField(verbose_name="Created at")
+
+    def __str__(self):
+        return self.name
+
+
+class LibraryFileTag(models.Model):
+    file = models.ForeignKey(verbose_name="File", to=LibraryFile, on_delete=CASCADE)
+    tag = models.ForeignKey(verbose_name="Tag", to=LibraryTag, on_delete=CASCADE)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["file", "tag"], name="library_file_tag_unique")
+        ]
