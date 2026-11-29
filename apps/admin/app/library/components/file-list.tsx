@@ -9,7 +9,6 @@ import { cn } from "@/lib/utils"
 
 import { formatSize, formatWhen } from "../library-utils"
 import { FileIcon } from "./file-icon"
-import { TagChips } from "./tag-chips"
 
 interface FileListProps {
 	folders?: LibraryFolderNode[]
@@ -22,7 +21,7 @@ interface FileListProps {
 	}
 }
 
-/** Subfolders first, then files: name, type, tags, last update, size, and versions. */
+/** Subfolders first, then files: name, type, last update, size, and versions. */
 export function FileList({ folders = [], files, selection }: FileListProps) {
 	return (
 		<ul className="divide-y rounded-md border">
@@ -68,7 +67,6 @@ export function FileList({ folders = [], files, selection }: FileListProps) {
 									{path.length === 0 ? "Library" : path.map((p) => p.name).join(" / ")}
 								</p>
 							)}
-							<TagChips tags={file.tags} />
 						</div>
 					</div>
 					<p

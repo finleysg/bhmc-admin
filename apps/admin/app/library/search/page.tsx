@@ -6,7 +6,6 @@ import { apiGet } from "@/lib/server-api"
 
 import { FileIcon } from "../components/file-icon"
 import { LibraryToolbar } from "../components/library-toolbar"
-import { TagChips } from "../components/tag-chips"
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
@@ -78,7 +77,6 @@ export default async function LibrarySearchPage({
 										…<Highlighted text={snippet} query={query} />…
 									</p>
 								)}
-								<TagChips tags={file.tags} />
 							</div>
 						</li>
 					))}
