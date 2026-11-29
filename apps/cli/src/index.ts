@@ -20,11 +20,14 @@ import { CliError } from "./errors"
 import {
 	libraryAddVersion,
 	libraryCreateFolder,
+	libraryDeleteFiles,
 	libraryFile,
 	libraryFolders,
 	libraryList,
+	libraryMoveFiles,
 	librarySearch,
 	librarySetTags,
+	libraryTagFiles,
 	libraryTags,
 	libraryText,
 	libraryUpdateFile,
@@ -235,6 +238,35 @@ library
 	.option("--apply", "make the change")
 	.action((id: string, options: { name?: string; folder?: string; apply?: boolean }) =>
 		run((ctx) => libraryUpdateFile(ctx, id, options))(),
+	)
+
+library
+	.command("move <ids...>")
+	.description("Move files into one folder, all or none; document admins (dry run unless --apply)")
+	.option("--folder <id|root>", "the folder to move them to")
+	.option("--apply", "make the change")
+	.action((ids: string[], options: { folder?: string; apply?: boolean }) =>
+		run((ctx) => libraryMoveFiles(ctx, ids, options))(),
+	)
+
+library
+	.command("delete <ids...>")
+	.description("Move files to Trash, all or none; document admins (dry run unless --apply)")
+	.option("--apply", "make the change")
+	.action((ids: string[], options: { apply?: boolean }) =>
+		run((ctx) => libraryDeleteFiles(ctx, ids, options))(),
+	)
+
+library
+	.command("tag-files <ids...>")
+	.description(
+		"Add and remove tags on files, keeping their other tags, all or none (dry run unless --apply)",
+	)
+	.option("--add <names...>", "tags to add")
+	.option("--remove <names...>", "tags to remove")
+	.option("--apply", "make the change")
+	.action((ids: string[], options: { add?: string[]; remove?: string[]; apply?: boolean }) =>
+		run((ctx) => libraryTagFiles(ctx, ids, options))(),
 	)
 
 library

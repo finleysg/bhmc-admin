@@ -168,9 +168,30 @@ export interface LibraryTrashItem {
 	deletedBy: string
 }
 
-/** POST /library/files/bulk-move, bulk-delete, and bulk-tags: how many files changed. */
+/** The part of a file a bulk change touches: its folder, its tags, or whether it is in Trash. */
+export interface LibraryBulkFileState {
+	folderId?: number | null
+	tags?: string[]
+	inTrash?: boolean
+}
+
+/** One file a bulk change changes (or, in a dry run, would change). */
+export interface LibraryBulkChange {
+	fileId: number
+	name: string
+	before: LibraryBulkFileState
+	after: LibraryBulkFileState
+}
+
+/**
+ * POST /library/files/bulk-move, bulk-delete, and bulk-tags. With `dryRun: true` in the body,
+ * every check runs and the changes are listed, but nothing is changed.
+ */
 export interface LibraryBulkResult {
+	dryRun: boolean
+	/** Files changed: files already in the target folder, or whose tags already match, are left out. */
 	count: number
+	changes: LibraryBulkChange[]
 }
 
 /** GET /library/members: board members, for the access dialog. */

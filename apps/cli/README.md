@@ -32,6 +32,9 @@ pnpm -s bhmc library tag 12 minutes 2026 [--apply]               # replace a fil
 pnpm -s bhmc library file-update 12 [--name new.pdf] [--folder 4|root] [--apply]   # document admins
 pnpm -s bhmc library mkdir 2027 [--parent 4] [--apply]           # document admins
 pnpm -s bhmc library folder-update 4 [--name Minutes] [--parent root] [--apply]   # document admins
+pnpm -s bhmc library move 12 13 14 --folder 4|root [--apply]      # document admins; all or none
+pnpm -s bhmc library delete 12 13 [--apply]                       # document admins; each to Trash
+pnpm -s bhmc library tag-files 12 13 [--add 2026 minutes] [--remove draft] [--apply]   # keeps other tags
 pnpm -s bhmc library upload ./minutes.pdf [--folder 4] [--on-conflict version|keep-both] [--apply]
 pnpm -s bhmc library add-version 12 ./minutes-v2.pdf [--apply]
 ```

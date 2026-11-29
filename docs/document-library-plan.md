@@ -255,26 +255,26 @@ These are new `core` models, not registered in Django admin. They are added in m
     - Merge re-points the links, drops any duplicate links, and deletes the source tag.
 - **Controller:** `LibraryController`. Every endpoint is `@Roles("board")`, with document-admin checks in the service.
 
-| Endpoint                                                                                                                                      | Who       |
-| --------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| `GET /library/folders`: the visible tree                                                                                                      | board     |
-| `GET /library/folders/:id`: subfolders and files (with tags)                                                                                  | board     |
-| `POST /library/folders`, `PATCH /library/folders/:id` (rename, move), `DELETE /library/folders/:id`                                           | doc admin |
-| `PUT /library/folders/:id/access` `{ restricted, userIds }`                                                                                   | doc admin |
-| `POST /library/folders/:id/files`: multipart (`FilesInterceptor`, memory storage, 50 MB, type allowlist), `onConflict: version \| keep-both`  | board     |
-| `GET /library/files/:id`: detail, versions and tags                                                                                           | board     |
-| `POST /library/files/:id/versions`: multipart                                                                                                 | board     |
-| `PATCH /library/files/:id` (rename, move), `DELETE /library/files/:id`                                                                        | doc admin |
-| `POST /library/files/:id/restore-version/:version`                                                                                            | doc admin |
-| `PUT /library/files/:id/tags` `{ names: string[] }`: creates missing tags                                                                     | board     |
-| `POST /library/files/bulk-move` `{ fileIds, folderId }`, `POST /library/files/bulk-delete` `{ fileIds }`: all or nothing, up to 500 files     | doc admin |
-| `POST /library/files/bulk-tags` `{ fileIds, add?, remove? }`: keeps each file's other tags; all or nothing, up to 500 files                   | board     |
-| `GET /library/files/:id/versions/:version/url?disposition=inline\|attachment` returns `{ url }`                                               | board     |
-| `GET /library/search?q=&tag=`: `MATCH … AGAINST` in natural language mode on name and current-version text, and/or a tag filter, with snippet | board     |
-| `GET /library/tags`: all tags, with counts of visible files                                                                                   | board     |
-| `PATCH /library/tags/:id` (rename), `POST /library/tags/:id/merge` `{ intoId }`, `DELETE /library/tags/:id`                                   | doc admin |
-| `GET /library/trash`, `POST /library/trash/:type/:id/restore`                                                                                 | doc admin |
-| `GET /library/members`: board members, for the access dialog                                                                                  | doc admin |
+| Endpoint                                                                                                                                                                  | Who       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| `GET /library/folders`: the visible tree                                                                                                                                  | board     |
+| `GET /library/folders/:id`: subfolders and files (with tags)                                                                                                              | board     |
+| `POST /library/folders`, `PATCH /library/folders/:id` (rename, move), `DELETE /library/folders/:id`                                                                       | doc admin |
+| `PUT /library/folders/:id/access` `{ restricted, userIds }`                                                                                                               | doc admin |
+| `POST /library/folders/:id/files`: multipart (`FilesInterceptor`, memory storage, 50 MB, type allowlist), `onConflict: version \| keep-both`                              | board     |
+| `GET /library/files/:id`: detail, versions and tags                                                                                                                       | board     |
+| `POST /library/files/:id/versions`: multipart                                                                                                                             | board     |
+| `PATCH /library/files/:id` (rename, move), `DELETE /library/files/:id`                                                                                                    | doc admin |
+| `POST /library/files/:id/restore-version/:version`                                                                                                                        | doc admin |
+| `PUT /library/files/:id/tags` `{ names: string[] }`: creates missing tags                                                                                                 | board     |
+| `POST /library/files/bulk-move` `{ fileIds, folderId }`, `POST /library/files/bulk-delete` `{ fileIds }`: all or nothing, up to 500 files                                 | doc admin |
+| `POST /library/files/bulk-tags` `{ fileIds, add?, remove? }`: keeps each file's other tags; all or nothing, up to 500 files. All three take `dryRun` and list each change | board     |
+| `GET /library/files/:id/versions/:version/url?disposition=inline\|attachment` returns `{ url }`                                                                           | board     |
+| `GET /library/search?q=&tag=`: `MATCH … AGAINST` in natural language mode on name and current-version text, and/or a tag filter, with snippet                             | board     |
+| `GET /library/tags`: all tags, with counts of visible files                                                                                                               | board     |
+| `PATCH /library/tags/:id` (rename), `POST /library/tags/:id/merge` `{ intoId }`, `DELETE /library/tags/:id`                                                               | doc admin |
+| `GET /library/trash`, `POST /library/trash/:type/:id/restore`                                                                                                             | doc admin |
+| `GET /library/members`: board members, for the access dialog                                                                                                              | doc admin |
 
 - Domain types go in `packages/domain/src/types/library/`.
 

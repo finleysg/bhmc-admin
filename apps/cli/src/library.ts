@@ -4,7 +4,9 @@ import { basename } from "node:path"
 import { normalizeLibraryName, sameLibraryName } from "@repo/domain/functions"
 
 import {
+	LIBRARY_MAX_BULK_FILES,
 	LIBRARY_MAX_FILE_BYTES,
+	type LibraryBulkResult,
 	type LibraryFileDetail,
 	type LibraryFileItem,
 	type LibraryFileText,
@@ -182,6 +184,59 @@ export async function libraryUpdateFolder(
 		return { dryRun: true, folderId, before, after: { ...before, ...body } }
 	}
 	return ctx.api.request<LibraryFolderNode>("PATCH", `/library/folders/${folderId}`, body)
+}
+
+// ── Bulk file changes (all or none; the API's dry run runs every check) ──
+
+function fileIds(ids: string[]): number[] {
+	if (ids.length === 0) throw new CliError("Give at least one file id")
+	if (ids.length > LIBRARY_MAX_BULK_FILES) {
+		throw new CliError(`Give at most ${LIBRARY_MAX_BULK_FILES} file ids at a time`)
+	}
+	return ids.map(fileId)
+}
+
+/** Moves files into one folder. Document admins only. */
+export function libraryMoveFiles(
+	ctx: CommandContext,
+	ids: string[],
+	options: { folder?: string; apply?: boolean },
+) {
+	if (options.folder === undefined) throw new CliError("Give --folder <id|root>")
+	return ctx.api.request<LibraryBulkResult>("POST", "/library/files/bulk-move", {
+		fileIds: fileIds(ids),
+		folderId: folderValue(folderRef(options.folder)),
+		dryRun: !options.apply,
+	})
+}
+
+/** Moves files to Trash, each its own Trash entry. Document admins only. */
+export function libraryDeleteFiles(
+	ctx: CommandContext,
+	ids: string[],
+	options: { apply?: boolean },
+) {
+	return ctx.api.request<LibraryBulkResult>("POST", "/library/files/bulk-delete", {
+		fileIds: fileIds(ids),
+		dryRun: !options.apply,
+	})
+}
+
+/** Adds and removes tags on files, keeping their other tags. */
+export function libraryTagFiles(
+	ctx: CommandContext,
+	ids: string[],
+	options: { add?: string[]; remove?: string[]; apply?: boolean },
+) {
+	const add = options.add ?? []
+	const remove = options.remove ?? []
+	if (add.length === 0 && remove.length === 0) throw new CliError("Give --add, --remove, or both")
+	return ctx.api.request<LibraryBulkResult>("POST", "/library/files/bulk-tags", {
+		fileIds: fileIds(ids),
+		add,
+		remove,
+		dryRun: !options.apply,
+	})
 }
 
 // ── Uploads (CLI only: the file streams from disk, never through an agent) ──

@@ -19,8 +19,11 @@ import type { CliConfig } from "../config"
 import { CredentialStore } from "../credentials"
 import {
 	libraryCreateFolder,
+	libraryDeleteFiles,
+	libraryMoveFiles,
 	librarySearch,
 	librarySetTags,
+	libraryTagFiles,
 	libraryText,
 	libraryUpload,
 } from "../library"
@@ -461,6 +464,31 @@ describe("CLI commands", () => {
 				"http://api.test/library/files/5/tags",
 				expect.objectContaining({ method: "PUT", body: JSON.stringify({ names: ["2026"] }) }),
 			)
+		})
+
+		it("sends bulk changes as the API's dry run unless --apply", async () => {
+			await signIn()
+			const sentBody = () =>
+				JSON.parse((fetchMock.mock.lastCall as [string, RequestInit])[1].body as string) as unknown
+			fetchMock.mockReturnValue(respond(200, { dryRun: true, count: 0, changes: [] }))
+
+			await libraryMoveFiles(ctx, ["5", "6"], { folder: "root" })
+			expect(fetchMock.mock.lastCall![0]).toBe("http://api.test/library/files/bulk-move")
+			expect(sentBody()).toEqual({ fileIds: [5, 6], folderId: null, dryRun: true })
+
+			await libraryDeleteFiles(ctx, ["5"], { apply: true })
+			expect(fetchMock.mock.lastCall![0]).toBe("http://api.test/library/files/bulk-delete")
+			expect(sentBody()).toEqual({ fileIds: [5], dryRun: false })
+
+			await libraryTagFiles(ctx, ["5"], { add: ["2026"] })
+			expect(sentBody()).toEqual({ fileIds: [5], add: ["2026"], remove: [], dryRun: true })
+		})
+
+		it("refuses bulk changes missing a folder, tags, or valid file ids", () => {
+			expect(() => libraryMoveFiles(ctx, ["5"], {})).toThrow("Give --folder")
+			expect(() => libraryTagFiles(ctx, ["5"], {})).toThrow("Give --add, --remove, or both")
+			expect(() => libraryDeleteFiles(ctx, ["5", "x"], {})).toThrow("Not a file id: x")
+			expect(fetchMock).not.toHaveBeenCalled()
 		})
 
 		it("refuses a folder change to a Board member who isn't a document admin", async () => {

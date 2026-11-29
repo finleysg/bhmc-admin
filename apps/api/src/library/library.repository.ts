@@ -527,6 +527,17 @@ export class LibraryRepository {
 			.for("update")
 	}
 
+	/** Each name as an existing tag spells it (the collation ignores case), or as given when new. */
+	async spellTagNames(db: MySql2Database, names: string[]): Promise<string[]> {
+		if (names.length === 0) return []
+		const existing = await db
+			.select({ name: libraryTag.name })
+			.from(libraryTag)
+			.where(inArray(libraryTag.name, names))
+		const spelling = new Map(existing.map((t) => [t.name.toLowerCase(), t.name]))
+		return names.map((n) => spelling.get(n.toLowerCase()) ?? n)
+	}
+
 	async replaceFileTags(tx: MySql2Database, fileId: number, tagIds: number[]): Promise<void> {
 		await tx.delete(libraryFileTag).where(eq(libraryFileTag.fileId, fileId))
 		if (tagIds.length > 0) {

@@ -19,6 +19,7 @@ import {
 	LIBRARY_MAX_DEPTH,
 	LIBRARY_MAX_FILE_BYTES,
 	type DjangoUser,
+	type LibraryBulkChange,
 	type LibraryBulkResult,
 	type LibraryDisposition,
 	type LibraryFileDetail,
@@ -694,16 +695,18 @@ export class LibraryService {
 
 	// ── Bulk file changes ────────────────────────────────────────────────
 	// Each checks every file before changing any, so a request applies to all of them or none.
+	// With dryRun, every check runs and the changes are listed, but nothing is written.
 
 	/** Moves files into one folder. Files already there are left as they are. */
 	async moveFiles(
 		{ user, audit }: LibraryActor,
-		input: { fileIds?: unknown; folderId?: unknown },
+		input: { fileIds?: unknown; folderId?: unknown; dryRun?: unknown },
 	): Promise<LibraryBulkResult> {
 		this.requireAdmin(user)
 		const fileIds = bulkFileIds(input.fileIds)
 		const folderId = optionalId(input.folderId, "folderId")
 		if (folderId === undefined) throw new BadRequestException("folderId must be an id or null")
+		const dryRun = input.dryRun === true
 		return this.transaction(async (tx) => {
 			if (folderId !== null) await this.repository.lockFolder(tx, folderId)
 			const tree = await this.tree(user, tx)
@@ -725,6 +728,13 @@ export class LibraryService {
 				)
 			}
 
+			const changes = moving.map((f) => ({
+				fileId: f.id,
+				name: f.name,
+				before: { folderId: f.folderId },
+				after: { folderId },
+			}))
+			if (dryRun) return { dryRun, count: changes.length, changes }
 			const at = now()
 			for (const file of moving) {
 				await this.repository.updateFile(tx, file.id, {
@@ -740,19 +750,27 @@ export class LibraryService {
 					after: { name: file.name, folderId },
 				})
 			}
-			return { count: moving.length }
+			return { dryRun, count: changes.length, changes }
 		})
 	}
 
 	/** Moves files to Trash. Each is its own Trash entry, restored on its own. */
 	async deleteFiles(
 		{ user, audit }: LibraryActor,
-		input: { fileIds?: unknown },
+		input: { fileIds?: unknown; dryRun?: unknown },
 	): Promise<LibraryBulkResult> {
 		this.requireAdmin(user)
 		const fileIds = bulkFileIds(input.fileIds)
+		const dryRun = input.dryRun === true
 		return this.transaction(async (tx) => {
 			const files = await this.lockLiveFiles(tx, fileIds, await this.tree(user, tx))
+			const changes = files.map((f) => ({
+				fileId: f.id,
+				name: f.name,
+				before: { folderId: f.folderId, inTrash: false },
+				after: { folderId: f.folderId, inTrash: true },
+			}))
+			if (dryRun) return { dryRun, count: changes.length, changes }
 			const deletedAt = now()
 			for (const file of files) {
 				const deletedBatchId = randomUUID()
@@ -769,51 +787,71 @@ export class LibraryService {
 					after: { deletedAt, deletedBatchId },
 				})
 			}
-			return { count: files.length }
+			return { dryRun, count: changes.length, changes }
 		})
 	}
 
 	/** Adds and removes tags on files, keeping their other tags. Counts the files that changed. */
 	async updateFilesTags(
 		{ user, audit }: LibraryActor,
-		input: { fileIds?: unknown; add?: unknown; remove?: unknown },
+		input: { fileIds?: unknown; add?: unknown; remove?: unknown; dryRun?: unknown },
 	): Promise<LibraryBulkResult> {
 		const fileIds = bulkFileIds(input.fileIds)
-		const add = tagNameList(input.add ?? [], "add")
+		const requested = tagNameList(input.add ?? [], "add")
 		const remove = new Set(tagNameList(input.remove ?? [], "remove").map(nameKey))
-		if (add.length === 0 && remove.size === 0) {
+		if (requested.length === 0 && remove.size === 0) {
 			throw new BadRequestException("Give tags to add or remove")
 		}
-		if (add.some((n) => remove.has(nameKey(n)))) {
+		if (requested.some((n) => remove.has(nameKey(n)))) {
 			throw new BadRequestException("A tag cannot be both added and removed")
 		}
+		const dryRun = input.dryRun === true
+		const byName = (a: string, b: string) => a.localeCompare(b)
 		return this.transaction(async (tx) => {
 			const files = await this.lockLiveFiles(tx, fileIds, await this.tree(user, tx))
-			const at = now()
-			let count = 0
+			// Existing tags keep their spelling; a dry run looks them up rather than creating any.
+			const add = dryRun
+				? await this.repository.spellTagNames(tx, requested)
+				: (await this.repository.findOrCreateTags(tx, requested, user.id, now())).map((t) => t.name)
+			const changes: LibraryBulkChange[] = []
 			for (const file of files) {
-				const before = await this.repository.lockFileTagNames(tx, file.id)
-				const after = normalizeTagNames([...before, ...add]).filter((n) => !remove.has(nameKey(n)))
+				const before = (await this.repository.lockFileTagNames(tx, file.id)).sort(byName)
+				const after = normalizeTagNames([...before, ...add])
+					.filter((n) => !remove.has(nameKey(n)))
+					.sort(byName)
 				const beforeKeys = new Set(before.map(nameKey))
-				const unchanged =
-					after.length === before.length && after.every((n) => beforeKeys.has(nameKey(n)))
-				if (unchanged) continue
-				const tags = await this.repository.findOrCreateTags(tx, after, user.id, at)
+				if (after.length === before.length && after.every((n) => beforeKeys.has(nameKey(n)))) {
+					continue
+				}
+				changes.push({
+					fileId: file.id,
+					name: file.name,
+					before: { tags: before },
+					after: { tags: after },
+				})
+			}
+			if (dryRun) return { dryRun, count: changes.length, changes }
+			for (const change of changes) {
+				const tags = await this.repository.findOrCreateTags(
+					tx,
+					change.after.tags ?? [],
+					user.id,
+					now(),
+				)
 				await this.repository.replaceFileTags(
 					tx,
-					file.id,
+					change.fileId,
 					tags.map((t) => t.id),
 				)
 				await this.audit.record(tx, audit, {
 					operation: "library.file.tags",
 					entityType: "library_file",
-					entityId: file.id,
-					before: { tags: [...before].sort((a, b) => a.localeCompare(b)) },
-					after: { tags: tags.map((t) => t.name).sort((a, b) => a.localeCompare(b)) },
+					entityId: change.fileId,
+					before: { tags: change.before.tags },
+					after: { tags: change.after.tags },
 				})
-				count++
 			}
-			return { count }
+			return { dryRun, count: changes.length, changes }
 		})
 	}
 

@@ -24,6 +24,8 @@ Only Event Admins, Club Admins, Board members, and superusers can connect, and e
 | `search_library`, `list_library_tags`                                   | Board                   | `library search`, `tags`                        |
 | `get_library_download_url`                                              | Board                   | `library url`                                   |
 | `set_library_file_tags`                                                 | Board                   | `library tag`                                   |
+| `tag_library_files`                                                     | Board                   | `library tag-files`                             |
+| `move_library_files`, `delete_library_files`                            | Board (document admins) | `library move`, `delete`                        |
 | `update_library_file`, `create_library_folder`, `update_library_folder` | Board (document admins) | `library file-update`, `mkdir`, `folder-update` |
 
 Library uploads (`library upload`, `library add-version`) are CLI only. A tool's arguments are JSON the model writes, so it can't carry a file's bytes. The CLI sends the file from disk.

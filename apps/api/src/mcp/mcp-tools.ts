@@ -3,12 +3,13 @@ import { z } from "zod"
 import { HttpException, Inject, Injectable, Logger } from "@nestjs/common"
 import type { McpServer } from "@modelcontextprotocol/server"
 import { hasAdminRole, sameLibraryName } from "@repo/domain/functions"
-import type {
-	AdminRole,
-	DjangoUser,
-	EventReadiness,
-	EventTypeValue,
-	RollForwardEventInput,
+import {
+	LIBRARY_MAX_BULK_FILES,
+	type AdminRole,
+	type DjangoUser,
+	type EventReadiness,
+	type EventTypeValue,
+	type RollForwardEventInput,
 } from "@repo/domain/types"
 
 import type { AuditContext } from "../audit"
@@ -72,6 +73,13 @@ const folderRef = z
 	.union([z.literal("root"), id])
 	.describe('A folder id from list_library_folders, or "root" for the top of the library')
 const folderOf = (ref: "root" | number): number | null => (ref === "root" ? null : ref)
+const bulkFileIds = z
+	.array(id)
+	.min(1)
+	.max(LIBRARY_MAX_BULK_FILES)
+	.describe(
+		`File ids from list_library_folder or search_library (at most ${LIBRARY_MAX_BULK_FILES})`,
+	)
 const actor = (ctx: ToolContext): LibraryActor => ({ user: ctx.user, audit: ctx.audit })
 
 /**
@@ -473,6 +481,71 @@ export class McpTools {
 						return { dryRun: true, fileId, before, after: { ...before, ...input } }
 					}
 					return this.library.updateFile(actor(ctx), fileId, input)
+				},
+			}),
+
+			tool({
+				name: "move_library_files",
+				title: "Move library files",
+				description:
+					"Moves several library files into one folder, all or none: if any file is missing or a name is already taken in the folder, nothing moves. Files already there are left out. The dry run runs every check and lists each file's change. Document admins only." +
+					APPLY_NOTE,
+				roles: ["board"],
+				annotations: WRITE,
+				inputSchema: z.object({
+					fileIds: bulkFileIds,
+					folderId: folderRef.describe("The folder to move them to"),
+					apply,
+				}),
+				run: ({ fileIds, folderId, apply }, ctx) => {
+					this.requireDocumentAdmin(ctx)
+					return this.library.moveFiles(actor(ctx), {
+						fileIds,
+						folderId: folderOf(folderId),
+						dryRun: !apply,
+					})
+				},
+			}),
+
+			tool({
+				name: "delete_library_files",
+				title: "Delete library files",
+				description:
+					"Moves several library files to Trash, all or none. Each becomes its own Trash entry that a document admin can restore in the admin site. Document admins only." +
+					APPLY_NOTE,
+				roles: ["board"],
+				annotations: WRITE,
+				inputSchema: z.object({ fileIds: bulkFileIds, apply }),
+				run: ({ fileIds, apply }, ctx) => {
+					this.requireDocumentAdmin(ctx)
+					return this.library.deleteFiles(actor(ctx), { fileIds, dryRun: !apply })
+				},
+			}),
+
+			tool({
+				name: "tag_library_files",
+				title: "Add or remove tags on library files",
+				description:
+					"Adds tags to and removes tags from several library files, keeping each file's other tags (unlike set_library_file_tags, which replaces them). Tags that don't exist yet are created; existing tags keep their spelling. Files whose tags already match are left out. All or none." +
+					APPLY_NOTE,
+				roles: ["board"],
+				annotations: WRITE,
+				inputSchema: z.object({
+					fileIds: bulkFileIds,
+					add: z.array(z.string()).default([]).describe("Tags to add"),
+					remove: z.array(z.string()).default([]).describe("Tags to remove"),
+					apply,
+				}),
+				run: ({ fileIds, add, remove, apply }, ctx) => {
+					if (add.length === 0 && remove.length === 0) {
+						throw new ToolError("Give tags to add, tags to remove, or both")
+					}
+					return this.library.updateFilesTags(actor(ctx), {
+						fileIds,
+						add,
+						remove,
+						dryRun: !apply,
+					})
 				},
 			}),
 

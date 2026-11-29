@@ -42,6 +42,9 @@ describe("McpTools", () => {
 		updateFile: jest.fn(),
 		createFolder: jest.fn(),
 		updateFolder: jest.fn(),
+		moveFiles: jest.fn(),
+		deleteFiles: jest.fn(),
+		updateFilesTags: jest.fn(),
 	}
 	const tools = new McpTools(
 		readiness as unknown as ReadinessService,
@@ -178,6 +181,42 @@ describe("McpTools", () => {
 		library.updateFile.mockResolvedValue({})
 		await run("update_library_file", { fileId: 5, folderId: "root", apply: true }, docAdmin)
 		expect(library.updateFile).toHaveBeenCalledWith(expect.anything(), 5, { folderId: null })
+	})
+
+	it("passes bulk changes to the service as a dry run unless apply", async () => {
+		library.moveFiles.mockResolvedValue({ dryRun: true, count: 2, changes: [] })
+		await run("move_library_files", { fileIds: [5, 6], folderId: "root" }, docAdmin)
+		expect(library.moveFiles).toHaveBeenCalledWith(expect.anything(), {
+			fileIds: [5, 6],
+			folderId: null,
+			dryRun: true,
+		})
+
+		await run("delete_library_files", { fileIds: [5], apply: true }, docAdmin)
+		expect(library.deleteFiles).toHaveBeenCalledWith(expect.anything(), {
+			fileIds: [5],
+			dryRun: false,
+		})
+
+		await run("tag_library_files", { fileIds: [5], add: ["2026"] }, board)
+		expect(library.updateFilesTags).toHaveBeenCalledWith(expect.anything(), {
+			fileIds: [5],
+			add: ["2026"],
+			remove: [],
+			dryRun: true,
+		})
+	})
+
+	it("keeps bulk move and delete for document admins, and refuses a tag change with no tags", async () => {
+		for (const name of ["move_library_files", "delete_library_files"]) {
+			const result = await run(name, { fileIds: [5], folderId: "root" }, board)
+			expect(result).toMatchObject({ isError: true })
+		}
+		expect(library.moveFiles).not.toHaveBeenCalled()
+		expect(library.deleteFiles).not.toHaveBeenCalled()
+
+		const empty = await run("tag_library_files", { fileIds: [5] }, board)
+		expect(empty.content[0].text).toContain("Give tags to add")
 	})
 
 	it("links to a file's current version when no version is given", async () => {

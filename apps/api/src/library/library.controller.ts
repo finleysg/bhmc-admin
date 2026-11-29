@@ -172,7 +172,7 @@ export class LibraryController {
 	@HttpCode(200)
 	moveFiles(
 		@Actor() actor: LibraryActor,
-		@Body() body: { fileIds?: unknown; folderId?: unknown },
+		@Body() body: { fileIds?: unknown; folderId?: unknown; dryRun?: unknown },
 	): Promise<LibraryBulkResult> {
 		return this.service.moveFiles(actor, body ?? {})
 	}
@@ -181,7 +181,7 @@ export class LibraryController {
 	@HttpCode(200)
 	deleteFiles(
 		@Actor() actor: LibraryActor,
-		@Body() body: { fileIds?: unknown },
+		@Body() body: { fileIds?: unknown; dryRun?: unknown },
 	): Promise<LibraryBulkResult> {
 		return this.service.deleteFiles(actor, body ?? {})
 	}
@@ -190,7 +190,7 @@ export class LibraryController {
 	@HttpCode(200)
 	updateFilesTags(
 		@Actor() actor: LibraryActor,
-		@Body() body: { fileIds?: unknown; add?: unknown; remove?: unknown },
+		@Body() body: { fileIds?: unknown; add?: unknown; remove?: unknown; dryRun?: unknown },
 	): Promise<LibraryBulkResult> {
 		return this.service.updateFilesTags(actor, body ?? {})
 	}

@@ -758,7 +758,7 @@ describe("Document Library", () => {
 				.send({ fileIds: ids(a, b, c), folderId: reports.id })
 
 			expect(res.status).toBe(200)
-			expect(res.body).toEqual({ count: 2 })
+			expect(res.body).toMatchObject({ dryRun: false, count: 2 })
 			const listed = json(await t.http(admin).get(`/library/folders/${reports.id}`)).files
 			expect(listed.map((f) => f.id).sort()).toEqual(ids(a, b, c).sort())
 			const moves = (await audits()).filter((e) => e.operation === "library.file.move")
@@ -818,7 +818,7 @@ describe("Document Library", () => {
 				.http(admin)
 				.post("/library/files/bulk-delete")
 				.send({ fileIds: ids(a, b) })
-			expect(res.body).toEqual({ count: 2 })
+			expect(res.body).toMatchObject({ dryRun: false, count: 2 })
 			const trash = (await t.http(admin).get("/library/trash")).body as LibraryTrashItem[]
 			expect(trash.map((item) => item.name).sort()).toEqual(["a.txt", "b.txt"])
 
@@ -845,7 +845,7 @@ describe("Document Library", () => {
 				.send({ fileIds: ids(a, b), add: ["2026", "Minutes"], remove: ["DRAFT"] })
 
 			expect(res.status).toBe(200)
-			expect(res.body).toEqual({ count: 2 })
+			expect(res.body).toMatchObject({ dryRun: false, count: 2 })
 			expect((await tagNames(json(a).id)).sort()).toEqual(["2026", "minutes"])
 			// An existing tag keeps its spelling.
 			expect((await tagNames(json(b).id)).sort()).toEqual(["2026", "minutes"])
@@ -854,7 +854,78 @@ describe("Document Library", () => {
 				.http(member)
 				.post("/library/files/bulk-tags")
 				.send({ fileIds: ids(a), add: ["2026"] })
-			expect(again.body).toEqual({ count: 0 })
+			expect(again.body).toMatchObject({ dryRun: false, count: 0 })
+		})
+
+		it("previews each change in a dry run, running every check but changing nothing", async () => {
+			const reports = await folder("Reports")
+			const a = await upload(member, "root", "a.txt", TXT("a"))
+			const b = await upload(member, "root", "b.txt", TXT("b"))
+			await t
+				.http(member)
+				.put(`/library/files/${json(a).id}/tags`)
+				.send({ names: ["minutes"] })
+			const before = (await audits()).length
+
+			const move = await t
+				.http(admin)
+				.post("/library/files/bulk-move")
+				.send({ fileIds: ids(a, b), folderId: reports.id, dryRun: true })
+			expect(move.body).toEqual({
+				dryRun: true,
+				count: 2,
+				changes: [
+					{
+						fileId: json(a).id,
+						name: "a.txt",
+						before: { folderId: null },
+						after: { folderId: reports.id },
+					},
+					{
+						fileId: json(b).id,
+						name: "b.txt",
+						before: { folderId: null },
+						after: { folderId: reports.id },
+					},
+				],
+			})
+
+			const tags = await t
+				.http(member)
+				.post("/library/files/bulk-tags")
+				.send({ fileIds: ids(a, b), add: ["MINUTES", "new"], dryRun: true })
+			expect(tags.body).toMatchObject({
+				dryRun: true,
+				count: 2,
+				changes: [
+					{ before: { tags: ["minutes"] }, after: { tags: ["minutes", "new"] } },
+					{ before: { tags: [] }, after: { tags: ["minutes", "new"] } },
+				],
+			})
+
+			const del = await t
+				.http(admin)
+				.post("/library/files/bulk-delete")
+				.send({ fileIds: ids(a), dryRun: true })
+			expect(del.body).toMatchObject({
+				dryRun: true,
+				changes: [{ before: { inTrash: false }, after: { inTrash: true } }],
+			})
+
+			expect((await fileRow(json(a).id)).folderId).toBeNull()
+			expect((await fileRow(json(a).id)).deletedAt).toBeNull()
+			expect(await tagNames(json(b).id)).toEqual([])
+			expect(list(await t.http(admin).get("/library/tags")).map((tag) => tag.name)).toEqual([
+				"minutes",
+			])
+			expect((await audits()).length).toBe(before)
+
+			await upload(member, reports.id, "a.txt", TXT("clash"))
+			const clash = await t
+				.http(admin)
+				.post("/library/files/bulk-move")
+				.send({ fileIds: ids(a), folderId: reports.id, dryRun: true })
+			expect(clash.status).toBe(409)
 		})
 
 		it("keeps both requests' tags when two bulk tag requests overlap", async () => {
