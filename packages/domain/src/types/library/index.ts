@@ -9,6 +9,9 @@ export const LIBRARY_MAX_FILE_BYTES = 50 * 1024 * 1024
 /** Folders nest at most this many levels (a top-level folder is level 1). */
 export const LIBRARY_MAX_DEPTH = 4
 
+/** Most files one bulk move, delete, or tag request can change. */
+export const LIBRARY_MAX_BULK_FILES = 500
+
 /** Allowed file extensions (lower case, no dot) and the content type each is stored and served as. */
 export const LIBRARY_FILE_TYPES: Record<string, string> = {
 	pdf: "application/pdf",
@@ -163,6 +166,11 @@ export interface LibraryTrashItem {
 	parentInTrash: boolean
 	deletedAt: string
 	deletedBy: string
+}
+
+/** POST /library/files/bulk-move, bulk-delete, and bulk-tags: how many files changed. */
+export interface LibraryBulkResult {
+	count: number
 }
 
 /** GET /library/members: board members, for the access dialog. */

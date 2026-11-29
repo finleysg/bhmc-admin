@@ -490,13 +490,18 @@ export class LibraryRepository {
 		return result
 	}
 
-	async fileTagNames(tx: MySql2Database, fileId: number): Promise<string[]> {
+	/**
+	 * A file's tag names as last committed: a locking read, so a write that waited on the
+	 * file's lock sees another transaction's tags rather than its own earlier snapshot.
+	 */
+	async lockFileTagNames(tx: MySql2Database, fileId: number): Promise<string[]> {
 		const rows = await tx
 			.select({ name: libraryTag.name })
 			.from(libraryFileTag)
 			.innerJoin(libraryTag, eq(libraryTag.id, libraryFileTag.tagId))
 			.where(eq(libraryFileTag.fileId, fileId))
 			.orderBy(asc(libraryTag.name))
+			.for("update")
 		return rows.map((r) => r.name)
 	}
 
@@ -513,10 +518,13 @@ export class LibraryRepository {
 			.values(names.map((name) => ({ name, createdById, createdAt })))
 			// An existing tag (the collation ignores case) keeps its spelling.
 			.onDuplicateKeyUpdate({ set: { name: sql`${libraryTag.name}` } })
+		// A locking read: a plain one would miss a tag another transaction created and
+		// committed after this one's snapshot began.
 		return tx
 			.select({ id: libraryTag.id, name: libraryTag.name })
 			.from(libraryTag)
 			.where(inArray(libraryTag.name, names))
+			.for("update")
 	}
 
 	async replaceFileTags(tx: MySql2Database, fileId: number, tagIds: number[]): Promise<void> {

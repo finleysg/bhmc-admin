@@ -20,6 +20,7 @@ import {
 import { FileInterceptor } from "@nestjs/platform-express"
 import {
 	LIBRARY_MAX_FILE_BYTES,
+	type LibraryBulkResult,
 	type LibraryFileDetail,
 	type LibraryFileItem,
 	type LibraryFileText,
@@ -165,6 +166,33 @@ export class LibraryController {
 		@UploadedFile() file: UploadedLibraryFile | undefined,
 	): Promise<LibraryFileItem> {
 		return this.service.addVersion(actor, id, uploadInput(file))
+	}
+
+	@Post("files/bulk-move")
+	@HttpCode(200)
+	moveFiles(
+		@Actor() actor: LibraryActor,
+		@Body() body: { fileIds?: unknown; folderId?: unknown },
+	): Promise<LibraryBulkResult> {
+		return this.service.moveFiles(actor, body ?? {})
+	}
+
+	@Post("files/bulk-delete")
+	@HttpCode(200)
+	deleteFiles(
+		@Actor() actor: LibraryActor,
+		@Body() body: { fileIds?: unknown },
+	): Promise<LibraryBulkResult> {
+		return this.service.deleteFiles(actor, body ?? {})
+	}
+
+	@Post("files/bulk-tags")
+	@HttpCode(200)
+	updateFilesTags(
+		@Actor() actor: LibraryActor,
+		@Body() body: { fileIds?: unknown; add?: unknown; remove?: unknown },
+	): Promise<LibraryBulkResult> {
+		return this.service.updateFilesTags(actor, body ?? {})
 	}
 
 	@Patch("files/:id")

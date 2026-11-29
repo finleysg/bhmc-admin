@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { z } from "zod"
 
+import type { LibraryBulkResult } from "@repo/domain/types"
+
 import type { FormState } from "@/lib/form-state"
 import { apiRequest } from "@/lib/server-api"
 
@@ -127,6 +129,53 @@ export async function deleteFile(fileId: number, folderId: number | null): Promi
 	if (!result.ok) return fail(result.message)
 	revalidatePath("/library", "layout")
 	redirect(libraryHref(folderId))
+}
+
+const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`
+
+/** Moves the selected files into the folder chosen in the form. */
+export async function moveFiles(
+	fileIds: number[],
+	_prev: FormState,
+	formData: FormData,
+): Promise<FormState> {
+	const folderId = folderChoice.safeParse(formData.get("folderId") ?? "")
+	if (!folderId.success) return fail(folderId.error.issues[0]?.message)
+	const result = await apiRequest<LibraryBulkResult>("/library/files/bulk-move", "POST", {
+		fileIds,
+		folderId: folderId.data,
+	})
+	if (!result.ok) return fail(result.message)
+	return done(`${plural(result.data.count, "file")} moved`)
+}
+
+/** Sends the selected files to Trash. */
+export async function deleteFiles(fileIds: number[]): Promise<FormState> {
+	const result = await apiRequest<LibraryBulkResult>("/library/files/bulk-delete", "POST", {
+		fileIds,
+	})
+	if (!result.ok) return fail(result.message)
+	return done(`${plural(result.data.count, "file")} moved to Trash`)
+}
+
+/** Adds the form's `add` tags to the selected files and removes its `remove` tags. */
+export async function tagFiles(
+	fileIds: number[],
+	_prev: FormState,
+	formData: FormData,
+): Promise<FormState> {
+	const add = z.array(tagName).safeParse(formData.getAll("add"))
+	if (!add.success) return fail(add.error.issues[0]?.message)
+	const remove = z.array(tagName).safeParse(formData.getAll("remove"))
+	if (!remove.success) return fail(remove.error.issues[0]?.message)
+	if (add.data.length === 0 && remove.data.length === 0) return fail("Choose tags to add or remove")
+	const result = await apiRequest<LibraryBulkResult>("/library/files/bulk-tags", "POST", {
+		fileIds,
+		add: add.data,
+		remove: remove.data,
+	})
+	if (!result.ok) return fail(result.message)
+	return done(`Tags updated on ${plural(result.data.count, "file")}`)
 }
 
 export async function restoreVersion(fileId: number, version: number): Promise<FormState> {

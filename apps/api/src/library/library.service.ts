@@ -15,9 +15,11 @@ import {
 import { hasAdminRole, libraryExtension, libraryPreviewKind } from "@repo/domain/functions"
 import {
 	ADMIN_ROLE_GROUPS,
+	LIBRARY_MAX_BULK_FILES,
 	LIBRARY_MAX_DEPTH,
 	LIBRARY_MAX_FILE_BYTES,
 	type DjangoUser,
+	type LibraryBulkResult,
 	type LibraryDisposition,
 	type LibraryFileDetail,
 	type LibraryFileItem,
@@ -671,7 +673,7 @@ export class LibraryService {
 		return this.transaction(async (tx) => {
 			const file = await this.repository.lockFile(tx, fileId)
 			if (!file || file.deletedAt || !tree.canSee(file.folderId)) throw notFound("File")
-			const before = await this.repository.fileTagNames(tx, fileId)
+			const before = await this.repository.lockFileTagNames(tx, fileId)
 			const tags = await this.repository.findOrCreateTags(tx, names, user.id, now())
 			await this.repository.replaceFileTags(
 				tx,
@@ -688,6 +690,144 @@ export class LibraryService {
 			})
 			return tags.sort((a, b) => a.name.localeCompare(b.name))
 		})
+	}
+
+	// ── Bulk file changes ────────────────────────────────────────────────
+	// Each checks every file before changing any, so a request applies to all of them or none.
+
+	/** Moves files into one folder. Files already there are left as they are. */
+	async moveFiles(
+		{ user, audit }: LibraryActor,
+		input: { fileIds?: unknown; folderId?: unknown },
+	): Promise<LibraryBulkResult> {
+		this.requireAdmin(user)
+		const fileIds = bulkFileIds(input.fileIds)
+		const folderId = optionalId(input.folderId, "folderId")
+		if (folderId === undefined) throw new BadRequestException("folderId must be an id or null")
+		return this.transaction(async (tx) => {
+			if (folderId !== null) await this.repository.lockFolder(tx, folderId)
+			const tree = await this.tree(user, tx)
+			if (!tree.canSee(folderId)) throw notFound("Folder")
+			const files = await this.lockLiveFiles(tx, fileIds, tree)
+			const moving = files.filter((f) => f.folderId !== folderId)
+
+			const taken = new Map(
+				(await this.repository.liveFilesIn(tx, folderId)).map((f) => [nameKey(f.name), f.name]),
+			)
+			const clashes: string[] = []
+			for (const file of moving) {
+				if (taken.has(nameKey(file.name))) clashes.push(file.name)
+				else taken.set(nameKey(file.name), file.name)
+			}
+			if (clashes.length > 0) {
+				throw new ConflictException(
+					`That folder already has files named ${clashes.join(", ")}. Nothing was moved.`,
+				)
+			}
+
+			const at = now()
+			for (const file of moving) {
+				await this.repository.updateFile(tx, file.id, {
+					folderId,
+					updatedById: user.id,
+					updatedAt: at,
+				})
+				await this.audit.record(tx, audit, {
+					operation: "library.file.move",
+					entityType: "library_file",
+					entityId: file.id,
+					before: { name: file.name, folderId: file.folderId },
+					after: { name: file.name, folderId },
+				})
+			}
+			return { count: moving.length }
+		})
+	}
+
+	/** Moves files to Trash. Each is its own Trash entry, restored on its own. */
+	async deleteFiles(
+		{ user, audit }: LibraryActor,
+		input: { fileIds?: unknown },
+	): Promise<LibraryBulkResult> {
+		this.requireAdmin(user)
+		const fileIds = bulkFileIds(input.fileIds)
+		return this.transaction(async (tx) => {
+			const files = await this.lockLiveFiles(tx, fileIds, await this.tree(user, tx))
+			const deletedAt = now()
+			for (const file of files) {
+				const deletedBatchId = randomUUID()
+				await this.repository.trash(tx, [], [file.id], {
+					deletedAt,
+					deletedById: user.id,
+					deletedBatchId,
+				})
+				await this.audit.record(tx, audit, {
+					operation: "library.file.delete",
+					entityType: "library_file",
+					entityId: file.id,
+					before: { deletedAt: null },
+					after: { deletedAt, deletedBatchId },
+				})
+			}
+			return { count: files.length }
+		})
+	}
+
+	/** Adds and removes tags on files, keeping their other tags. Counts the files that changed. */
+	async updateFilesTags(
+		{ user, audit }: LibraryActor,
+		input: { fileIds?: unknown; add?: unknown; remove?: unknown },
+	): Promise<LibraryBulkResult> {
+		const fileIds = bulkFileIds(input.fileIds)
+		const add = tagNameList(input.add ?? [], "add")
+		const remove = new Set(tagNameList(input.remove ?? [], "remove").map(nameKey))
+		if (add.length === 0 && remove.size === 0) {
+			throw new BadRequestException("Give tags to add or remove")
+		}
+		if (add.some((n) => remove.has(nameKey(n)))) {
+			throw new BadRequestException("A tag cannot be both added and removed")
+		}
+		return this.transaction(async (tx) => {
+			const files = await this.lockLiveFiles(tx, fileIds, await this.tree(user, tx))
+			const at = now()
+			let count = 0
+			for (const file of files) {
+				const before = await this.repository.lockFileTagNames(tx, file.id)
+				const after = normalizeTagNames([...before, ...add]).filter((n) => !remove.has(nameKey(n)))
+				const beforeKeys = new Set(before.map(nameKey))
+				const unchanged =
+					after.length === before.length && after.every((n) => beforeKeys.has(nameKey(n)))
+				if (unchanged) continue
+				const tags = await this.repository.findOrCreateTags(tx, after, user.id, at)
+				await this.repository.replaceFileTags(
+					tx,
+					file.id,
+					tags.map((t) => t.id),
+				)
+				await this.audit.record(tx, audit, {
+					operation: "library.file.tags",
+					entityType: "library_file",
+					entityId: file.id,
+					before: { tags: [...before].sort((a, b) => a.localeCompare(b)) },
+					after: { tags: tags.map((t) => t.name).sort((a, b) => a.localeCompare(b)) },
+				})
+				count++
+			}
+			return { count }
+		})
+	}
+
+	/** Locks the files in id order (so concurrent bulk requests can't deadlock); 404 if any is gone or hidden. */
+	private async lockLiveFiles(tx: MySql2Database, fileIds: number[], tree: FolderTree) {
+		const files = []
+		for (const id of [...fileIds].sort((a, b) => a - b)) {
+			const file = await this.repository.lockFile(tx, id)
+			if (!file || file.deletedAt || !tree.canSee(file.folderId)) {
+				throw new NotFoundException(`File ${id} not found. Nothing was changed.`)
+			}
+			files.push(file)
+		}
+		return files
 	}
 
 	// ── Tags ─────────────────────────────────────────────────────────────
@@ -1043,6 +1183,28 @@ function optionalId(value: unknown, field: string): number | null | undefined {
 	if (value === undefined || value === null) return value
 	if (typeof value === "number" && Number.isInteger(value) && value > 0) return value
 	throw new BadRequestException(`${field} must be an id or null`)
+}
+
+/** One to LIBRARY_MAX_BULK_FILES distinct file ids. */
+function bulkFileIds(value: unknown): number[] {
+	const ids = idList(value, "fileIds")
+	if (ids.length === 0) throw new BadRequestException("Choose at least one file")
+	if (ids.length > LIBRARY_MAX_BULK_FILES) {
+		throw new BadRequestException(`Choose at most ${LIBRARY_MAX_BULK_FILES} files at a time`)
+	}
+	return [...new Set(ids)]
+}
+
+/** Tag names, normalized, each within MAX_TAG_LENGTH. */
+function tagNameList(value: unknown, field: string): string[] {
+	if (!Array.isArray(value) || value.some((n) => typeof n !== "string")) {
+		throw new BadRequestException(`${field} must be a list of tag names`)
+	}
+	const names = normalizeTagNames(value as string[])
+	if (names.some((n) => n.length > MAX_TAG_LENGTH)) {
+		throw new BadRequestException(`Tags can be at most ${MAX_TAG_LENGTH} characters`)
+	}
+	return names
 }
 
 function idList(value: unknown, field: string): number[] {

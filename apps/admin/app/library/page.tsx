@@ -8,10 +8,10 @@ import type {
 
 import { apiGet } from "@/lib/server-api"
 
-import { FileList } from "./components/file-list"
 import { FolderTree } from "./components/folder-tree"
 import { LibraryBreadcrumb } from "./components/library-breadcrumb"
 import { LibraryToolbar } from "./components/library-toolbar"
+import { SelectableFileList } from "./components/selectable-file-list"
 
 export default async function LibraryPage({
 	searchParams,
@@ -48,7 +48,13 @@ export default async function LibraryPage({
 				{results.length === 0 ? (
 					<p className="py-8 text-center text-muted-foreground">No files.</p>
 				) : (
-					<FileList files={results.map((r) => ({ file: r.file, path: r.path }))} />
+					<SelectableFileList
+						key={`tag-${tag}-${query ?? ""}`}
+						files={results.map((r) => ({ file: r.file, path: r.path }))}
+						tree={tree.folders}
+						isDocumentAdmin={tree.isDocumentAdmin}
+						allTags={tags}
+					/>
 				)}
 			</LibraryLayout>
 		)
@@ -74,7 +80,14 @@ export default async function LibraryPage({
 			{isEmpty ? (
 				<p className="py-8 text-center text-muted-foreground">No documents yet. Upload one.</p>
 			) : (
-				<FileList folders={contents.folders} files={contents.files.map((file) => ({ file }))} />
+				<SelectableFileList
+					key={`folder-${folderId ?? "root"}`}
+					folders={contents.folders}
+					files={contents.files.map((file) => ({ file }))}
+					tree={tree.folders}
+					isDocumentAdmin={tree.isDocumentAdmin}
+					allTags={tags}
+				/>
 			)}
 		</LibraryLayout>
 	)

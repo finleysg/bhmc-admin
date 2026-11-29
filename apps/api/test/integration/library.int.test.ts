@@ -739,6 +739,179 @@ describe("Document Library", () => {
 		})
 	})
 
+	describe("bulk changes", () => {
+		const ids = (...responses: { body: unknown }[]) => responses.map((r) => json(r).id)
+		const fileRow = async (id: number) =>
+			(await testDb().select().from(libraryFile).where(eq(libraryFile.id, id)))[0]
+		const tagNames = async (id: number) =>
+			(json(await t.http(admin).get(`/library/files/${id}`)).tags ?? []).map((tag) => tag.name)
+
+		it("moves files into a folder, skipping those already there, with an audit entry each", async () => {
+			const reports = await folder("Reports")
+			const a = await upload(member, "root", "a.txt", TXT("a"))
+			const b = await upload(member, "root", "b.txt", TXT("b"))
+			const c = await upload(member, reports.id, "c.txt", TXT("c"))
+
+			const res = await t
+				.http(admin)
+				.post("/library/files/bulk-move")
+				.send({ fileIds: ids(a, b, c), folderId: reports.id })
+
+			expect(res.status).toBe(200)
+			expect(res.body).toEqual({ count: 2 })
+			const listed = json(await t.http(admin).get(`/library/folders/${reports.id}`)).files
+			expect(listed.map((f) => f.id).sort()).toEqual(ids(a, b, c).sort())
+			const moves = (await audits()).filter((e) => e.operation === "library.file.move")
+			expect(moves.map((e) => e.entityId).sort()).toEqual(ids(a, b).sort())
+		})
+
+		it("moves nothing when any name is taken in the target, or two moving files share a name", async () => {
+			const reports = await folder("Reports")
+			const other = await folder("Other")
+			await upload(member, reports.id, "taken.txt", TXT("x"))
+			const free = await upload(member, "root", "free.txt", TXT("a"))
+			const taken = await upload(member, "root", "TAKEN.txt", TXT("b"))
+
+			const clash = await t
+				.http(admin)
+				.post("/library/files/bulk-move")
+				.send({ fileIds: ids(free, taken), folderId: reports.id })
+			expect(clash.status).toBe(409)
+			expect(json(clash).message).toMatch(/TAKEN\.txt.*Nothing was moved/)
+			expect((await fileRow(json(free).id)).folderId).toBeNull()
+
+			const twin = await upload(member, other.id, "free.txt", TXT("c"))
+			const twins = await t
+				.http(admin)
+				.post("/library/files/bulk-move")
+				.send({ fileIds: ids(free, twin), folderId: reports.id })
+			expect(twins.status).toBe(409)
+			expect((await fileRow(json(twin).id)).folderId).toBe(other.id)
+		})
+
+		it("changes nothing when any file is missing or hidden", async () => {
+			const secret = await folder("Secret")
+			const hidden = await upload(admin, secret.id, "hidden.txt", TXT("h"))
+			await restrict(secret.id, [])
+			const mine = await upload(member, "root", "mine.txt", TXT("m"))
+
+			const res = await t
+				.http(member)
+				.post("/library/files/bulk-tags")
+				.send({ fileIds: ids(mine, hidden), add: ["x"] })
+			expect(res.status).toBe(404)
+			expect(await tagNames(json(mine).id)).toEqual([])
+
+			const gone = await t
+				.http(admin)
+				.post("/library/files/bulk-delete")
+				.send({ fileIds: [json(mine).id, 999999] })
+			expect(gone.status).toBe(404)
+			expect((await fileRow(json(mine).id)).deletedAt).toBeNull()
+		})
+
+		it("trashes files as separate Trash entries, each restored on its own", async () => {
+			const a = await upload(member, "root", "a.txt", TXT("a"))
+			const b = await upload(member, "root", "b.txt", TXT("b"))
+
+			const res = await t
+				.http(admin)
+				.post("/library/files/bulk-delete")
+				.send({ fileIds: ids(a, b) })
+			expect(res.body).toEqual({ count: 2 })
+			const trash = (await t.http(admin).get("/library/trash")).body as LibraryTrashItem[]
+			expect(trash.map((item) => item.name).sort()).toEqual(["a.txt", "b.txt"])
+
+			const restored = await t
+				.http(admin)
+				.post(`/library/trash/file/${json(a).id}/restore`)
+				.send({})
+			expect(restored.status).toBe(204)
+			expect((await fileRow(json(a).id)).deletedAt).toBeNull()
+			expect((await fileRow(json(b).id)).deletedAt).not.toBeNull()
+		})
+
+		it("adds and removes tags, keeping each file's other tags, for any board member", async () => {
+			const a = await upload(member, "root", "a.txt", TXT("a"))
+			const b = await upload(member, "root", "b.txt", TXT("b"))
+			await t
+				.http(member)
+				.put(`/library/files/${json(a).id}/tags`)
+				.send({ names: ["minutes", "draft"] })
+
+			const res = await t
+				.http(member)
+				.post("/library/files/bulk-tags")
+				.send({ fileIds: ids(a, b), add: ["2026", "Minutes"], remove: ["DRAFT"] })
+
+			expect(res.status).toBe(200)
+			expect(res.body).toEqual({ count: 2 })
+			expect((await tagNames(json(a).id)).sort()).toEqual(["2026", "minutes"])
+			// An existing tag keeps its spelling.
+			expect((await tagNames(json(b).id)).sort()).toEqual(["2026", "minutes"])
+
+			const again = await t
+				.http(member)
+				.post("/library/files/bulk-tags")
+				.send({ fileIds: ids(a), add: ["2026"] })
+			expect(again.body).toEqual({ count: 0 })
+		})
+
+		it("keeps both requests' tags when two bulk tag requests overlap", async () => {
+			const a = await upload(member, "root", "a.txt", TXT("a"))
+
+			const [first, second] = await Promise.all([
+				t
+					.http(member)
+					.post("/library/files/bulk-tags")
+					.send({ fileIds: ids(a), add: ["first"] }),
+				t
+					.http(otherMember)
+					.post("/library/files/bulk-tags")
+					.send({ fileIds: ids(a), add: ["second"] }),
+			])
+
+			expect([first.status, second.status]).toEqual([200, 200])
+			expect((await tagNames(json(a).id)).sort()).toEqual(["first", "second"])
+		})
+
+		it("refuses bad requests and keeps move and delete for document admins", async () => {
+			const a = await upload(member, "root", "a.txt", TXT("a"))
+			const bad = [
+				t.http(admin).post("/library/files/bulk-delete").send({ fileIds: [] }),
+				t
+					.http(admin)
+					.post("/library/files/bulk-delete")
+					.send({ fileIds: Array.from({ length: 501 }, (_, i) => i + 1) }),
+				t
+					.http(admin)
+					.post("/library/files/bulk-move")
+					.send({ fileIds: ids(a) }),
+				t
+					.http(member)
+					.post("/library/files/bulk-tags")
+					.send({ fileIds: ids(a) }),
+				t
+					.http(member)
+					.post("/library/files/bulk-tags")
+					.send({ fileIds: ids(a), add: ["x"], remove: ["X"] }),
+			]
+			for (const res of await Promise.all(bad)) expect(res.status).toBe(400)
+
+			const forbidden = [
+				t
+					.http(member)
+					.post("/library/files/bulk-move")
+					.send({ fileIds: ids(a), folderId: null }),
+				t
+					.http(member)
+					.post("/library/files/bulk-delete")
+					.send({ fileIds: ids(a) }),
+			]
+			for (const res of await Promise.all(forbidden)) expect(res.status).toBe(403)
+		})
+	})
+
 	describe("limits", () => {
 		it("refuses a file over 50 MB", async () => {
 			const big = Buffer.alloc(51 * 1024 * 1024, 0x41)

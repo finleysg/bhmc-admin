@@ -267,6 +267,8 @@ These are new `core` models, not registered in Django admin. They are added in m
 | `PATCH /library/files/:id` (rename, move), `DELETE /library/files/:id`                                                                        | doc admin |
 | `POST /library/files/:id/restore-version/:version`                                                                                            | doc admin |
 | `PUT /library/files/:id/tags` `{ names: string[] }`: creates missing tags                                                                     | board     |
+| `POST /library/files/bulk-move` `{ fileIds, folderId }`, `POST /library/files/bulk-delete` `{ fileIds }`: all or nothing, up to 500 files     | doc admin |
+| `POST /library/files/bulk-tags` `{ fileIds, add?, remove? }`: keeps each file's other tags; all or nothing, up to 500 files                   | board     |
 | `GET /library/files/:id/versions/:version/url?disposition=inline\|attachment` returns `{ url }`                                               | board     |
 | `GET /library/search?q=&tag=`: `MATCH … AGAINST` in natural language mode on name and current-version text, and/or a tag filter, with snippet | board     |
 | `GET /library/tags`: all tags, with counts of visible files                                                                                   | board     |

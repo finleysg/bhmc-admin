@@ -27,12 +27,14 @@ interface MoveDialogProps {
 	item:
 		| { type: "folder"; id: number; parentId: number | null }
 		| { type: "file"; folderId: number | null }
+		/** Several files, from the folders they are in now. */
+		| { type: "files"; folderIds: (number | null)[] }
 	name: string
 	folders: LibraryFolderNode[]
 	action: (prev: FormState, formData: FormData) => Promise<FormState>
 }
 
-/** Moves a file or folder, warning when the move may show it to more people. */
+/** Moves a file, folder, or several files, warning when the move may show them to more people. */
 export function MoveDialog({ open, onOpenChange, ...props }: MoveDialogProps) {
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
@@ -50,8 +52,13 @@ function MoveForm({
 	action,
 	onDone,
 }: Omit<MoveDialogProps, "open" | "onOpenChange"> & { onDone: () => void }) {
-	const from = item.type === "folder" ? item.parentId : item.folderId
-	const [to, setTo] = useState<number | null>(from)
+	const froms =
+		item.type === "folder"
+			? [item.parentId]
+			: item.type === "file"
+				? [item.folderId]
+				: item.folderIds
+	const [to, setTo] = useState<number | null>(froms[0] ?? null)
 	const { error, isPending, onSubmit } = useFormAction(action, onDone)
 	const options =
 		item.type === "folder"
@@ -75,7 +82,7 @@ function MoveForm({
 				/>
 				<FieldError>{error}</FieldError>
 			</Field>
-			{widensAccess(folders, from, to) && (
+			{froms.some((from) => widensAccess(folders, from, to)) && (
 				<Alert>
 					<AlertDescription>
 						The destination is not restricted the same way, so more board members may see this after
@@ -84,7 +91,7 @@ function MoveForm({
 				</Alert>
 			)}
 			<DialogFooter>
-				<Button type="submit" disabled={isPending || to === from}>
+				<Button type="submit" disabled={isPending || froms.every((from) => from === to)}>
 					{isPending ? "Moving..." : "Move"}
 				</Button>
 			</DialogFooter>

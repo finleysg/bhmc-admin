@@ -3,11 +3,14 @@ import { revalidatePath } from "next/cache"
 import {
 	createFolder,
 	deleteFile,
+	deleteFiles,
 	mergeTag,
 	moveFile,
+	moveFiles,
 	restoreTrashItem,
 	setFileTags,
 	setFolderAccess,
+	tagFiles,
 } from "../actions"
 
 jest.mock("next/headers", () => ({
@@ -157,5 +160,67 @@ describe("library actions", () => {
 			["http://api.test/library/trash/folder/6/restore", {}],
 			["http://api.test/library/trash/file/8/restore", { folderId: 4 }],
 		])
+	})
+
+	describe("bulk file changes", () => {
+		it("moves the selected files to the root and reports how many moved", async () => {
+			fetchMock.mockReturnValueOnce(respond(200, { count: 3 }))
+
+			const result = await moveFiles([4, 5, 6], idle, form([["folderId", "root"]]))
+
+			expect(result).toEqual({ status: "success", message: "3 files moved" })
+			expect(sent()).toEqual({
+				url: "http://api.test/library/files/bulk-move",
+				method: "POST",
+				body: { fileIds: [4, 5, 6], folderId: null },
+			})
+			expect(revalidatePath).toHaveBeenCalledWith("/library", "layout")
+		})
+
+		it("passes on the API's refusal when a name is taken", async () => {
+			fetchMock.mockReturnValueOnce(
+				respond(409, { message: "That folder already has files named a.pdf. Nothing was moved." }),
+			)
+
+			const result = await moveFiles([4], idle, form([["folderId", "9"]]))
+
+			expect(result).toEqual({
+				status: "error",
+				message: "That folder already has files named a.pdf. Nothing was moved.",
+			})
+			expect(revalidatePath).not.toHaveBeenCalled()
+		})
+
+		it("sends the selected files to Trash", async () => {
+			fetchMock.mockReturnValueOnce(respond(200, { count: 1 }))
+
+			expect(await deleteFiles([7])).toEqual({
+				status: "success",
+				message: "1 file moved to Trash",
+			})
+			expect(sent()).toMatchObject({ url: "http://api.test/library/files/bulk-delete" })
+		})
+
+		it("adds and removes tags, refusing a form with neither", async () => {
+			expect(await tagFiles([4], idle, form([]))).toEqual({
+				status: "error",
+				message: "Choose tags to add or remove",
+			})
+			expect(fetchMock).not.toHaveBeenCalled()
+
+			fetchMock.mockReturnValueOnce(respond(200, { count: 2 }))
+			const result = await tagFiles(
+				[4, 5],
+				idle,
+				form([
+					["add", "2026"],
+					["add", "minutes"],
+					["remove", "draft"],
+				]),
+			)
+
+			expect(result).toEqual({ status: "success", message: "Tags updated on 2 files" })
+			expect(sent().body).toEqual({ fileIds: [4, 5], add: ["2026", "minutes"], remove: ["draft"] })
+		})
 	})
 })
