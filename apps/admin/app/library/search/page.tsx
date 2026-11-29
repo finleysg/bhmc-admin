@@ -53,7 +53,6 @@ export default async function LibrarySearchPage({
 				folder={null}
 				tags={tags}
 				query={query}
-				members={[]}
 			/>
 			{results === null ? (
 				<p className="py-8 text-center text-muted-foreground">Enter words to search for.</p>

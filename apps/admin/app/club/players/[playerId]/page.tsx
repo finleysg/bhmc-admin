@@ -16,7 +16,7 @@ export default async function EditPlayerPage({
 	const id = Number((await params).playerId)
 	if (!Number.isInteger(id)) notFound()
 
-	// Roles are optional: 409 means no login account, 403 means the viewer is not a Club Admin.
+	// Roles are optional: 409 means no login account, 403 means the viewer is not a superuser.
 	const [player, roles] = await Promise.all([
 		apiGet<Player>(`/registration/players/${id}`),
 		apiRequest<PlayerAdminRoles>(`/players/${id}/roles`),

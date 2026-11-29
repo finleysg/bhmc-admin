@@ -29,6 +29,7 @@ describe("PlayerRolesCard", () => {
 		expect(screen.getByRole("checkbox", { name: "Event Admin" })).toBeChecked()
 		expect(screen.getByRole("checkbox", { name: "Club Admin" })).not.toBeChecked()
 		expect(screen.getByRole("checkbox", { name: "Board" })).not.toBeChecked()
+		expect(screen.getByRole("checkbox", { name: "Document Admin" })).not.toBeChecked()
 		expect(screen.queryByText(/superuser/i)).not.toBeInTheDocument()
 	})
 

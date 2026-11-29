@@ -1,17 +1,13 @@
 import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
+import type { AdminRole } from "@repo/domain/types"
+
 import type { FormState } from "@/lib/form-state"
 
 import { AccessDialog } from "../access-dialog"
 
 jest.mock("sonner", () => ({ toast: { success: jest.fn() } }))
-
-const members = [
-	{ userId: 1, name: "Ada Admin", email: "ada@example.com", isDocumentAdmin: true },
-	{ userId: 2, name: "Bo Board", email: "bo@example.com", isDocumentAdmin: false },
-	{ userId: 3, name: "Cy Board", email: "cy@example.com", isDocumentAdmin: false },
-]
 
 describe("AccessDialog", () => {
 	const action = jest.fn<Promise<FormState>, [FormState, FormData]>()
@@ -23,50 +19,54 @@ describe("AccessDialog", () => {
 		onOpenChange.mockReset()
 	})
 
-	const renderDialog = (restricted: boolean, memberIds: number[]) =>
+	const renderDialog = (restricted: boolean, roles: AdminRole[]) =>
 		render(
 			<AccessDialog
 				open
 				onOpenChange={onOpenChange}
 				folderName="Executive"
 				restricted={restricted}
-				memberIds={memberIds}
-				members={members}
+				roles={roles}
 				action={action}
 			/>,
 		)
 
-	it("always includes document admins, labeled as such", () => {
-		renderDialog(true, [2])
+	it("always includes document admins, with a read-only tick, and checks the folder's roles", async () => {
+		const user = userEvent.setup()
+		renderDialog(true, ["club-admin"])
 
-		const admin = screen.getByRole("checkbox", { name: "Ada Admin" })
+		const admin = screen.getByRole("checkbox", { name: "Document Admin" })
 		expect(admin).toBeChecked()
-		expect(admin).toBeDisabled()
-		expect(screen.getByText(/document admin, always has access/i)).toBeInTheDocument()
-		expect(screen.getByRole("checkbox", { name: "Bo Board" })).toBeChecked()
-		expect(screen.getByRole("checkbox", { name: "Cy Board" })).not.toBeChecked()
+		expect(admin).not.toBeDisabled()
+		expect(admin).toHaveAttribute("aria-readonly", "true")
+		await user.click(admin)
+		expect(admin).toBeChecked()
+		expect(screen.getByText(/always has access/i)).toBeInTheDocument()
+		expect(screen.getByRole("checkbox", { name: "Club Admin" })).toBeChecked()
+		expect(screen.getByRole("checkbox", { name: "Event Admin" })).not.toBeChecked()
+		expect(screen.queryByRole("checkbox", { name: "Board" })).not.toBeInTheDocument()
 	})
 
-	it("hides the member list until the folder is restricted", async () => {
+	it("hides the role list until the folder is restricted", async () => {
 		const user = userEvent.setup()
 		renderDialog(false, [])
 
-		expect(screen.queryByRole("checkbox", { name: "Bo Board" })).not.toBeInTheDocument()
-		await user.click(screen.getByRole("checkbox", { name: "Only chosen board members" }))
-		expect(screen.getByRole("checkbox", { name: "Bo Board" })).toBeInTheDocument()
+		expect(screen.queryByRole("checkbox", { name: "Club Admin" })).not.toBeInTheDocument()
+		await user.click(screen.getByRole("checkbox", { name: "Only board members with chosen roles" }))
+		expect(screen.getByRole("checkbox", { name: "Club Admin" })).toBeInTheDocument()
 	})
 
-	it("submits the restriction and chosen members, then closes", async () => {
+	it("submits the restriction and chosen roles, then closes", async () => {
 		const user = userEvent.setup()
-		renderDialog(true, [2])
+		renderDialog(true, ["club-admin"])
 
-		await user.click(screen.getByRole("checkbox", { name: "Cy Board" }))
+		await user.click(screen.getByRole("checkbox", { name: "Event Admin" }))
 		await user.click(screen.getByRole("button", { name: "Save" }))
 
 		await waitFor(() => expect(action).toHaveBeenCalled())
 		const formData = action.mock.calls[0][1]
 		expect(formData.get("restricted")).toBe("on")
-		expect(formData.getAll("userIds")).toEqual(["2", "3"])
+		expect(formData.getAll("roles")).toEqual(["club-admin", "event-admin"])
 		await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
 	})
 })

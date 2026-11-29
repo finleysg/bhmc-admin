@@ -615,7 +615,7 @@ export class McpTools {
 
 	private requireDocumentAdmin(ctx: ToolContext): void {
 		if (!isDocumentAdmin(ctx.user)) {
-			throw new ToolError("Only document admins (Board and Club Admin) can do this")
+			throw new ToolError("Only document admins (Board and Document Admin) can do this")
 		}
 	}
 

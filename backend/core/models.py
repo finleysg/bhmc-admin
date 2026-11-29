@@ -232,7 +232,7 @@ class OAuthToken(models.Model):
 
 
 class LibraryFolder(models.Model):
-    """A folder, nested at most 4 levels. `restricted` limits it (and below) to its members."""
+    """A folder, nested at most 4 levels. `restricted` limits it (and below) to its roles."""
 
     name = models.CharField(verbose_name="Name", max_length=200)
     parent = models.ForeignKey(
@@ -263,15 +263,15 @@ class LibraryFolder(models.Model):
         return self.name
 
 
-class LibraryFolderMember(models.Model):
-    """A board member who may see a restricted folder."""
+class LibraryFolderRole(models.Model):
+    """An admin role (Django group) whose board members may see a restricted folder."""
 
     folder = models.ForeignKey(verbose_name="Folder", to=LibraryFolder, on_delete=CASCADE)
-    user = models.ForeignKey(verbose_name="User", to=settings.AUTH_USER_MODEL, on_delete=CASCADE)
+    group = models.ForeignKey(verbose_name="Role", to="auth.Group", on_delete=CASCADE)
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=["folder", "user"], name="library_folder_member_unique")
+            models.UniqueConstraint(fields=["folder", "group"], name="library_folder_role_unique")
         ]
 
 

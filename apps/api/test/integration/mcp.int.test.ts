@@ -188,17 +188,17 @@ describe("MCP over OAuth", () => {
 	})
 
 	it("signs in a Board member with only the library tools, within folder visibility", async () => {
-		const admin = await createUser({ roles: ["board", "club-admin"] })
-		const member = await createUser({ roles: ["board"], password: PASSWORD })
+		const admin = await createUser({ roles: ["board", "document-admin"] })
+		const member = await createUser({ roles: ["board", "club-admin"], password: PASSWORD })
 		const outsider = await createUser({ roles: ["board"], password: PASSWORD })
 
-		// A restricted folder open only to the member, holding one file.
+		// A folder restricted to Club Admin, holding one file.
 		const folder = await t.http(admin).post("/library/folders").send({ name: "Finance" })
 		const folderId = (folder.body as { id: number }).id
 		await t
 			.http(admin)
 			.put(`/library/folders/${folderId}/access`)
-			.send({ restricted: true, userIds: [member.id] })
+			.send({ restricted: true, roles: ["club-admin"] })
 		const up = await t
 			.http(admin)
 			.post(`/library/folders/${folderId}/files`)
@@ -206,10 +206,12 @@ describe("MCP over OAuth", () => {
 		const fileId = (up.body as { id: number }).id
 		await t.app.get(LibraryService).textIndexingIdle()
 
-		const { tokens } = await tokensFor(member)
-		const names = await toolNames(tokens.access_token)
+		const other = (await tokensFor(outsider)).tokens.access_token
+		const names = await toolNames(other)
 		expect(names[0]).toBe("whoami")
 		expect(names.slice(1).every((n) => n.includes("library"))).toBe(true)
+
+		const { tokens } = await tokensFor(member)
 
 		const found = await callTool(tokens.access_token, "search_library", { query: "greens" })
 		expect(JSON.parse(found.text)).toMatchObject([{ file: { id: fileId } }])
@@ -228,7 +230,6 @@ describe("MCP over OAuth", () => {
 			.where(eq(adminAuditEntry.operation, "library.file.tags"))
 		expect(entry).toMatchObject({ actorId: member.id, client: "mcp" })
 
-		const other = (await tokensFor(outsider)).tokens.access_token
 		const none = await callTool(other, "search_library", { query: "greens" })
 		expect(JSON.parse(none.text)).toEqual([])
 		const hidden = await callTool(other, "get_library_file_text", { fileId })

@@ -45,7 +45,7 @@ const fileId = (value: string) => positiveId(value, "file id")
 async function requireDocumentAdmin(ctx: CommandContext): Promise<void> {
 	const tree = await ctx.api.get<LibraryTree>("/library/folders")
 	if (!tree.isDocumentAdmin) {
-		throw new CliError("Only document admins (Board and Club Admin) can do this", 403)
+		throw new CliError("Only document admins (Board and Document Admin) can do this", 403)
 	}
 }
 

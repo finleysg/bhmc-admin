@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 
-import type { LibraryMember } from "@repo/domain/types"
+import { ADMIN_ROLE_GROUPS, LIBRARY_RESTRICTABLE_ROLES, type AdminRole } from "@repo/domain/types"
 
 import { Button } from "@/components/shadcn/button"
 import { Checkbox } from "@/components/shadcn/checkbox"
@@ -32,12 +32,12 @@ interface AccessDialogProps {
 	onOpenChange: (open: boolean) => void
 	folderName: string
 	restricted: boolean
-	memberIds: number[]
-	members: LibraryMember[]
+	/** The roles the folder is restricted to now. */
+	roles: AdminRole[]
 	action: (prev: FormState, formData: FormData) => Promise<FormState>
 }
 
-/** Limits a folder (and everything below it) to chosen board members. */
+/** Limits a folder (and everything below it) to board members holding chosen roles. */
 export function AccessDialog({ open, onOpenChange, ...props }: AccessDialogProps) {
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
@@ -51,21 +51,20 @@ export function AccessDialog({ open, onOpenChange, ...props }: AccessDialogProps
 function AccessForm({
 	folderName,
 	restricted: initiallyRestricted,
-	memberIds,
-	members,
+	roles,
 	action,
 	onDone,
 }: Omit<AccessDialogProps, "open" | "onOpenChange"> & { onDone: () => void }) {
 	const [restricted, setRestricted] = useState(initiallyRestricted)
 	const { error, isPending, onSubmit } = useFormAction(action, onDone)
-	const sorted = [...members].sort((a, b) => a.name.localeCompare(b.name))
 
 	return (
 		<form onSubmit={onSubmit} className="space-y-4">
 			<DialogHeader>
 				<DialogTitle>Restrict access to {folderName}</DialogTitle>
 				<DialogDescription>
-					A restricted folder, and everything in it, is hidden from board members not on its list.
+					A restricted folder, and everything in it, is hidden from board members who don't hold one
+					of its roles.
 				</DialogDescription>
 			</DialogHeader>
 			<Field orientation="horizontal">
@@ -76,28 +75,27 @@ function AccessForm({
 					onCheckedChange={(checked) => setRestricted(checked === true)}
 					disabled={isPending}
 				/>
-				<FieldLabel htmlFor="access-restricted">Only chosen board members</FieldLabel>
+				<FieldLabel htmlFor="access-restricted">Only board members with chosen roles</FieldLabel>
 			</Field>
 			{restricted && (
 				<FieldSet disabled={isPending}>
 					<FieldLegend variant="label">Who can see it</FieldLegend>
-					{sorted.map((member) => {
-						const id = `access-member-${member.userId}`
+					<Field orientation="horizontal">
+						{/* Read-only: always ticked, never submitted. */}
+						<Checkbox id="access-role-document-admin" checked aria-readonly />
+						<FieldContent>
+							<FieldLabel htmlFor="access-role-document-admin">
+								{ADMIN_ROLE_GROUPS["document-admin"]}
+							</FieldLabel>
+							<FieldDescription>Always has access</FieldDescription>
+						</FieldContent>
+					</Field>
+					{LIBRARY_RESTRICTABLE_ROLES.map((role) => {
+						const id = `access-role-${role}`
 						return (
-							<Field key={member.userId} orientation="horizontal">
-								<Checkbox
-									id={id}
-									name="userIds"
-									value={String(member.userId)}
-									defaultChecked={member.isDocumentAdmin || memberIds.includes(member.userId)}
-									disabled={member.isDocumentAdmin}
-								/>
-								<FieldContent>
-									<FieldLabel htmlFor={id}>{member.name}</FieldLabel>
-									{member.isDocumentAdmin && (
-										<FieldDescription>Document admin, always has access</FieldDescription>
-									)}
-								</FieldContent>
+							<Field key={role} orientation="horizontal">
+								<Checkbox id={id} name="roles" value={role} defaultChecked={roles.includes(role)} />
+								<FieldLabel htmlFor={id}>{ADMIN_ROLE_GROUPS[role]}</FieldLabel>
 							</Field>
 						)
 					})}

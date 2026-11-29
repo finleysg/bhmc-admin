@@ -15,7 +15,7 @@ import { hasAdminRole } from "@repo/domain/functions"
 import { AdminRole, DjangoUser } from "@repo/domain/types"
 
 import { IS_PUBLIC_KEY } from "./decorators/public.decorator"
-import { ROLES_KEY } from "./decorators/roles.decorator"
+import { ROLES_KEY, SUPERUSER_KEY } from "./decorators/roles.decorator"
 import { DjangoAuthService } from "./django-auth.service"
 import { AuthenticatedRequest } from "."
 
@@ -61,6 +61,14 @@ export class JwtAuthGuard implements CanActivate {
 
 		// Attach user to request
 		req.user = user
+
+		const superuserOnly = this.reflector.getAllAndOverride<boolean>(SUPERUSER_KEY, [
+			context.getHandler(),
+			context.getClass(),
+		])
+		if (superuserOnly && !user.isSuperuser) {
+			throw new ForbiddenException("Requires a superuser")
+		}
 
 		const requiredRoles = this.reflector.getAllAndOverride<AdminRole[]>(ROLES_KEY, [
 			context.getHandler(),

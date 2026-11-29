@@ -6,12 +6,7 @@ import { useState } from "react"
 
 import { EllipsisVertical, FolderPlus, Search, Trash2, Upload } from "lucide-react"
 
-import type {
-	LibraryFolderContents,
-	LibraryFolderNode,
-	LibraryMember,
-	LibraryTagView,
-} from "@repo/domain/types"
+import type { LibraryFolderContents, LibraryFolderNode, LibraryTagView } from "@repo/domain/types"
 
 import { Button } from "@/components/shadcn/button"
 import {
@@ -38,8 +33,6 @@ interface LibraryToolbarProps {
 	tags: LibraryTagView[]
 	currentTag?: string
 	query?: string
-	/** Board members, for Restrict access (document admins only). */
-	members: LibraryMember[]
 }
 
 type Dialog = "upload" | "new-folder" | "rename" | "move" | "access" | "delete" | null
@@ -51,7 +44,6 @@ export function LibraryToolbar({
 	tags,
 	currentTag,
 	query,
-	members,
 }: LibraryToolbarProps) {
 	const [dialog, setDialog] = useState<Dialog>(null)
 	const openChange = (which: Dialog) => (open: boolean) => setDialog(open ? which : null)
@@ -153,8 +145,7 @@ export function LibraryToolbar({
 						onOpenChange={openChange("access")}
 						folderName={folder.name}
 						restricted={folder.restricted}
-						memberIds={folder.memberIds ?? []}
-						members={members}
+						roles={folder.roles ?? []}
 						action={(prev, formData) => setFolderAccess(folder.id, prev, formData)}
 					/>
 					<ConfirmDialog

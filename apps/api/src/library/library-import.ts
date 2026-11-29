@@ -178,7 +178,7 @@ export class LibraryImporter {
 			groups: row.groups,
 		}
 		if (!isDocumentAdmin(user)) {
-			throw new Error(`${email} must be a document admin (Board and Club Admin)`)
+			throw new Error(`${email} must be a document admin (Board and Document Admin)`)
 		}
 		return { user, audit: { actorId: user.id, client: "cli" } }
 	}

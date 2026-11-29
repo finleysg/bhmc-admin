@@ -32,7 +32,7 @@ describe("library import script", () => {
 
 	beforeEach(async () => {
 		await resetDb()
-		admin = await createUser({ roles: ["board", "club-admin"] })
+		admin = await createUser({ roles: ["board", "document-admin"] })
 		source = await mkdtemp(path.join(tmpdir(), "library-import-"))
 		const june = await write("Minutes/2026/June.txt", "june minutes")
 		await utimes(june, new Date("2024-06-30T12:00:00Z"), new Date("2024-06-30T12:00:00Z"))

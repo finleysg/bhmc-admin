@@ -27,7 +27,7 @@ async function addToGroup(userId: number, name: string): Promise<void> {
 
 describe("/players/:playerId/roles", () => {
 	let t: TestApp
-	let clubAdmin: TestUser
+	let superuser: TestUser
 
 	beforeAll(async () => {
 		t = await createTestApp()
@@ -35,7 +35,7 @@ describe("/players/:playerId/roles", () => {
 
 	beforeEach(async () => {
 		await resetDb()
-		clubAdmin = await createUser({ roles: ["club-admin"] })
+		superuser = await createUser({ superuser: true })
 	})
 
 	afterAll(async () => {
@@ -47,7 +47,7 @@ describe("/players/:playerId/roles", () => {
 		const target = await createUser()
 		await addToGroup(target.id, "Event Admin")
 
-		const res = await t.http(clubAdmin).get(`/players/${target.playerId}/roles`)
+		const res = await t.http(superuser).get(`/players/${target.playerId}/roles`)
 
 		expect(res.status).toBe(200)
 		expect(res.body).toEqual({ roles: ["event-admin"], isSuperuser: false })
@@ -56,7 +56,7 @@ describe("/players/:playerId/roles", () => {
 	it("reports a superuser", async () => {
 		const target = await createUser({ superuser: true })
 
-		const res = await t.http(clubAdmin).get(`/players/${target.playerId}/roles`)
+		const res = await t.http(superuser).get(`/players/${target.playerId}/roles`)
 
 		expect(res.body).toEqual({ roles: [], isSuperuser: true })
 	})
@@ -65,7 +65,7 @@ describe("/players/:playerId/roles", () => {
 		const target = await createUser()
 
 		const res = await t
-			.http(clubAdmin)
+			.http(superuser)
 			.put(`/players/${target.playerId}/roles`)
 			.send({ roles: ["event-admin", "club-admin"] })
 
@@ -81,7 +81,7 @@ describe("/players/:playerId/roles", () => {
 		await addToGroup(target.id, "Paul Helpers")
 
 		const res = await t
-			.http(clubAdmin)
+			.http(superuser)
 			.put(`/players/${target.playerId}/roles`)
 			.send({ roles: ["club-admin"] })
 
@@ -93,7 +93,7 @@ describe("/players/:playerId/roles", () => {
 		const target = await createUser()
 		const put = () =>
 			t
-				.http(clubAdmin)
+				.http(superuser)
 				.put(`/players/${target.playerId}/roles`)
 				.send({ roles: ["event-admin"] })
 
@@ -108,7 +108,7 @@ describe("/players/:playerId/roles", () => {
 		const target = await createUser()
 
 		const res = await t
-			.http(clubAdmin)
+			.http(superuser)
 			.put(`/players/${target.playerId}/roles`)
 			.send({ roles: ["super-admin"] })
 
@@ -120,26 +120,33 @@ describe("/players/:playerId/roles", () => {
 		const target = await createUser()
 		await testDb().update(player).set({ userId: null }).where(eq(player.id, target.playerId))
 
-		const res = await t.http(clubAdmin).get(`/players/${target.playerId}/roles`)
+		const res = await t.http(superuser).get(`/players/${target.playerId}/roles`)
 
 		expect(res.status).toBe(409)
 	})
 
 	it("returns 404 for an unknown player", async () => {
-		const res = await t.http(clubAdmin).get("/players/999999/roles")
+		const res = await t.http(superuser).get("/players/999999/roles")
 		expect(res.status).toBe(404)
 	})
 
-	it("forbids an Event Admin", async () => {
-		const eventAdmin = await createUser({ roles: ["event-admin"] })
+	it("forbids anyone but a superuser from reading or changing roles", async () => {
 		const target = await createUser()
+		const holders = [
+			await createUser({ roles: ["event-admin"] }),
+			await createUser({ roles: ["club-admin"] }),
+			await createUser({ roles: ["board", "document-admin"] }),
+			await createUser({ roles: ["event-admin", "club-admin", "board", "document-admin"] }),
+		]
 
-		const res = await t
-			.http(eventAdmin)
-			.put(`/players/${target.playerId}/roles`)
-			.send({ roles: ["club-admin"] })
-
-		expect(res.status).toBe(403)
+		for (const holder of holders) {
+			expect((await t.http(holder).get(`/players/${target.playerId}/roles`)).status).toBe(403)
+			const res = await t
+				.http(holder)
+				.put(`/players/${target.playerId}/roles`)
+				.send({ roles: ["club-admin"] })
+			expect(res.status).toBe(403)
+		}
 		expect(await groupsOf(target.id)).toEqual([])
 	})
 })

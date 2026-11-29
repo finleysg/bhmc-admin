@@ -3,6 +3,14 @@
  * Ids are numbers; a folder id of null means the library root.
  */
 
+import type { AdminRole } from "../auth/user"
+
+/**
+ * Roles a restricted folder can be limited to. Board is left out (every library user holds
+ * it), and so is Document Admin (document admins always see every folder).
+ */
+export const LIBRARY_RESTRICTABLE_ROLES: AdminRole[] = ["club-admin", "event-admin"]
+
 /** Largest file the library accepts. */
 export const LIBRARY_MAX_FILE_BYTES = 50 * 1024 * 1024
 
@@ -58,7 +66,7 @@ export interface LibraryFolderNode {
 /** GET /library/folders */
 export interface LibraryTree {
 	folders: LibraryFolderNode[]
-	/** Board member who also holds Club Admin (or a superuser). */
+	/** Board member who also holds Document Admin (or a superuser). */
 	isDocumentAdmin: boolean
 }
 
@@ -85,8 +93,8 @@ export interface LibraryFolderContents {
 		name: string
 		parentId: number | null
 		restricted: boolean
-		/** Who may see a restricted folder; only sent to document admins. */
-		memberIds: number[] | null
+		/** Roles whose board members may see a restricted folder; only sent to document admins. */
+		roles: AdminRole[] | null
 	} | null
 	/** Breadcrumb, outermost first, ending with this folder. Empty for the root. */
 	path: LibraryPathItem[]
@@ -192,13 +200,4 @@ export interface LibraryBulkResult {
 	/** Files changed: files already in the target folder, or whose tags already match, are left out. */
 	count: number
 	changes: LibraryBulkChange[]
-}
-
-/** GET /library/members: board members, for the access dialog. */
-export interface LibraryMember {
-	userId: number
-	name: string
-	email: string
-	/** Always has access to restricted folders. */
-	isDocumentAdmin: boolean
 }

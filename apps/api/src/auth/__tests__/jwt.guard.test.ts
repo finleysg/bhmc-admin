@@ -3,7 +3,7 @@ import { Reflector } from "@nestjs/core"
 import type { AdminRole, DjangoUser } from "@repo/domain/types"
 
 import { IS_PUBLIC_KEY } from "../decorators/public.decorator"
-import { ROLES_KEY } from "../decorators/roles.decorator"
+import { ROLES_KEY, SUPERUSER_KEY } from "../decorators/roles.decorator"
 import { DjangoAuthService } from "../django-auth.service"
 import { JwtAuthGuard } from "../jwt.guard"
 
@@ -22,11 +22,15 @@ const createUser = (overrides: Partial<DjangoUser> = {}): DjangoUser => ({
 	...overrides,
 })
 
-function setup(user: DjangoUser | null, metadata: { roles?: AdminRole[]; isPublic?: boolean }) {
+function setup(
+	user: DjangoUser | null,
+	metadata: { roles?: AdminRole[]; isPublic?: boolean; superuser?: boolean },
+) {
 	const reflector = {
 		getAllAndOverride: jest.fn((key: string) => {
 			if (key === IS_PUBLIC_KEY) return metadata.isPublic
 			if (key === ROLES_KEY) return metadata.roles
+			if (key === SUPERUSER_KEY) return metadata.superuser
 			return undefined
 		}),
 	} as unknown as Reflector
@@ -80,6 +84,17 @@ describe("JwtAuthGuard", () => {
 			roles: ["event-admin", "club-admin"],
 		})
 		await expect(guard.canActivate(context)).rejects.toThrow(ForbiddenException)
+	})
+
+	it("rejects every role holder from a superuser-only route", async () => {
+		const groups = ["Event Admin", "Club Admin", "Board", "Document Admin"]
+		const { guard, context } = setup(createUser({ groups, isStaff: true }), { superuser: true })
+		await expect(guard.canActivate(context)).rejects.toThrow(ForbiddenException)
+	})
+
+	it("allows a superuser on a superuser-only route", async () => {
+		const { guard, context } = setup(createUser({ isSuperuser: true }), { superuser: true })
+		await expect(guard.canActivate(context)).resolves.toBe(true)
 	})
 
 	it("allows a superuser regardless of groups", async () => {

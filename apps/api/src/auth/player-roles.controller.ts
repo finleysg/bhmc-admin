@@ -3,12 +3,12 @@ import type { PlayerAdminRoles } from "@repo/domain/types"
 
 import { Audit, type AuditContext } from "../audit"
 
-import { ClubAdmin } from "./decorators"
+import { Superuser } from "./decorators"
 import { PlayerRolesService } from "./player-roles.service"
 
-/** Admin role membership, managed from club player management (ADR 0003). */
+/** Admin role membership, managed from club player management by superusers only (ADR 0003). */
 @Controller("players")
-@ClubAdmin()
+@Superuser()
 export class PlayerRolesController {
 	constructor(@Inject(PlayerRolesService) private readonly service: PlayerRolesService) {}
 

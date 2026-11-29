@@ -1,6 +1,5 @@
 import type {
 	LibraryFolderContents,
-	LibraryMember,
 	LibrarySearchResult,
 	LibraryTagView,
 	LibraryTree,
@@ -40,7 +39,6 @@ export default async function LibraryPage({
 					tags={tags}
 					currentTag={tag}
 					query={query}
-					members={[]}
 				/>
 				<h2 className="font-heading text-xl font-bold">
 					Tagged “{tag}”{query && <> matching “{query}”</>}
@@ -63,8 +61,6 @@ export default async function LibraryPage({
 	const contents = await apiGet<LibraryFolderContents>(
 		`/library/folders/${folderId === null ? "root" : folderId}`,
 	)
-	const members =
-		tree.isDocumentAdmin && contents.folder ? await apiGet<LibraryMember[]>("/library/members") : []
 	const isEmpty = contents.folders.length === 0 && contents.files.length === 0
 
 	return (
@@ -75,7 +71,6 @@ export default async function LibraryPage({
 				isDocumentAdmin={tree.isDocumentAdmin}
 				folder={contents.folder}
 				tags={tags}
-				members={members}
 			/>
 			{isEmpty ? (
 				<p className="py-8 text-center text-muted-foreground">No documents yet. Upload one.</p>

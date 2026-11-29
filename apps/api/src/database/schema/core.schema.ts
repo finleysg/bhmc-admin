@@ -12,7 +12,7 @@ import {
 	varchar,
 } from "drizzle-orm/mysql-core"
 
-import { authUser } from "./auth.schema"
+import { authGroup, authUser } from "./auth.schema"
 
 import { event } from "./events.schema"
 import { player } from "./registration.schema"
@@ -214,21 +214,21 @@ export const libraryFolder = mysqlTable(
 	],
 )
 
-/** Who may see a restricted folder. */
-export const libraryFolderMember = mysqlTable(
-	"core_libraryfoldermember",
+/** Admin roles (Django groups) whose board members may see a restricted folder. */
+export const libraryFolderRole = mysqlTable(
+	"core_libraryfolderrole",
 	{
 		id: int().autoincrement().notNull(),
 		folderId: int("folder_id")
 			.notNull()
 			.references(() => libraryFolder.id),
-		userId: int("user_id")
+		groupId: int("group_id")
 			.notNull()
-			.references(() => authUser.id),
+			.references(() => authGroup.id),
 	},
 	(table) => [
-		primaryKey({ columns: [table.id], name: "core_libraryfoldermember_id" }),
-		unique("library_folder_member_unique").on(table.folderId, table.userId),
+		primaryKey({ columns: [table.id], name: "core_libraryfolderrole_id" }),
+		unique("library_folder_role_unique").on(table.folderId, table.groupId),
 	],
 )
 

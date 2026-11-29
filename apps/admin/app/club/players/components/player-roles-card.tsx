@@ -38,6 +38,11 @@ const ROLE_OPTIONS: { role: AdminRole; label: string; description: string }[] = 
 		label: "Board",
 		description: "Document Library: board documents, minutes, and budgets.",
 	},
+	{
+		role: "document-admin",
+		label: "Document Admin",
+		description: "With Board: manages library folders, access, tags, and Trash.",
+	},
 ]
 
 interface PlayerRolesCardProps {

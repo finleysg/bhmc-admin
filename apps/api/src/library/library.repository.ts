@@ -1,9 +1,9 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm"
 import type { MySql2Database } from "drizzle-orm/mysql2"
 import { alias } from "drizzle-orm/mysql-core"
 
 import { Inject, Injectable } from "@nestjs/common"
-import { ADMIN_ROLE_GROUPS } from "@repo/domain/types"
+import { ADMIN_ROLE_GROUPS, type AdminRole } from "@repo/domain/types"
 
 import {
 	authGroup,
@@ -15,7 +15,7 @@ import {
 	libraryFileText,
 	libraryFileVersion,
 	libraryFolder,
-	libraryFolderMember,
+	libraryFolderRole,
 	libraryTag,
 } from "../database"
 import type { TreeFolder } from "./folder-tree"
@@ -74,6 +74,9 @@ export interface MemberRow {
 	groups: string[]
 }
 
+const roleOfGroup = (name: string): AdminRole | undefined =>
+	(Object.keys(ADMIN_ROLE_GROUPS) as AdminRole[]).find((role) => ADMIN_ROLE_GROUPS[role] === name)
+
 const fullName = (first: string | null, last: string | null) =>
 	`${first ?? ""} ${last ?? ""}`.trim()
 
@@ -91,9 +94,9 @@ export class LibraryRepository {
 
 	// ── Folders ──────────────────────────────────────────────────────────
 
-	/** Every live folder, with the members of each restriction. */
+	/** Every live folder, with the roles of each restriction. */
 	async liveTree(db: MySql2Database = this.db): Promise<TreeFolder[]> {
-		const [folders, members] = await Promise.all([
+		const [folders, grants] = await Promise.all([
 			db
 				.select({
 					id: libraryFolder.id,
@@ -104,16 +107,20 @@ export class LibraryRepository {
 				.from(libraryFolder)
 				.where(isNull(libraryFolder.deletedAt))
 				.orderBy(asc(libraryFolder.name)),
-			db.select().from(libraryFolderMember),
+			db
+				.select({ folderId: libraryFolderRole.folderId, groupName: authGroup.name })
+				.from(libraryFolderRole)
+				.innerJoin(authGroup, eq(authGroup.id, libraryFolderRole.groupId)),
 		])
-		const membersOf = new Map<number, number[]>()
-		for (const m of members) {
-			membersOf.set(m.folderId, [...(membersOf.get(m.folderId) ?? []), m.userId])
+		const rolesOf = new Map<number, AdminRole[]>()
+		for (const g of grants) {
+			const role = roleOfGroup(g.groupName)
+			if (role) rolesOf.set(g.folderId, [...(rolesOf.get(g.folderId) ?? []), role])
 		}
 		return folders.map((f) => ({
 			...f,
 			restricted: f.restricted === 1,
-			memberIds: f.restricted === 1 ? (membersOf.get(f.id) ?? []) : [],
+			roles: f.restricted === 1 ? (rolesOf.get(f.id) ?? []).sort() : [],
 		}))
 	}
 
@@ -148,19 +155,33 @@ export class LibraryRepository {
 		await tx.update(libraryFolder).set(set).where(inArray(libraryFolder.id, ids))
 	}
 
-	async setFolderMembers(tx: MySql2Database, folderId: number, userIds: number[]): Promise<void> {
-		await tx.delete(libraryFolderMember).where(eq(libraryFolderMember.folderId, folderId))
-		if (userIds.length > 0) {
-			await tx.insert(libraryFolderMember).values(userIds.map((userId) => ({ folderId, userId })))
-		}
+	async setFolderRoles(tx: MySql2Database, folderId: number, roles: AdminRole[]): Promise<void> {
+		await tx.delete(libraryFolderRole).where(eq(libraryFolderRole.folderId, folderId))
+		if (roles.length === 0) return
+		const groups = await tx
+			.select({ id: authGroup.id, name: authGroup.name })
+			.from(authGroup)
+			.where(
+				inArray(
+					authGroup.name,
+					roles.map((role) => ADMIN_ROLE_GROUPS[role]),
+				),
+			)
+		if (groups.length !== roles.length)
+			throw new Error(`Missing role groups for ${roles.join(", ")}`)
+		await tx.insert(libraryFolderRole).values(groups.map((g) => ({ folderId, groupId: g.id })))
 	}
 
-	async folderMemberIds(tx: MySql2Database, folderId: number): Promise<number[]> {
+	async folderRoles(tx: MySql2Database, folderId: number): Promise<AdminRole[]> {
 		const rows = await tx
-			.select({ userId: libraryFolderMember.userId })
-			.from(libraryFolderMember)
-			.where(eq(libraryFolderMember.folderId, folderId))
-		return rows.map((r) => r.userId).sort((a, b) => a - b)
+			.select({ groupName: authGroup.name })
+			.from(libraryFolderRole)
+			.innerJoin(authGroup, eq(authGroup.id, libraryFolderRole.groupId))
+			.where(eq(libraryFolderRole.folderId, folderId))
+		return rows
+			.map((r) => roleOfGroup(r.groupName))
+			.filter((role): role is AdminRole => role !== undefined)
+			.sort()
 	}
 
 	/** Names of the live folders directly inside a parent (null for the root). */
@@ -656,48 +677,5 @@ export class LibraryRepository {
 		return [...folders.map(toRow("folder")), ...files.map(toRow("file"))].sort((a, b) =>
 			b.deletedAt.localeCompare(a.deletedAt),
 		)
-	}
-
-	// ── Members ──────────────────────────────────────────────────────────
-
-	/** Active users in the Board group, and active superusers, with their groups. */
-	async boardMembers(): Promise<MemberRow[]> {
-		const boardIds = this.db
-			.select({ userId: authUserGroups.userId })
-			.from(authUserGroups)
-			.innerJoin(authGroup, eq(authGroup.id, authUserGroups.groupId))
-			.where(eq(authGroup.name, ADMIN_ROLE_GROUPS.board))
-		const users = await this.db
-			.select({
-				userId: authUser.id,
-				firstName: authUser.firstName,
-				lastName: authUser.lastName,
-				email: authUser.email,
-				isSuperuser: authUser.isSuperuser,
-			})
-			.from(authUser)
-			.where(
-				and(
-					eq(authUser.isActive, 1),
-					or(eq(authUser.isSuperuser, 1), inArray(authUser.id, boardIds)),
-				),
-			)
-			.orderBy(asc(authUser.lastName), asc(authUser.firstName))
-		if (users.length === 0) return []
-		const groups = await this.db
-			.select({ userId: authUserGroups.userId, name: authGroup.name })
-			.from(authUserGroups)
-			.innerJoin(authGroup, eq(authGroup.id, authUserGroups.groupId))
-			.where(
-				inArray(
-					authUserGroups.userId,
-					users.map((u) => u.userId),
-				),
-			)
-		return users.map((u) => ({
-			...u,
-			isSuperuser: u.isSuperuser === 1,
-			groups: groups.filter((g) => g.userId === u.userId).map((g) => g.name),
-		}))
 	}
 }

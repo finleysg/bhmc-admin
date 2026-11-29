@@ -4,7 +4,11 @@ import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { z } from "zod"
 
-import type { LibraryBulkResult } from "@repo/domain/types"
+import {
+	LIBRARY_RESTRICTABLE_ROLES,
+	type AdminRole,
+	type LibraryBulkResult,
+} from "@repo/domain/types"
 
 import type { FormState } from "@/lib/form-state"
 import { apiRequest } from "@/lib/server-api"
@@ -77,7 +81,7 @@ export async function deleteFolder(folderId: number, parentId: number | null): P
 
 const accessSchema = z.object({
 	restricted: z.boolean(),
-	userIds: z.array(z.coerce.number().int().positive()),
+	roles: z.array(z.enum(LIBRARY_RESTRICTABLE_ROLES as [AdminRole, ...AdminRole[]])),
 })
 
 export async function setFolderAccess(
@@ -87,13 +91,13 @@ export async function setFolderAccess(
 ): Promise<FormState> {
 	const parsed = accessSchema.safeParse({
 		restricted: formData.get("restricted") === "on",
-		userIds: formData.getAll("userIds"),
+		roles: formData.getAll("roles"),
 	})
-	if (!parsed.success) return fail("Choose board members from the list")
-	const { restricted, userIds } = parsed.data
+	if (!parsed.success) return fail("Choose roles from the list")
+	const { restricted, roles } = parsed.data
 	const result = await apiRequest(`/library/folders/${folderId}/access`, "PUT", {
 		restricted,
-		userIds: restricted ? userIds : [],
+		roles: restricted ? roles : [],
 	})
 	if (!result.ok) return fail(result.message)
 	return done(restricted ? "Access restricted" : "Folder open to the whole board")

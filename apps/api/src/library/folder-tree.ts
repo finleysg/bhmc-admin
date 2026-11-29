@@ -1,18 +1,18 @@
-import { LIBRARY_MAX_DEPTH } from "@repo/domain/types"
+import { LIBRARY_MAX_DEPTH, type AdminRole } from "@repo/domain/types"
 
-/** A live folder with the members of its restriction (empty when not restricted). */
+/** A live folder with the roles of its restriction (empty when not restricted). */
 export interface TreeFolder {
 	id: number
 	name: string
 	parentId: number | null
 	restricted: boolean
-	memberIds: number[]
+	roles: AdminRole[]
 }
 
 /**
  * The library's live folder tree (it is small, so it is loaded whole) and who can see what.
- * A member sees a folder only if they are on the list of every restricted folder from the
- * top down to it. Document admins see every folder.
+ * A member sees a folder only if they hold one of the roles of every restricted folder from
+ * the top down to it. Document admins see every folder.
  */
 export class FolderTree {
 	readonly byId: Map<number, TreeFolder>
@@ -20,7 +20,7 @@ export class FolderTree {
 
 	constructor(
 		folders: TreeFolder[],
-		userId: number,
+		userRoles: AdminRole[],
 		readonly isDocumentAdmin: boolean,
 	) {
 		this.byId = new Map(folders.map((f) => [f.id, f]))
@@ -34,7 +34,10 @@ export class FolderTree {
 			// A folder whose parent is not live (in Trash) is not reachable.
 			const parentOk = folder.parentId === null ? true : parent ? canSee(parent) : false
 			const ok =
-				parentOk && (isDocumentAdmin || !folder.restricted || folder.memberIds.includes(userId))
+				parentOk &&
+				(isDocumentAdmin ||
+					!folder.restricted ||
+					folder.roles.some((role) => userRoles.includes(role)))
 			seen.set(folder.id, ok)
 			return ok
 		}

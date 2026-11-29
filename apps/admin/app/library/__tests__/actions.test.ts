@@ -85,7 +85,7 @@ describe("library actions", () => {
 		expect(revalidatePath).not.toHaveBeenCalled()
 	})
 
-	it("sends the chosen members when restricting a folder", async () => {
+	it("sends the chosen roles when restricting a folder", async () => {
 		fetchMock.mockReturnValueOnce(respond(200, {}))
 
 		await setFolderAccess(
@@ -93,24 +93,38 @@ describe("library actions", () => {
 			idle,
 			form([
 				["restricted", "on"],
-				["userIds", "7"],
-				["userIds", "9"],
+				["roles", "club-admin"],
+				["roles", "event-admin"],
 			]),
 		)
 
 		expect(sent()).toEqual({
 			url: "http://api.test/library/folders/5/access",
 			method: "PUT",
-			body: { restricted: true, userIds: [7, 9] },
+			body: { restricted: true, roles: ["club-admin", "event-admin"] },
 		})
 	})
 
-	it("drops the members when lifting a restriction", async () => {
+	it("drops the roles when lifting a restriction", async () => {
 		fetchMock.mockReturnValueOnce(respond(200, {}))
 
-		await setFolderAccess(5, idle, form([["userIds", "7"]]))
+		await setFolderAccess(5, idle, form([["roles", "club-admin"]]))
 
-		expect(sent().body).toEqual({ restricted: false, userIds: [] })
+		expect(sent().body).toEqual({ restricted: false, roles: [] })
+	})
+
+	it("refuses a role that cannot restrict a folder", async () => {
+		const result = await setFolderAccess(
+			5,
+			idle,
+			form([
+				["restricted", "on"],
+				["roles", "board"],
+			]),
+		)
+
+		expect(result).toMatchObject({ status: "error" })
+		expect(fetchMock).not.toHaveBeenCalled()
 	})
 
 	it("replaces a file's tags with the names in the form", async () => {

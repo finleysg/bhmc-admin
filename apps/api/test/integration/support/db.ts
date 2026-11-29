@@ -56,7 +56,7 @@ const RESET_TABLES = [
 	"core_libraryfiletext",
 	"core_libraryfileversion",
 	"core_libraryfile",
-	"core_libraryfoldermember",
+	"core_libraryfolderrole",
 	"core_libraryfolder",
 	"core_adminauditentry",
 	"core_adminsetting",

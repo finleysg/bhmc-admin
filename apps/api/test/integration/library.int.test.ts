@@ -28,7 +28,7 @@ interface Json {
 	url: string
 	message: string
 	fileCount: number
-	folder: { memberIds: number[] | null }
+	folder: { roles: string[] | null }
 	folders: { id: number }[]
 	files: { id: number }[]
 	path: { id: number; name: string }[]
@@ -57,10 +57,11 @@ async function textIndexed(fileId: number): Promise<void> {
 
 describe("Document Library", () => {
 	let t: TestApp
-	/** Board + Club Admin: a document admin. */
+	/** Board + Document Admin: a document admin. */
 	let admin: TestUser
-	/** Board only. */
+	/** Board + Club Admin: sees folders restricted to Club Admin, but not a document admin. */
 	let member: TestUser
+	/** Board only. */
 	let otherMember: TestUser
 	/** Club Admin without Board. */
 	let clubAdmin: TestUser
@@ -72,8 +73,8 @@ describe("Document Library", () => {
 	beforeEach(async () => {
 		await resetDb()
 		t.storage.put.mockClear()
-		admin = await createUser({ roles: ["board", "club-admin"] })
-		member = await createUser({ roles: ["board"] })
+		admin = await createUser({ roles: ["board", "document-admin"] })
+		member = await createUser({ roles: ["board", "club-admin"] })
 		otherMember = await createUser({ roles: ["board"] })
 		clubAdmin = await createUser({ roles: ["club-admin"] })
 	})
@@ -103,8 +104,8 @@ describe("Document Library", () => {
 		return onConflict ? req.field("onConflict", onConflict) : req
 	}
 
-	const restrict = (folderId: number, userIds: number[], restricted = true) =>
-		t.http(admin).put(`/library/folders/${folderId}/access`).send({ restricted, userIds })
+	const restrict = (folderId: number, roles: string[], restricted = true) =>
+		t.http(admin).put(`/library/folders/${folderId}/access`).send({ restricted, roles })
 
 	describe("happy path", () => {
 		it("lets a board member browse, upload, add a version, tag, search, and filter by tag", async () => {
@@ -262,7 +263,7 @@ describe("Document Library", () => {
 			expect((await upload(clubAdmin, "root", "a.txt", TXT("a"))).status).toBe(403)
 		})
 
-		it("refuses document-admin work to a board member without Club Admin", async () => {
+		it("refuses document-admin work to a board member without Document Admin", async () => {
 			const f = await folder("Minutes")
 			const file = await upload(member, f.id, "a.txt", TXT("a"))
 			await t
@@ -275,10 +276,7 @@ describe("Document Library", () => {
 				t.http(member).post("/library/folders").send({ name: "New", parentId: null }),
 				t.http(member).patch(`/library/folders/${f.id}`).send({ name: "Renamed" }),
 				t.http(member).delete(`/library/folders/${f.id}`),
-				t
-					.http(member)
-					.put(`/library/folders/${f.id}/access`)
-					.send({ restricted: true, userIds: [] }),
+				t.http(member).put(`/library/folders/${f.id}/access`).send({ restricted: true, roles: [] }),
 				t
 					.http(member)
 					.patch(`/library/files/${json(file).id}`)
@@ -289,9 +287,19 @@ describe("Document Library", () => {
 				t.http(member).post(`/library/tags/${tagId}/merge`).send({ intoId: tagId }),
 				t.http(member).delete(`/library/tags/${tagId}`),
 				t.http(member).get("/library/trash"),
-				t.http(member).get("/library/members"),
 			]
 			for (const res of await Promise.all(calls)) expect(res.status).toBe(403)
+		})
+
+		it("treats Board + Club Admin as a plain member, not a document admin", async () => {
+			const boardClubAdmin = await createUser({ roles: ["board", "club-admin"] })
+			expect((await t.http(boardClubAdmin).get("/library/folders")).status).toBe(200)
+			expect((await t.http(boardClubAdmin).get("/library/trash")).status).toBe(403)
+		})
+
+		it("gives Document Admin without Board no library access", async () => {
+			const docAdminOnly = await createUser({ roles: ["document-admin"] })
+			expect((await t.http(docAdminOnly).get("/library/folders")).status).toBe(403)
 		})
 
 		it("ends access on the next request when the Board role is removed", async () => {
@@ -310,7 +318,7 @@ describe("Document Library", () => {
 				.http(admin)
 				.put(`/library/files/${json(file).id}/tags`)
 				.send({ names: ["hr"] })
-			expect((await restrict(exec.id, [member.id])).status).toBe(200)
+			expect((await restrict(exec.id, ["club-admin"])).status).toBe(200)
 			await textIndexed(json(file).id)
 			const outsider = otherMember
 
@@ -336,23 +344,22 @@ describe("Document Library", () => {
 				).status,
 			).toBe(404)
 
-			// A member of the list sees it all; document admins always do.
+			// A holder of the role sees it all; document admins always do.
 			expect((await t.http(member).get("/library/search?q=salaries")).body).toHaveLength(1)
 			expect(list(await t.http(member).get("/library/tags"))[0].fileCount).toBe(1)
 			expect(json(await t.http(admin).get(`/library/folders/${exec.id}`)).folder).toMatchObject({
 				restricted: true,
-				memberIds: [member.id],
+				roles: ["club-admin"],
 			})
-			expect(
-				json(await t.http(member).get(`/library/folders/${exec.id}`)).folder.memberIds,
-			).toBeNull()
+			expect(json(await t.http(member).get(`/library/folders/${exec.id}`)).folder.roles).toBeNull()
 		})
 
-		it("require membership of every restricted ancestor", async () => {
+		it("require a role of every restricted ancestor", async () => {
+			const both = await createUser({ roles: ["board", "club-admin", "event-admin"] })
 			const exec = await folder("Executive")
 			const inner = await folder("Personnel", exec.id)
-			await restrict(exec.id, [member.id, otherMember.id])
-			await restrict(inner.id, [otherMember.id])
+			await restrict(exec.id, ["club-admin", "event-admin"])
+			await restrict(inner.id, ["event-admin"])
 
 			const seen = (u: TestUser) =>
 				t
@@ -360,26 +367,19 @@ describe("Document Library", () => {
 					.get("/library/folders")
 					.then((r) => json(r).folders.map((f: { id: number }) => f.id))
 			expect(await seen(member)).toEqual([exec.id])
-			expect(await seen(otherMember)).toEqual([exec.id, inner.id])
+			expect(await seen(both)).toEqual([exec.id, inner.id])
+			expect(await seen(otherMember)).toEqual([])
 		})
 
-		it("accept only board members, and open again when the restriction is lifted", async () => {
+		it("accept only Club Admin and Event Admin, and open again when the restriction is lifted", async () => {
 			const exec = await folder("Executive")
-			expect((await restrict(exec.id, [clubAdmin.id])).status).toBe(400)
-			await restrict(exec.id, [member.id])
-			await restrict(exec.id, [member.id], false)
+			for (const roles of [["board"], ["document-admin"], ["nobody"]]) {
+				expect((await restrict(exec.id, roles)).status).toBe(400)
+			}
+			await restrict(exec.id, ["club-admin"])
+			expect((await t.http(otherMember).get(`/library/folders/${exec.id}`)).status).toBe(404)
+			await restrict(exec.id, ["club-admin"], false)
 			expect((await t.http(otherMember).get(`/library/folders/${exec.id}`)).status).toBe(200)
-		})
-
-		it("lists board members with document admins marked", async () => {
-			const res = await t.http(admin).get("/library/members")
-			expect(res.body).toEqual(
-				expect.arrayContaining([
-					expect.objectContaining({ userId: admin.id, isDocumentAdmin: true }),
-					expect.objectContaining({ userId: member.id, isDocumentAdmin: false }),
-				]),
-			)
-			expect(list(res).map((m) => m.userId)).not.toContain(clubAdmin.id)
 		})
 	})
 
@@ -483,7 +483,7 @@ describe("Document Library", () => {
 				.http(member)
 				.put(`/library/files/${json(file).id}/tags`)
 				.send({ names: ["x"] })
-			await restrict(f.id, [member.id])
+			await restrict(f.id, ["club-admin"])
 
 			expect((await audits()).map((a) => a.operation)).toEqual([
 				"library.folder.create",
@@ -500,7 +500,7 @@ describe("Document Library", () => {
 			})
 			expect(access.changes).toEqual({
 				restricted: { before: false, after: true },
-				memberIds: { before: [], after: [member.id] },
+				roles: { before: [], after: ["club-admin"] },
 			})
 		})
 
@@ -637,7 +637,7 @@ describe("Document Library", () => {
 			expect((await t.http(member).get(`/library/files/${fileId}/text?offset=-1`)).status).toBe(400)
 
 			const secret = await folder("Secret")
-			await restrict(secret.id, [member.id])
+			await restrict(secret.id, ["club-admin"])
 			const hidden = await upload(member, secret.id, "hidden.txt", TXT("hidden"))
 			await textIndexed(json(hidden).id)
 			const refused = await t.http(otherMember).get(`/library/files/${json(hidden).id}/text`)

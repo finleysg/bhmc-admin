@@ -7,8 +7,8 @@ Today the admin app admits only superusers, but the API's `@Admin()` check admit
 | Role        | Covers                                                                                                                                                                  |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Event Admin | Events, sessions, fees, Golf Genius, event player management and registration admin, event reports (including finance), readiness, roll-forward, registration inspector |
-| Club Admin  | Membership and club players, documents, photos, announcements, club content and records, membership reports, Settings, role membership                                  |
-| Board       | The Document Library ([ADR 0007](0007-document-library.md)). Board members who also hold Club Admin are its document admins.                                            |
+| Club Admin  | Membership and club players, documents, photos, announcements, club content and records, membership reports, Settings                                                   |
+| Board       | The Document Library ([ADR 0007](0007-document-library.md)). Board members who also hold Document Admin are its document admins.                                        |
 
 ## Consequences
 
@@ -17,4 +17,5 @@ Today the admin app admits only superusers, but the API's `@Admin()` check admit
 - Read-only lookups that Club Admin screens depend on allow either role: events by season, the season registration event, and player search. A new Club Admin screen that reads an Event Admin endpoint needs the same exception, covered by the roles integration test.
 - Group names are matched exactly. Renaming a group in Django admin revokes the role.
 - Board was added later, for the Document Library. It grants nothing else in the admin, nor MCP access. Club Admin does not imply library access: a Club Admin who is not on the board doesn't see the library.
+- Only superusers grant or revoke roles (`/players/:id/roles`, `@Superuser()`). Other admins don't see the roles card on a player.
 - Treasurer and pro shop alert recipients are email addresses in Settings, not role holders.

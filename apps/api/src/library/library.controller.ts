@@ -26,7 +26,6 @@ import {
 	type LibraryFileText,
 	type LibraryFolderContents,
 	type LibraryFolderNode,
-	type LibraryMember,
 	type LibrarySearchResult,
 	type LibraryTagRef,
 	type LibraryTagView,
@@ -121,7 +120,7 @@ export class LibraryController {
 	setAccess(
 		@Actor() actor: LibraryActor,
 		@Param("id", ParseIntPipe) id: number,
-		@Body() body: { restricted?: unknown; userIds?: unknown },
+		@Body() body: { restricted?: unknown; roles?: unknown },
 	): Promise<LibraryFolderNode> {
 		return this.service.setAccess(actor, id, body ?? {})
 	}
@@ -296,10 +295,5 @@ export class LibraryController {
 		@Body() body: { folderId?: unknown },
 	): Promise<void> {
 		return this.service.restore(actor, type, id, body ?? {})
-	}
-
-	@Get("members")
-	members(@Actor() actor: LibraryActor): Promise<LibraryMember[]> {
-		return this.service.members(actor.user)
 	}
 }

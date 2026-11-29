@@ -10,6 +10,8 @@ const auditEntries = () => testDb().select().from(adminAuditEntry)
 describe("admin audit record", () => {
 	let t: TestApp
 	let clubAdmin: TestUser
+	/** Only superusers manage admin roles. */
+	let superuser: TestUser
 
 	beforeAll(async () => {
 		t = await createTestApp()
@@ -18,6 +20,7 @@ describe("admin audit record", () => {
 	beforeEach(async () => {
 		await resetDb()
 		clubAdmin = await createUser({ roles: ["club-admin"] })
+		superuser = await createUser({ superuser: true })
 	})
 
 	afterAll(async () => {
@@ -30,14 +33,14 @@ describe("admin audit record", () => {
 			const target = await createUser()
 
 			await t
-				.http(clubAdmin)
+				.http(superuser)
 				.put(`/players/${target.playerId}/roles`)
 				.send({ roles: ["event-admin", "club-admin"] })
 
 			const entries = await auditEntries()
 			expect(entries).toHaveLength(1)
 			expect(entries[0]).toMatchObject({
-				actorId: clubAdmin.id,
+				actorId: superuser.id,
 				client: "ui",
 				operation: "player.roles.update",
 				entityType: "player",
@@ -52,7 +55,7 @@ describe("admin audit record", () => {
 			const target = await createUser()
 
 			await t
-				.http(clubAdmin)
+				.http(superuser)
 				.put(`/players/${target.playerId}/roles`)
 				.set("X-Admin-Client", "cli")
 				.send({ roles: ["event-admin"] })
@@ -64,7 +67,7 @@ describe("admin audit record", () => {
 			const target = await createUser()
 			const put = () =>
 				t
-					.http(clubAdmin)
+					.http(superuser)
 					.put(`/players/${target.playerId}/roles`)
 					.send({ roles: ["event-admin"] })
 
@@ -77,7 +80,7 @@ describe("admin audit record", () => {
 		it("rolls back the change when the audit entry cannot be written", async () => {
 			const target = await createUser()
 			// An actor with no auth_user row makes the audit insert fail its foreign key.
-			const ghost = { ...clubAdmin, id: 999999 }
+			const ghost = { ...superuser, id: 999999 }
 
 			const res = await t
 				.http(ghost)
@@ -201,7 +204,7 @@ describe("admin audit record", () => {
 				],
 				() =>
 					t
-						.http(clubAdmin)
+						.http(superuser)
 						.put(`/players/${target.playerId}/roles`)
 						.send({ roles: [] })
 						.then((res) => expect(res.status).toBe(200)),

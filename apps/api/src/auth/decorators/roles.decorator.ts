@@ -8,3 +8,8 @@ export const Roles = (...roles: AdminRole[]) => SetMetadata(ROLES_KEY, roles)
 
 export const EventAdmin = () => Roles("event-admin")
 export const ClubAdmin = () => Roles("club-admin")
+
+export const SUPERUSER_KEY = "superuser"
+
+/** Requires a Django superuser. */
+export const Superuser = () => SetMetadata(SUPERUSER_KEY, true)

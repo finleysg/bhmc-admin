@@ -18,6 +18,8 @@ import {
 	LIBRARY_MAX_BULK_FILES,
 	LIBRARY_MAX_DEPTH,
 	LIBRARY_MAX_FILE_BYTES,
+	LIBRARY_RESTRICTABLE_ROLES,
+	type AdminRole,
 	type DjangoUser,
 	type LibraryBulkChange,
 	type LibraryBulkResult,
@@ -27,7 +29,6 @@ import {
 	type LibraryFileText,
 	type LibraryFolderContents,
 	type LibraryFolderNode,
-	type LibraryMember,
 	type LibrarySearchResult,
 	type LibraryTagRef,
 	type LibraryTagView,
@@ -82,9 +83,9 @@ const SEARCH_LIMIT = 50
 /** Characters of extracted text per fileText page. */
 export const TEXT_PAGE_SIZE = 50_000
 
-/** Board member who also holds Club Admin. Superusers hold every role. */
+/** Board member who also holds Document Admin. Superusers hold every role. */
 export function isDocumentAdmin(user: DjangoUser): boolean {
-	return hasAdminRole(user, ["board"]) && hasAdminRole(user, ["club-admin"])
+	return hasAdminRole(user, ["board"]) && hasAdminRole(user, ["document-admin"])
 }
 
 const notFound = (what: string) => new NotFoundException(`${what} not found`)
@@ -107,12 +108,15 @@ export class LibraryService {
 	) {}
 
 	private async tree(user: DjangoUser, db?: MySql2Database): Promise<FolderTree> {
-		return new FolderTree(await this.repository.liveTree(db), user.id, isDocumentAdmin(user))
+		const roles = (Object.keys(ADMIN_ROLE_GROUPS) as AdminRole[]).filter((role) =>
+			hasAdminRole(user, [role]),
+		)
+		return new FolderTree(await this.repository.liveTree(db), roles, isDocumentAdmin(user))
 	}
 
 	private requireAdmin(user: DjangoUser): void {
 		if (!isDocumentAdmin(user)) {
-			throw new ForbiddenException("Only document admins (Board and Club Admin) can do this")
+			throw new ForbiddenException("Only document admins (Board and Document Admin) can do this")
 		}
 	}
 
@@ -149,7 +153,7 @@ export class LibraryService {
 		return {
 			folder: folder && {
 				...toNode(folder),
-				memberIds: tree.isDocumentAdmin ? folder.memberIds : null,
+				roles: tree.isDocumentAdmin ? folder.roles : null,
 			},
 			path: pathOf(tree, folderId),
 			folders: [...tree.byId.values()]
@@ -292,19 +296,6 @@ export class LibraryService {
 		)
 	}
 
-	async members(user: DjangoUser): Promise<LibraryMember[]> {
-		this.requireAdmin(user)
-		return (await this.repository.boardMembers()).map((m) => ({
-			userId: m.userId,
-			name: `${m.firstName} ${m.lastName}`.trim(),
-			email: m.email,
-			isDocumentAdmin:
-				m.isSuperuser ||
-				(m.groups.includes(ADMIN_ROLE_GROUPS.board) &&
-					m.groups.includes(ADMIN_ROLE_GROUPS["club-admin"])),
-		}))
-	}
-
 	// ── Folders ──────────────────────────────────────────────────────────
 
 	async createFolder(
@@ -396,40 +387,46 @@ export class LibraryService {
 		})
 	}
 
-	/** Restricts a folder (and everything below it) to chosen board members, or lifts it. */
+	/**
+	 * Restricts a folder (and everything below it) to board members holding one of the chosen
+	 * roles, or lifts it. Document admins always see it.
+	 */
 	async setAccess(
 		{ user, audit }: LibraryActor,
 		folderId: number,
-		input: { restricted?: unknown; userIds?: unknown },
+		input: { restricted?: unknown; roles?: unknown },
 	): Promise<LibraryFolderNode> {
 		this.requireAdmin(user)
 		if (typeof input.restricted !== "boolean") {
 			throw new BadRequestException("restricted must be true or false")
 		}
 		const restricted = input.restricted
-		const requested = idList(input.userIds ?? [], "userIds")
-		const boardIds = new Set((await this.repository.boardMembers()).map((m) => m.userId))
-		const unknown = requested.filter((id) => !boardIds.has(id))
-		if (unknown.length > 0) {
-			throw new BadRequestException(`Not board members: ${unknown.join(", ")}`)
+		const requested = input.roles ?? []
+		if (
+			!Array.isArray(requested) ||
+			!requested.every((r) => LIBRARY_RESTRICTABLE_ROLES.includes(r as AdminRole))
+		) {
+			throw new BadRequestException(
+				`roles must be a list of: ${LIBRARY_RESTRICTABLE_ROLES.join(", ")}`,
+			)
 		}
-		const memberIds = restricted ? [...new Set(requested)].sort((a, b) => a - b) : []
+		const roles = restricted ? [...new Set(requested as AdminRole[])].sort() : []
 
 		return this.transaction(async (tx) => {
 			const folder = await this.repository.lockFolder(tx, folderId)
 			if (!folder || folder.deletedAt) throw notFound("Folder")
 			const before = {
 				restricted: folder.restricted === 1,
-				memberIds: await this.repository.folderMemberIds(tx, folderId),
+				roles: await this.repository.folderRoles(tx, folderId),
 			}
 			await this.repository.updateFolders(tx, [folderId], { restricted: restricted ? 1 : 0 })
-			await this.repository.setFolderMembers(tx, folderId, memberIds)
+			await this.repository.setFolderRoles(tx, folderId, roles)
 			await this.audit.record(tx, audit, {
 				operation: "library.folder.access",
 				entityType: "library_folder",
 				entityId: folderId,
 				before,
-				after: { restricted, memberIds },
+				after: { restricted, roles },
 			})
 			return { id: folderId, name: folder.name, parentId: folder.parentId, restricted }
 		})
@@ -990,10 +987,10 @@ export class LibraryService {
 							name: f.name,
 							parentId: f.id === id ? destination : f.parentId,
 							restricted: false,
-							memberIds: [],
+							roles: [],
 						})),
 					],
-					user.id,
+					[],
 					true,
 				)
 				if (restored.depth(id) + restored.height(id) - 1 > LIBRARY_MAX_DEPTH) {

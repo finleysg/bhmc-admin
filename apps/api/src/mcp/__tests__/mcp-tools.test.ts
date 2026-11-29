@@ -63,7 +63,7 @@ describe("McpTools", () => {
 	}
 	const board: ToolContext = { user: user(["Board"]), audit: { actorId: 7, client: "mcp" } }
 	const docAdmin: ToolContext = {
-		user: user(["Board", "Club Admin"]),
+		user: user(["Board", "Document Admin"]),
 		audit: { actorId: 7, client: "mcp" },
 	}
 
