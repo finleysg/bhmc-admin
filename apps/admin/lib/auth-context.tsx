@@ -14,7 +14,10 @@ interface AuthContextType {
 	hasAdminAccess: boolean
 	/** Holds Board, which opens the Document Library (superusers hold it too) */
 	hasBoardAccess: boolean
-	login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>
+	login: (
+		email: string,
+		password: string,
+	) => Promise<{ success: true; user: DjangoUser } | { success: false; error: string }>
 	logout: () => Promise<void>
 	refreshUser: () => Promise<void>
 }
@@ -56,10 +59,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 	const login = useCallback(async (email: string, password: string) => {
 		const result = await djangoLogin(email, password)
 		if (result.success === false) {
-			return { success: false, error: result.error }
+			return { success: false as const, error: result.error }
 		}
 		setUser(result.user)
-		return { success: true }
+		return { success: true as const, user: result.user }
 	}, [])
 
 	const logout = useCallback(async () => {

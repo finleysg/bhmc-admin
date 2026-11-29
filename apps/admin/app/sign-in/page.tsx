@@ -1,9 +1,10 @@
 "use client"
 
-import { useRouter, useSearchParams } from "next/navigation"
+import { useSearchParams } from "next/navigation"
 import { Suspense, useState } from "react"
 
 import { useAuth } from "../../lib/auth-context"
+import { afterSignIn, hardNavigate } from "../../lib/landing-page"
 import { LoadingSpinner } from "@/components/ui/loading-spinner"
 import { Alert } from "@/components/ui/alert"
 
@@ -12,7 +13,6 @@ function SignInForm() {
 	const [password, setPassword] = useState("")
 	const [isLoading, setIsLoading] = useState(false)
 	const [error, setError] = useState("")
-	const router = useRouter()
 	const searchParams = useSearchParams()
 	const { login } = useAuth()
 	const returnUrl = searchParams.get("returnUrl")
@@ -31,15 +31,16 @@ function SignInForm() {
 
 			if (!result.success) {
 				setError(result.error || "Sign-in failed")
-			} else {
-				// Redirect to returnUrl if valid (starts with /), otherwise home
-				const redirectTo = returnUrl?.startsWith("/") ? returnUrl : "/"
-				router.push(redirectTo)
+				setIsLoading(false)
+				return
 			}
+			// A full page load: a client-side push can reuse a redirect to /sign-in that was
+			// prefetched (for the Dashboard link) before the session cookie existed. The button
+			// stays on "Signing in..." until the next page loads.
+			hardNavigate(afterSignIn(result.user, returnUrl))
 		} catch (err) {
 			setError("An unexpected error occurred")
 			console.error("Sign-in error:", err)
-		} finally {
 			setIsLoading(false)
 		}
 	}
