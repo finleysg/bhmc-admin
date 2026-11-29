@@ -1,47 +1,15 @@
-import { NextRequest, NextResponse } from "next/server"
+import { NextRequest } from "next/server"
 
-import { fetchFormDataWithAuth, fetchWithAuth } from "@/lib/api-proxy"
-import { revalidatePublicNextCache } from "@/lib/revalidate"
+import { fetchFormDataWithAuth } from "@/lib/api-proxy"
 
-export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+/** Changes a document's details and, with `file`, replaces its file. Goes to NestJS. */
+export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
 	const { id } = await params
-
-	if (!id) {
-		return NextResponse.json({ error: "Document ID is required" }, { status: 400 })
-	}
-
-	const formData = await request.formData()
-	const response = await fetchFormDataWithAuth({
+	return fetchFormDataWithAuth({
 		request,
-		backendPath: `/documents/${id}/`,
-		method: "PUT",
-		formData,
-		apiBaseUrl: process.env.DJANGO_API_URL,
+		backendPath: `/documents/${encodeURIComponent(id)}`,
+		method: "PATCH",
+		formData: await request.formData(),
+		apiBaseUrl: process.env.API_URL,
 	})
-	if (response.ok) {
-		void revalidatePublicNextCache("documents")
-	}
-	return response
-}
-
-export async function DELETE(
-	request: NextRequest,
-	{ params }: { params: Promise<{ id: string }> },
-) {
-	const { id } = await params
-
-	if (!id) {
-		return NextResponse.json({ error: "Document ID is required" }, { status: 400 })
-	}
-
-	const response = await fetchWithAuth({
-		request,
-		backendPath: `/documents/${id}/`,
-		method: "DELETE",
-		apiBaseUrl: process.env.DJANGO_API_URL,
-	})
-	if (response.ok) {
-		void revalidatePublicNextCache("documents")
-	}
-	return response
 }

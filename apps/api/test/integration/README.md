@@ -15,7 +15,7 @@ pnpm test:integration
 ## Writing a test
 
 - Name files `*.int.test.ts`. Files run one at a time.
-- `createTestApp()` boots the app. Only the Django token check, `MailService`, `StripeService`, and the library's `LibraryStorageService` are replaced. `t.http(user).post(url)` sends a request as `user`. `t.mail`, `t.stripe`, and `t.storage` are auto-mocks: every method is a `jest.fn()` you can assert on.
+- `createTestApp()` boots the app. Only the Django token check, `MailService`, `StripeService`, the library's `LibraryStorageService`, and the public `MediaStorageService` are replaced. `t.http(user).post(url)` sends a request as `user`. `t.mail`, `t.stripe`, `t.storage`, and `t.media` are auto-mocks: every method is a `jest.fn()` you can assert on.
 - Call `resetDb()` in `beforeEach` (or `beforeAll` for read-only suites). It truncates the tables in `RESET_TABLES` (`support/db.ts`). Add a table there when your test, or the code it calls, writes to it.
 - Seed with the factories in `support/factories.ts` (`createUser({ roles })`, `createEvent()`, `createRegistration()`). Add factories as you need them, and give them the minimum the API requires.
 - Assert on the response and on database rows (`testDb()`), not on internal calls.

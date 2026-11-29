@@ -29,7 +29,7 @@ import {
 import { Field, FieldLabel } from "@/components/shadcn/field"
 
 import { tagFiles } from "../actions"
-import { useFormAction } from "./use-form-action"
+import { useFormAction } from "@/components/forms/use-form-action"
 
 interface BulkTagDialogProps {
 	open: boolean

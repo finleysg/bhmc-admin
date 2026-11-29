@@ -17,7 +17,6 @@ import {
 	registration,
 	registrationFee,
 	registrationSlot,
-	type ContentTagRow,
 	type CourseRow,
 	type EventFeeInsert,
 	type EventFeeRow,
@@ -42,10 +41,6 @@ export class EventSetupRepository {
 
 	async listCourses(): Promise<CourseRow[]> {
 		return this.drizzle.db.select().from(course).orderBy(course.name)
-	}
-
-	async listTags(): Promise<ContentTagRow[]> {
-		return this.drizzle.db.select().from(contentTag).orderBy(contentTag.name)
 	}
 
 	async tagExists(tx: Db, tagId: number): Promise<boolean> {

@@ -14,7 +14,6 @@ import {
 } from "@nestjs/common"
 import type {
 	ClubEvent,
-	ContentTag,
 	Course,
 	EventFee,
 	FeeType,
@@ -113,11 +112,6 @@ export class EventSetupLookupsController {
 	@Get("courses")
 	async listCourses(): Promise<Course[]> {
 		return this.service.listCourses()
-	}
-
-	@Get("tags")
-	async listTags(): Promise<ContentTag[]> {
-		return this.service.listTags()
 	}
 }
 

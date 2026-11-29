@@ -18,7 +18,7 @@ import type { FormState } from "@/lib/form-state"
 
 import { folderMoveTargets, widensAccess } from "../library-utils"
 import { FolderSelect } from "./folder-select"
-import { useFormAction } from "./use-form-action"
+import { useFormAction } from "@/components/forms/use-form-action"
 
 interface MoveDialogProps {
 	open: boolean

@@ -39,7 +39,7 @@ export function DocumentPicker({
 	const availableTypes = useMemo(() => {
 		const types = new Set<string>()
 		for (const doc of documents) {
-			types.add(doc.document_type)
+			types.add(doc.documentType)
 		}
 		return (Object.keys(DOCUMENT_TYPES) as DocumentTypeCode[]).filter((code) => types.has(code))
 	}, [documents])
@@ -52,7 +52,7 @@ export function DocumentPicker({
 		}
 
 		if (typeFilter !== "all") {
-			result = result.filter((doc) => doc.document_type === typeFilter)
+			result = result.filter((doc) => doc.documentType === typeFilter)
 		}
 
 		if (searchText.trim()) {
@@ -60,7 +60,7 @@ export function DocumentPicker({
 			result = result.filter((doc) => doc.title.toLowerCase().includes(search))
 		}
 
-		return result.toSorted((a, b) => b.last_update.localeCompare(a.last_update))
+		return result.toSorted((a, b) => b.lastUpdate.localeCompare(a.lastUpdate))
 	}, [documents, yearFilter, typeFilter, searchText])
 
 	const selectedDocuments = useMemo(
@@ -147,7 +147,7 @@ export function DocumentPicker({
 								{doc.year ? ` (${doc.year})` : ""}
 							</span>
 							<span className="badge badge-ghost badge-sm">
-								{DOCUMENT_TYPES[doc.document_type as DocumentTypeCode] ?? doc.document_type}
+								{DOCUMENT_TYPES[doc.documentType as DocumentTypeCode] ?? doc.documentType}
 							</span>
 						</label>
 					))

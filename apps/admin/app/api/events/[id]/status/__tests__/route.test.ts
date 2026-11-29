@@ -43,7 +43,6 @@ describe("GET /api/events/[id]/status", () => {
 		jest.clearAllMocks()
 		process.env = {
 			...originalEnv,
-			DJANGO_API_URL: "http://django-api",
 			API_URL: "http://nest-api",
 		}
 	})
@@ -68,22 +67,13 @@ describe("GET /api/events/[id]/status", () => {
 		expect(json.error).toBe("Unauthorized")
 	})
 
-	it("returns 500 when DJANGO_API_URL not configured", async () => {
-		delete process.env.DJANGO_API_URL
-		const req = createMockRequest("token123")
-		const response = await GET(req, { params: Promise.resolve({ id: "1" }) })
-		expect(response.status).toBe(500)
-		const json = await response.json()
-		expect(json.error).toBe("API URLs not configured")
-	})
-
 	it("returns 500 when API_URL not configured", async () => {
 		delete process.env.API_URL
 		const req = createMockRequest("token123")
 		const response = await GET(req, { params: Promise.resolve({ id: "1" }) })
 		expect(response.status).toBe(500)
 		const json = await response.json()
-		expect(json.error).toBe("API URLs not configured")
+		expect(json.error).toBe("API URL not configured")
 	})
 
 	it("returns 404 when event not found", async () => {

@@ -18,7 +18,7 @@ interface FetchSSEWithAuthOptions {
 interface FetchFormDataWithAuthOptions {
 	request: NextRequest
 	backendPath: string
-	method: "POST" | "PUT"
+	method: "POST" | "PUT" | "PATCH"
 	formData: FormData
 	apiBaseUrl?: string // Override API_URL (e.g., for Django endpoints)
 }

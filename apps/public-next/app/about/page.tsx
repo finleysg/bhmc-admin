@@ -10,7 +10,7 @@ import type { PageContent, PhotoData } from "@/lib/types"
 export default async function AboutPage() {
 	const [contentArr, photos] = await Promise.all([
 		fetchDjango<PageContent[]>("/page-content/?key=about-us"),
-		fetchDjango<PhotoData[]>("/photos/random/?take=3"),
+		fetchDjango<PhotoData[]>("/photos/random/?take=3", { tags: ["photos"] }),
 	])
 
 	const content = contentArr[0]

@@ -36,11 +36,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 		return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 	}
 
-	const djangoApiUrl = process.env.DJANGO_API_URL
 	const nestApiUrl = process.env.API_URL
 
-	if (!djangoApiUrl || !nestApiUrl) {
-		return NextResponse.json({ error: "API URLs not configured" }, { status: 500 })
+	if (!nestApiUrl) {
+		return NextResponse.json({ error: "API URL not configured" }, { status: 500 })
 	}
 
 	const headers = {
@@ -52,7 +51,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 		// Fetch all data in parallel
 		const [eventResponse, documentsResponse, availableSpotsResponse] = await Promise.all([
 			fetch(`${nestApiUrl}/events/${id}`, { headers }),
-			fetch(`${djangoApiUrl}/documents/?event_id=${id}`, { headers }),
+			fetch(`${nestApiUrl}/documents?eventId=${id}`, { headers }),
 			fetch(`${nestApiUrl}/registration/${id}/available-spots`, { headers }),
 		])
 

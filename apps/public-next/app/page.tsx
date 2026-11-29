@@ -23,7 +23,9 @@ import { ScoringBanner } from "./components/home/scoring-banner"
 
 async function fetchStaticDoc(code: string) {
 	try {
-		const docs = await fetchDjango<StaticDocument[]>(`/static-documents/?code=${code}`)
+		const docs = await fetchDjango<StaticDocument[]>(`/static-documents/?code=${code}`, {
+			tags: ["static-documents"],
+		})
 		return docs[0]
 	} catch {
 		return undefined
@@ -48,7 +50,7 @@ export default async function HomePage() {
 		nmpDoc,
 	] = await Promise.all([
 		fetchDjango<Announcement[]>("/news/", { revalidate: 3600, tags: ["announcements"] }),
-		fetchDjango<PhotoData[]>("/photos/random/?take=1"),
+		fetchDjango<PhotoData[]>("/photos/random/?take=1", { tags: ["photos"] }),
 		fetchDjango<ClubEvent[]>(`/events/?season=${currentSeason}`, {
 			revalidate: 300,
 			tags: ["events"],

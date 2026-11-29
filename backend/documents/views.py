@@ -8,7 +8,6 @@ from .serializers import (
     DocumentSerializer,
     PhotoSerializer,
     StaticDocumentSerializer,
-    UpdatableStaticDocumentSerializer,
 )
 
 
@@ -18,7 +17,9 @@ class GalleryPagination(pagination.PageNumberPagination):
 
 
 @permission_classes((permissions.IsAuthenticatedOrReadOnly,))
-class DocumentViewSet(viewsets.ModelViewSet):
+class DocumentViewSet(viewsets.ReadOnlyModelViewSet):
+    """Read only: documents are uploaded and changed through the NestJS API."""
+
     serializer_class = DocumentSerializer
 
     def get_queryset(self):
@@ -41,7 +42,9 @@ class DocumentViewSet(viewsets.ModelViewSet):
 
 
 @permission_classes((permissions.IsAuthenticatedOrReadOnly,))
-class PhotoViewSet(viewsets.ModelViewSet):
+class PhotoViewSet(viewsets.ReadOnlyModelViewSet):
+    """Read only: photos and profile pictures are uploaded through the NestJS API."""
+
     serializer_class = PhotoSerializer
     pagination_class = GalleryPagination
 
@@ -85,12 +88,10 @@ class ClubDocumentCodeViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 @permission_classes((permissions.IsAuthenticatedOrReadOnly,))
-class StaticDocumentViewSet(viewsets.ModelViewSet):
-    def get_serializer_class(self):
-        if self.action == "create" or self.action == "update":
-            return UpdatableStaticDocumentSerializer
-        else:
-            return StaticDocumentSerializer
+class StaticDocumentViewSet(viewsets.ReadOnlyModelViewSet):
+    """Read only: club documents are set through the NestJS API."""
+
+    serializer_class = StaticDocumentSerializer
 
     def get_queryset(self):
         queryset = StaticDocument.objects.all()

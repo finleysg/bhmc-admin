@@ -23,9 +23,9 @@ import {
 } from "@/components/shadcn/select"
 
 import { deleteTag, mergeTag, renameTag } from "../actions"
-import { ConfirmDialog } from "../components/confirm-dialog"
-import { NameDialog } from "../components/name-dialog"
-import { useFormAction } from "../components/use-form-action"
+import { ConfirmDialog } from "@/components/forms/confirm-dialog"
+import { NameDialog } from "@/components/forms/name-dialog"
+import { useFormAction } from "@/components/forms/use-form-action"
 
 type Dialog = "rename" | "merge" | "delete" | null
 

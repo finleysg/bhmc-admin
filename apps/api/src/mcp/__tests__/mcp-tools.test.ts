@@ -1,12 +1,14 @@
 import { ConflictException } from "@nestjs/common"
 import type { DjangoUser } from "@repo/domain/types"
 
+import type { DocumentsService } from "../../documents"
 import type { EventSetupService } from "../../events/setup/event-setup.service"
 import type { SeasonFeeChangeService } from "../../events/setup/season-fee-change.service"
 import type { SeasonRollForwardService } from "../../events/setup/season-roll-forward.service"
 import type { PublicSiteService } from "../../public-site"
 import type { ReadinessService } from "../../readiness"
 import type { LibraryService } from "../../library"
+import type { PhotosService } from "../../photos"
 import type { InspectorService } from "../../registration/inspector/inspector.service"
 import { McpTools, type ToolContext } from "../mcp-tools"
 
@@ -46,6 +48,23 @@ describe("McpTools", () => {
 		deleteFiles: jest.fn(),
 		updateFilesTags: jest.fn(),
 	}
+	const documents = {
+		list: jest.fn(),
+		get: jest.fn(),
+		update: jest.fn(),
+		codes: jest.fn(),
+		staticDocuments: jest.fn(),
+		createStatic: jest.fn(),
+		updateStatic: jest.fn(),
+	}
+	const photos = {
+		list: jest.fn(),
+		get: jest.fn(),
+		update: jest.fn(),
+		tags: jest.fn(),
+		renameTag: jest.fn(),
+		deleteTag: jest.fn(),
+	}
 	const tools = new McpTools(
 		readiness as unknown as ReadinessService,
 		{} as InspectorService,
@@ -54,6 +73,8 @@ describe("McpTools", () => {
 		eventSetup as unknown as EventSetupService,
 		publicSite as unknown as PublicSiteService,
 		library as unknown as LibraryService,
+		documents as unknown as DocumentsService,
+		photos as unknown as PhotosService,
 	)
 	const ctx: ToolContext = { user: user(["Event Admin"]), audit: { actorId: 7, client: "mcp" } }
 	const byName = (name: string) => tools.all.find((t) => t.name === name)!
@@ -71,7 +92,10 @@ describe("McpTools", () => {
 
 	it("offers each user only the tools their roles allow", () => {
 		const names = (u: DjangoUser) => tools.forUser(u).map((t) => t.name)
-		expect(names(user(["Club Admin"]))).toEqual(["whoami"])
+		expect(names(user(["Club Admin"]))).toContain("set_club_document")
+		expect(names(user(["Club Admin"]))).not.toContain("change_season_fee")
+		expect(names(user(["Event Admin"]))).toContain("list_documents")
+		expect(names(user(["Event Admin"]))).not.toContain("set_club_document")
 		expect(names(user(["Event Admin"]))).toContain("change_season_fee")
 		expect(names(user([], true))).toHaveLength(tools.all.length)
 		expect(names(user(["Event Admin"])).filter((n) => n.includes("library"))).toEqual([])
@@ -224,5 +248,70 @@ describe("McpTools", () => {
 		library.versionUrl.mockResolvedValue({ url: "https://s3/x" })
 		await run("get_library_download_url", { fileId: 5 }, board)
 		expect(library.versionUrl).toHaveBeenCalledWith(board.user, 5, 3, "attachment")
+	})
+
+	describe("club content", () => {
+		const clubAdmin: ToolContext = {
+			user: user(["Club Admin"]),
+			audit: { actorId: 7, client: "mcp" },
+		}
+
+		it("previews a document change, then applies it through the service", async () => {
+			documents.get.mockResolvedValue({
+				id: 4,
+				title: "Old",
+				documentType: "O",
+				year: 2026,
+				event: null,
+			})
+
+			const preview = await run("update_document", { documentId: 4, title: "New" }, clubAdmin)
+			expect(JSON.parse(preview.content[0].text)).toEqual({
+				dryRun: true,
+				documentId: 4,
+				before: { title: "Old", documentType: "O", year: 2026, eventId: null },
+				after: { title: "New", documentType: "O", year: 2026, eventId: null },
+			})
+			expect(documents.update).not.toHaveBeenCalled()
+
+			await run("update_document", { documentId: 4, title: "New", apply: true }, clubAdmin)
+			expect(documents.update).toHaveBeenCalledWith(4, { title: "New" }, undefined, clubAdmin.audit)
+		})
+
+		it("fills an empty club document code and replaces a filled one", async () => {
+			documents.codes.mockResolvedValue([{ code: "BYLAW" }, { code: "CUP" }])
+			documents.staticDocuments.mockResolvedValue([{ id: 9, code: "CUP", document: { id: 1 } }])
+
+			await run("set_club_document", { code: "BYLAW", documentId: 5, apply: true }, clubAdmin)
+			await run("set_club_document", { code: "CUP", documentId: 6, apply: true }, clubAdmin)
+
+			expect(documents.createStatic).toHaveBeenCalledWith(
+				{ code: "BYLAW", documentId: 5 },
+				clubAdmin.audit,
+			)
+			expect(documents.updateStatic).toHaveBeenCalledWith(9, { documentId: 6 }, clubAdmin.audit)
+		})
+
+		it("refuses an unknown club document code", async () => {
+			documents.codes.mockResolvedValue([{ code: "BYLAW" }])
+			documents.staticDocuments.mockResolvedValue([])
+
+			const result = await run("set_club_document", { code: "NOPE", documentId: 5 }, clubAdmin)
+
+			expect(result).toMatchObject({ isError: true })
+			expect(result.content[0].text).toContain("Codes: BYLAW")
+		})
+
+		it("reports a tag in use as refused in the dry run", async () => {
+			photos.tags.mockResolvedValue([{ id: 2, name: "Opener", photos: 3, documents: 0, events: 1 }])
+
+			const result = await run("delete_tag", { tagId: 2 }, clubAdmin)
+
+			expect(JSON.parse(result.content[0].text)).toMatchObject({
+				dryRun: true,
+				refused: "The tag is in use",
+			})
+			expect(photos.deleteTag).not.toHaveBeenCalled()
+		})
 	})
 })

@@ -43,6 +43,13 @@ export interface Tag {
 	name: string
 }
 
+/** A tag with how many photos, documents, and events (photo tag) use it. */
+export interface TagUsage extends Tag {
+	photos: number
+	documents: number
+	events: number
+}
+
 export interface PhotoTag {
 	id: number
 	tag: string

@@ -6,7 +6,7 @@ import { Button } from "@/components/shadcn/button"
 
 import { restoreVersion } from "../actions"
 import { formatSize, formatWhen, versionHref } from "../library-utils"
-import { useFormAction } from "./use-form-action"
+import { useFormAction } from "@/components/forms/use-form-action"
 
 interface VersionListProps {
 	fileId: number

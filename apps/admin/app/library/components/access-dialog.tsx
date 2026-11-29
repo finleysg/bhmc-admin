@@ -25,7 +25,7 @@ import {
 } from "@/components/shadcn/field"
 import type { FormState } from "@/lib/form-state"
 
-import { useFormAction } from "./use-form-action"
+import { useFormAction } from "@/components/forms/use-form-action"
 
 interface AccessDialogProps {
 	open: boolean

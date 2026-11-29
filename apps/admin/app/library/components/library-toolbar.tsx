@@ -19,9 +19,9 @@ import { Input } from "@/components/shadcn/input"
 
 import { createFolder, deleteFolder, moveFolder, renameFolder, setFolderAccess } from "../actions"
 import { AccessDialog } from "./access-dialog"
-import { ConfirmDialog } from "./confirm-dialog"
+import { ConfirmDialog } from "@/components/forms/confirm-dialog"
 import { MoveDialog } from "./move-dialog"
-import { NameDialog } from "./name-dialog"
+import { NameDialog } from "@/components/forms/name-dialog"
 import { TagFilter } from "./tag-filter"
 import { UploadDialog } from "./upload-dialog"
 

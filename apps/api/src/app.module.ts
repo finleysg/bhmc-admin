@@ -9,6 +9,7 @@ import { AuthModule, JwtAuthGuard } from "./auth"
 import { CoreModule } from "./core/core.module"
 import { DatabaseExceptionFilter } from "./database/database-exception.filter"
 import { DatabaseModule } from "./database/database.module"
+import { DocumentsModule } from "./documents"
 import { EventsModule } from "./events/events.module"
 import { GolfgeniusModule } from "./golfgenius/golfgenius.module"
 import { HealthModule } from "./health/health.module"
@@ -16,6 +17,7 @@ import { LibraryModule } from "./library"
 import { MailModule } from "./mail/mail.module"
 import { McpModule } from "./mcp/mcp.module"
 import { OAuthModule } from "./oauth"
+import { PhotosModule } from "./photos"
 import { PostHogModule } from "./posthog"
 import { ReadinessModule } from "./readiness"
 import { RegistrationModule } from "./registration/registration.module"
@@ -33,6 +35,7 @@ import { StripeModule } from "./stripe/stripe.module"
 		AuthModule,
 		CoreModule,
 		DatabaseModule,
+		DocumentsModule,
 		EventsModule,
 		GolfgeniusModule,
 		HealthModule,
@@ -40,6 +43,7 @@ import { StripeModule } from "./stripe/stripe.module"
 		MailModule,
 		McpModule,
 		OAuthModule,
+		PhotosModule,
 		ReadinessModule,
 		RegistrationModule,
 		ReportsModule,

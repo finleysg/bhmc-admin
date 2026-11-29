@@ -6,13 +6,7 @@ import {
 	NotFoundException,
 } from "@nestjs/common"
 import type { MySql2Database } from "drizzle-orm/mysql2"
-import {
-	type ClubEvent,
-	type ContentTag,
-	type Course,
-	type EventFee,
-	type FeeType,
-} from "@repo/domain/types"
+import { type ClubEvent, type Course, type EventFee, type FeeType } from "@repo/domain/types"
 
 import { AuditService, type AuditContext } from "../../audit"
 import { toMysqlDatetime } from "../../common"
@@ -92,10 +86,6 @@ export class EventSetupService {
 
 	async listFeeTypes(): Promise<FeeType[]> {
 		return (await this.repository.listFeeTypes()).map(toFeeType)
-	}
-
-	async listTags(): Promise<ContentTag[]> {
-		return (await this.repository.listTags()).map(({ id, name }) => ({ id, name }))
 	}
 
 	async listCourses(): Promise<Course[]> {

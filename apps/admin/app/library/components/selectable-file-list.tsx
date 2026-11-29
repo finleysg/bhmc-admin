@@ -16,7 +16,7 @@ import { Checkbox } from "@/components/shadcn/checkbox"
 
 import { deleteFiles, moveFiles } from "../actions"
 import { BulkTagDialog } from "./bulk-tag-dialog"
-import { ConfirmDialog } from "./confirm-dialog"
+import { ConfirmDialog } from "@/components/forms/confirm-dialog"
 import { FileList } from "./file-list"
 import { MoveDialog } from "./move-dialog"
 

@@ -17,7 +17,7 @@ import { Field, FieldError, FieldLabel } from "@/components/shadcn/field"
 
 import { restoreTrashItem } from "../actions"
 import { FolderSelect } from "../components/folder-select"
-import { useFormAction } from "../components/use-form-action"
+import { useFormAction } from "@/components/forms/use-form-action"
 
 /**
  * Restores an item. When its folder is itself still in Trash, asks where it should go

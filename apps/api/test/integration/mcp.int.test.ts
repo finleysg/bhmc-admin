@@ -184,7 +184,18 @@ describe("MCP over OAuth", () => {
 	it("offers a Club Admin only the tools their role allows", async () => {
 		const user = await createUser({ roles: ["club-admin"], password: PASSWORD })
 		const { tokens } = await tokensFor(user)
-		expect(await toolNames(tokens.access_token)).toEqual(["whoami"])
+		expect(await toolNames(tokens.access_token)).toEqual([
+			"whoami",
+			"list_documents",
+			"update_document",
+			"list_club_documents",
+			"set_club_document",
+			"list_photos",
+			"update_photo",
+			"list_tags",
+			"rename_tag",
+			"delete_tag",
+		])
 	})
 
 	it("signs in a Board member with only the library tools, within folder visibility", async () => {

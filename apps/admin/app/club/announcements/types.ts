@@ -31,9 +31,9 @@ export interface AnnouncementFormData {
 export interface AvailableDocument {
 	id: number
 	title: string
-	document_type: string
+	documentType: string
 	year: number | null
-	last_update: string
+	lastUpdate: string
 }
 
 export interface ClubEvent {

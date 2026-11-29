@@ -1,259 +1,29 @@
-"use client"
+import { notFound } from "next/navigation"
 
-import { useCallback, useEffect, useReducer } from "react"
-import { useParams } from "next/navigation"
 import type { ClubEvent, Document } from "@repo/domain/types"
 
-import { useAuth } from "@/lib/auth-context"
-import { LoadingSpinner } from "@/components/ui/loading-spinner"
-import { Alert } from "@/components/ui/alert"
-import { PageLayout } from "@/components/ui/page-layout"
-import { Card, CardBody, CardTitle } from "@/components/ui/card"
-import { DeleteConfirmModal } from "./components/delete-confirm-modal"
-import { DocumentForm, type DocumentFormData } from "./components/document-form"
-import { DocumentList } from "./components/document-list"
-import { initialState, reducer } from "./reducer"
+import { apiGet } from "@/lib/server-api"
 
-export default function DocumentsPage() {
-	const { isAuthenticated: signedIn, isLoading: isPending } = useAuth()
-	const params = useParams()
-	const eventId = params.eventId as string
-	const [state, dispatch] = useReducer(reducer, initialState)
+import { EventDocumentList } from "./components/event-document-list"
 
-	const fetchEvent = useCallback(async () => {
-		try {
-			const res = await fetch(`/api/events/${eventId}`)
-			if (!res.ok) {
-				throw new Error("Failed to load event")
-			}
-			const data = (await res.json()) as ClubEvent
-			dispatch({ type: "SET_EVENT", payload: data })
-		} catch (err) {
-			dispatch({
-				type: "SET_ERROR",
-				payload: err instanceof Error ? err.message : "Failed to load event",
-			})
-		} finally {
-			dispatch({ type: "SET_LOADING", payload: false })
-		}
-	}, [eventId])
+/** The event's documents: tee times, flights, results, and the like. */
+export default async function EventDocumentsPage({
+	params,
+}: {
+	params: Promise<{ eventId: string }>
+}) {
+	const eventId = Number((await params).eventId)
+	if (!Number.isInteger(eventId)) notFound()
 
-	const fetchDocuments = useCallback(async () => {
-		const res = await fetch(`/api/documents?event_id=${eventId}`)
-		if (res.ok) {
-			const data = (await res.json()) as Document[]
-			dispatch({ type: "SET_DOCUMENTS", payload: data })
-		}
-	}, [eventId])
-
-	useEffect(() => {
-		if (signedIn && eventId) {
-			void fetchEvent()
-			void fetchDocuments()
-		}
-	}, [signedIn, eventId, fetchEvent, fetchDocuments])
-
-	const handleEdit = (document: Document) => {
-		dispatch({ type: "SELECT_DOCUMENT", payload: document })
-		dispatch({ type: "SET_MODE", payload: "edit" })
-	}
-
-	const handleDelete = (document: Document) => {
-		dispatch({ type: "SELECT_DOCUMENT", payload: document })
-		dispatch({ type: "SET_MODE", payload: "delete" })
-	}
-
-	const handleAddClick = () => {
-		dispatch({ type: "SET_MODE", payload: "add" })
-	}
-
-	const handleCancel = () => {
-		dispatch({ type: "RESET" })
-	}
-
-	const handleAddSubmit = async (data: DocumentFormData) => {
-		if (!state.clubEvent) return
-
-		dispatch({ type: "SET_SUBMITTING", payload: true })
-		dispatch({ type: "SET_ERROR", payload: null })
-
-		const year = new Date(state.clubEvent.startDate).getFullYear()
-
-		const formData = new FormData()
-		formData.append("title", data.title)
-		formData.append("document_type", data.documentType)
-		formData.append("year", String(year))
-		formData.append("event", eventId)
-		if (data.file) {
-			formData.append("file", data.file)
-		}
-
-		try {
-			const res = await fetch("/api/documents", {
-				method: "POST",
-				body: formData,
-			})
-
-			if (!res.ok) {
-				const errorData = (await res.json().catch(() => ({}))) as { error?: string }
-				throw new Error(errorData.error ?? "Failed to create document")
-			}
-
-			await res.json()
-			// Refetch documents list
-			const docsRes = await fetch(`/api/documents?event_id=${eventId}`)
-			if (docsRes.ok) {
-				const docs = (await docsRes.json()) as Document[]
-				dispatch({ type: "SET_DOCUMENTS", payload: docs })
-			}
-			dispatch({ type: "RESET" })
-		} catch (err) {
-			dispatch({
-				type: "SET_ERROR",
-				payload: err instanceof Error ? err.message : "Failed to create document",
-			})
-		} finally {
-			dispatch({ type: "SET_SUBMITTING", payload: false })
-		}
-	}
-
-	const handleEditSubmit = async (data: DocumentFormData) => {
-		if (!state.selectedDocument) return
-
-		dispatch({ type: "SET_SUBMITTING", payload: true })
-		dispatch({ type: "SET_ERROR", payload: null })
-
-		const formData = new FormData()
-		formData.append("title", data.title)
-		formData.append("document_type", data.documentType)
-		if (data.file) {
-			formData.append("file", data.file)
-		}
-
-		try {
-			const res = await fetch(`/api/documents/${state.selectedDocument.id}`, {
-				method: "PUT",
-				body: formData,
-			})
-
-			if (!res.ok) {
-				const errorData = (await res.json().catch(() => ({}))) as { error?: string }
-				throw new Error(errorData.error ?? "Failed to update document")
-			}
-
-			await res.json()
-			// Refetch documents list
-			const docsRes = await fetch(`/api/documents?event_id=${eventId}`)
-			if (docsRes.ok) {
-				const docs = (await docsRes.json()) as Document[]
-				dispatch({ type: "SET_DOCUMENTS", payload: docs })
-			}
-			dispatch({ type: "RESET" })
-		} catch (err) {
-			dispatch({
-				type: "SET_ERROR",
-				payload: err instanceof Error ? err.message : "Failed to update document",
-			})
-		} finally {
-			dispatch({ type: "SET_SUBMITTING", payload: false })
-		}
-	}
-
-	const handleDeleteConfirm = async () => {
-		if (!state.selectedDocument) return
-
-		dispatch({ type: "SET_SUBMITTING", payload: true })
-		dispatch({ type: "SET_ERROR", payload: null })
-
-		try {
-			const res = await fetch(`/api/documents/${state.selectedDocument.id}`, {
-				method: "DELETE",
-			})
-
-			if (!res.ok) {
-				const errorData = (await res.json().catch(() => ({}))) as { error?: string }
-				throw new Error(errorData.error ?? "Failed to delete document")
-			}
-
-			// Refetch documents list
-			const docsRes = await fetch(`/api/documents?event_id=${eventId}`)
-			if (docsRes.ok) {
-				const docs = (await docsRes.json()) as Document[]
-				dispatch({ type: "SET_DOCUMENTS", payload: docs })
-			}
-			dispatch({ type: "RESET" })
-		} catch (err) {
-			dispatch({
-				type: "SET_ERROR",
-				payload: err instanceof Error ? err.message : "Failed to delete document",
-			})
-		} finally {
-			dispatch({ type: "SET_SUBMITTING", payload: false })
-		}
-	}
-
-	if (isPending || state.isLoading) {
-		return <LoadingSpinner size="lg" />
-	}
-
-	if (!signedIn) {
-		return null
-	}
+	const [event, documents] = await Promise.all([
+		apiGet<ClubEvent>(`/events/${eventId}`),
+		apiGet<Document[]>(`/documents?eventId=${eventId}`),
+	])
 
 	return (
-		<PageLayout maxWidth="3xl">
-			<div className="flex items-center justify-between mb-6">
-				{state.mode === "list" && (
-					<button type="button" className="btn btn-primary" onClick={handleAddClick}>
-						Add Document
-					</button>
-				)}
-			</div>
-
-			{state.error && (
-				<Alert type="error" className=" mb-4">
-					{state.error}
-				</Alert>
-			)}
-
-			{state.mode === "add" && (
-				<Card shadow="xs" className="mb-4">
-					<CardBody>
-						<CardTitle>Add Document</CardTitle>
-						<DocumentForm
-							onSubmit={handleAddSubmit}
-							onCancel={handleCancel}
-							isSubmitting={state.isSubmitting}
-						/>
-					</CardBody>
-				</Card>
-			)}
-
-			{state.mode === "edit" && state.selectedDocument && (
-				<Card shadow="xs" className="mb-4">
-					<CardBody>
-						<CardTitle>Edit Document</CardTitle>
-						<DocumentForm
-							onSubmit={handleEditSubmit}
-							onCancel={handleCancel}
-							initialData={state.selectedDocument}
-							isSubmitting={state.isSubmitting}
-						/>
-					</CardBody>
-				</Card>
-			)}
-
-			<DeleteConfirmModal
-				isOpen={state.mode === "delete"}
-				document={state.selectedDocument}
-				onConfirm={handleDeleteConfirm}
-				onCancel={handleCancel}
-				isDeleting={state.isSubmitting}
-			/>
-
-			{state.mode === "list" && (
-				<DocumentList documents={state.documents} onEdit={handleEdit} onDelete={handleDelete} />
-			)}
-		</PageLayout>
+		<div className="mx-auto max-w-3xl space-y-6 md:py-8">
+			<h3 className="font-heading text-2xl font-bold">Documents</h3>
+			<EventDocumentList eventId={eventId} season={event.season} documents={documents} />
+		</div>
 	)
 }

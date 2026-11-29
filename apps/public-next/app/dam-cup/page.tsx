@@ -16,9 +16,13 @@ export default async function DamCupPage() {
 	const [pageContentArr, results, cupDocs, historicalDocs, photos] = await Promise.all([
 		fetchDjango<PageContent[]>("/page-content/?key=dam-cup", { revalidate: 3600 }),
 		fetchDjango<DamCupResult[]>("/dam-cup/", { revalidate: 3600 }),
-		fetchDjango<StaticDocument[]>("/static-documents/?code=CUP").catch(() => []),
-		fetchDjango<Document[]>("/documents/?type=D", { revalidate: 3600 }),
-		fetchDjango<PhotoData[]>("/photos/random/?take=2&tag=Dam%20Cup").catch(() => []),
+		fetchDjango<StaticDocument[]>("/static-documents/?code=CUP", {
+			tags: ["static-documents"],
+		}).catch(() => []),
+		fetchDjango<Document[]>("/documents/?type=D", { revalidate: 3600, tags: ["documents"] }),
+		fetchDjango<PhotoData[]>("/photos/random/?take=2&tag=Dam%20Cup", { tags: ["photos"] }).catch(
+			() => [],
+		),
 	])
 
 	const pageContent = pageContentArr[0]

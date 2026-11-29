@@ -26,11 +26,20 @@ export class ApiClient {
 		return this.request<T>("GET", path)
 	}
 
-	/** POSTs a file from disk as multipart field "file", named after its basename, with any other fields. */
-	async upload<T>(path: string, filePath: string, fields: Record<string, string> = {}): Promise<T> {
+	/**
+	 * POSTs a file from disk as multipart field "file", named after its basename, with any other
+	 * fields. `contentType` labels the file (the API stores it as given).
+	 */
+	async upload<T>(
+		path: string,
+		filePath: string,
+		fields: Record<string, string> = {},
+		contentType?: string,
+	): Promise<T> {
 		const form = new FormData()
 		for (const [name, value] of Object.entries(fields)) form.append(name, value)
-		form.append("file", new Blob([await readFile(filePath)]), basename(filePath))
+		const blob = new Blob([await readFile(filePath)], contentType ? { type: contentType } : {})
+		form.append("file", blob, basename(filePath))
 		// fetch sets the multipart Content-Type with its boundary.
 		return this.send<T>("POST", path, { body: form })
 	}

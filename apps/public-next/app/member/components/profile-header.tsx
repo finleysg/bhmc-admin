@@ -24,9 +24,7 @@ export function ProfileHeader({ player }: ProfileHeaderProps) {
 
 	const handleSelectedFile = (file: File) => {
 		const form = new FormData()
-		form.append("player_id", player.id.toString())
-		form.append("year", "0")
-		form.append("caption", `${player.first_name} ${player.last_name}`)
+		// The API sets the picture on the signed-in member's own player.
 		form.append("raw_image", file, file.name)
 
 		upload(form, {

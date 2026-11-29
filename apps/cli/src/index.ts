@@ -35,6 +35,18 @@ import {
 	libraryUpload,
 	libraryUrl,
 } from "./library"
+import {
+	clubDocumentsList,
+	clubDocumentsSet,
+	documentsDelete,
+	documentsList,
+	documentsUpdate,
+	documentsUpload,
+	photosList,
+	tagsDelete,
+	tagsList,
+	tagsRename,
+} from "./content"
 import { ask } from "./prompt"
 
 /** Commands print JSON on stdout; failures print { error } on stderr and exit 1. */
@@ -309,6 +321,110 @@ library
 	.option("--apply", "upload it")
 	.action((id: string, path: string, options: { apply?: boolean }) =>
 		run((ctx) => libraryAddVersion(ctx, id, path, options))(),
+	)
+
+const documents = program
+	.command("documents")
+	.description("Documents: results, tee times, flights, club documents")
+
+documents
+	.command("list")
+	.description("Documents, newest first")
+	.option("--event <id>", "only this event's")
+	.option("--season <year>", "only this season's")
+	.option("--type <code>", "only this type (R, T, L, P, D, M, F, S, O, Z)")
+	.action((options: { event?: string; season?: string; type?: string }) =>
+		run((ctx) => documentsList(ctx, options))(),
+	)
+
+documents
+	.command("upload <path>")
+	.description("Upload a document (dry run unless --apply)")
+	.option("--type <code>", "document type (R, T, L, P, D, M, F, S, O, Z)")
+	.option("--season <year>", "the season it belongs to")
+	.option("--event <id>", "the event it belongs to")
+	.option("--title <title>", "default: the file name")
+	.option("--apply", "upload it")
+	.action(
+		(
+			path: string,
+			options: { type?: string; season?: string; event?: string; title?: string; apply?: boolean },
+		) => run((ctx) => documentsUpload(ctx, path, options))(),
+	)
+
+documents
+	.command("update <id>")
+	.description("Change a document's details; its file stays (dry run unless --apply)")
+	.option("--title <title>", "the new title")
+	.option("--type <code>", "the new type")
+	.option("--season <year>", "the new season")
+	.option("--event <id|none>", "the event it belongs to, or none")
+	.option("--apply", "make the change")
+	.action(
+		(
+			id: string,
+			options: { title?: string; type?: string; season?: string; event?: string; apply?: boolean },
+		) => run((ctx) => documentsUpdate(ctx, id, options))(),
+	)
+
+documents
+	.command("delete <id>")
+	.description("Delete a document no club document or announcement uses (dry run unless --apply)")
+	.option("--apply", "delete it")
+	.action((id: string, options: { apply?: boolean }) =>
+		run((ctx) => documentsDelete(ctx, id, options))(),
+	)
+
+const clubDocuments = program
+	.command("club-documents")
+	.description("The fixed club document spots on the public site")
+
+clubDocuments
+	.command("list")
+	.description("Each code and the document filling it")
+	.action(run(clubDocumentsList))
+
+clubDocuments
+	.command("set <code> <documentId>")
+	.description("Point a code at a document, filling or replacing it (dry run unless --apply)")
+	.option("--apply", "make the change")
+	.action((code: string, documentId: string, options: { apply?: boolean }) =>
+		run((ctx) => clubDocumentsSet(ctx, code, documentId, options))(),
+	)
+
+const photos = program.command("photos").description("Club photos")
+
+photos
+	.command("list")
+	.description("Photos, newest first")
+	.option("--season <year>", "only this season's")
+	.option("--tag <name>", "only photos with this tag")
+	.option("--limit <n>", "at most this many (default 50, up to 200)")
+	.action((options: { season?: string; tag?: string; limit?: string }) =>
+		run((ctx) => photosList(ctx, options))(),
+	)
+
+const tags = program.command("tags").description("Photo tags")
+
+tags
+	.command("list")
+	.description("Tags, with how many photos, documents, and events use each")
+	.action(run(tagsList))
+
+tags
+	.command("rename <id> <name>")
+	.description("Rename a tag (dry run unless --apply)")
+	.option("--apply", "make the change")
+	.action((id: string, name: string, options: { apply?: boolean }) =>
+		run((ctx) => tagsRename(ctx, id, name, options))(),
+	)
+
+tags
+	.command("delete <id>")
+	.description("Delete an unused tag (dry run unless --apply)")
+	.option("--apply", "delete it")
+	.action((id: string, options: { apply?: boolean }) =>
+		run((ctx) => tagsDelete(ctx, id, options))(),
 	)
 
 void program.parseAsync()

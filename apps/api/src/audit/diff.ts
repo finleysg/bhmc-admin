@@ -19,3 +19,8 @@ export function diffChanges(
 	}
 	return changes
 }
+
+/** The `after` of a hard delete: every field of `before`, cleared to null. */
+export function cleared(before: Record<string, unknown>): Record<string, null> {
+	return Object.fromEntries(Object.keys(before).map((field) => [field, null]))
+}

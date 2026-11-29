@@ -10,9 +10,9 @@ import { Button } from "@/components/shadcn/button"
 
 import { deleteFile, moveFile, renameFile } from "../actions"
 import { versionHref } from "../library-utils"
-import { ConfirmDialog } from "./confirm-dialog"
+import { ConfirmDialog } from "@/components/forms/confirm-dialog"
 import { MoveDialog } from "./move-dialog"
-import { NameDialog } from "./name-dialog"
+import { NameDialog } from "@/components/forms/name-dialog"
 import { UploadDialog } from "./upload-dialog"
 
 type Dialog = "version" | "rename" | "move" | "delete" | null

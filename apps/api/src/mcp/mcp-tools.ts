@@ -5,14 +5,12 @@ import type { McpServer } from "@modelcontextprotocol/server"
 import { hasAdminRole, sameLibraryName } from "@repo/domain/functions"
 import {
 	LIBRARY_MAX_BULK_FILES,
-	type AdminRole,
 	type DjangoUser,
 	type EventReadiness,
 	type EventTypeValue,
 	type RollForwardEventInput,
 } from "@repo/domain/types"
 
-import type { AuditContext } from "../audit"
 import { toCurrentUser } from "../auth"
 import { EventSetupService } from "../events/setup/event-setup.service"
 import { SeasonFeeChangeService } from "../events/setup/season-fee-change.service"
@@ -22,53 +20,26 @@ import { ReadinessService, summarize } from "../readiness"
 import { isDocumentAdmin, LibraryService } from "../library"
 import type { LibraryActor } from "../library/library.service"
 import { InspectorService } from "../registration/inspector/inspector.service"
+import { DocumentsService } from "../documents"
+import { PhotosService } from "../photos"
 
-/** The user a tool runs for, and the audit context its changes are recorded under. */
-export interface ToolContext {
-	user: DjangoUser
-	audit: AuditContext
-}
+import { clubTools } from "./club-tools"
 
-interface ToolAnnotations {
-	readOnlyHint?: boolean
-	destructiveHint?: boolean
-	idempotentHint?: boolean
-}
+import {
+	apply,
+	APPLY_NOTE,
+	id,
+	READ,
+	tool,
+	ToolError,
+	WRITE,
+	type McpTool,
+	type ToolContext,
+} from "./mcp-tool"
 
-/** One MCP tool. `roles`: any one of them is required; empty means any admin. */
-export interface McpTool {
-	name: string
-	title: string
-	description: string
-	roles: AdminRole[]
-	annotations: ToolAnnotations
-	inputSchema?: z.ZodObject
-	run: (args: never, ctx: ToolContext) => Promise<unknown>
-}
+export { ToolError, type McpTool, type ToolContext } from "./mcp-tool"
 
-function tool<S extends z.ZodObject | undefined>(
-	definition: Omit<McpTool, "inputSchema" | "run"> & {
-		inputSchema?: S
-		run: (
-			args: S extends z.ZodObject ? z.infer<S> : undefined,
-			ctx: ToolContext,
-		) => Promise<unknown>
-	},
-): McpTool {
-	return definition
-}
-
-/** Thrown by a tool for a request it refuses; shown to the agent as the tool's error. */
-export class ToolError extends Error {}
-
-const READ: ToolAnnotations = { readOnlyHint: true }
-const WRITE: ToolAnnotations = { readOnlyHint: false, destructiveHint: true, idempotentHint: false }
-const APPLY_NOTE =
-	" Without apply (the default) this is a dry run: it returns exactly what would change and changes nothing. Call again with apply: true to make the change, after the operator has confirmed the preview."
-
-const id = z.number().int().positive()
 const season = z.number().int().min(2000).max(2100)
-const apply = z.boolean().default(false).describe("Make the change. Omit for a dry run.")
 const folderRef = z
 	.union([z.literal("root"), id])
 	.describe('A folder id from list_library_folders, or "root" for the top of the library')
@@ -99,6 +70,8 @@ export class McpTools {
 		@Inject(EventSetupService) private readonly eventSetup: EventSetupService,
 		@Inject(PublicSiteService) private readonly publicSite: PublicSiteService,
 		@Inject(LibraryService) private readonly library: LibraryService,
+		@Inject(DocumentsService) private readonly documents: DocumentsService,
+		@Inject(PhotosService) private readonly photos: PhotosService,
 	) {
 		this.all = this.define()
 	}
@@ -610,6 +583,7 @@ export class McpTools {
 					return this.library.updateFolder(actor(ctx), folderId, input)
 				},
 			}),
+			...clubTools({ documents: this.documents, photos: this.photos }),
 		]
 	}
 

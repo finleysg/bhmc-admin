@@ -7,6 +7,7 @@ import {
 	announcementDocuments,
 	authUser,
 	champion,
+	clubDocumentCode,
 	course,
 	document,
 	event,
@@ -22,6 +23,8 @@ import {
 	integrationLog,
 	lowScore,
 	payment,
+	photo,
+	photoTag,
 	player,
 	refund,
 	registration,
@@ -29,6 +32,7 @@ import {
 	registrationFee,
 	registrationSlot,
 	round,
+	staticDocument,
 	tee,
 	tournament,
 	tournamentPoints,
@@ -81,6 +85,12 @@ export type IntegrationLogRow = typeof integrationLog.$inferSelect
 export type AnnouncementRow = typeof announcement.$inferSelect
 export type AnnouncementDocumentsRow = typeof announcementDocuments.$inferSelect
 export type DocumentRow = typeof document.$inferSelect
+
+// Documents and photos
+export type PhotoRow = typeof photo.$inferSelect
+export type PhotoTagRow = typeof photoTag.$inferSelect
+export type ClubDocumentCodeRow = typeof clubDocumentCode.$inferSelect
+export type StaticDocumentRow = typeof staticDocument.$inferSelect
 
 // Auth
 export type AuthUserRow = typeof authUser.$inferSelect

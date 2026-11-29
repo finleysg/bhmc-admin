@@ -610,7 +610,7 @@ describe("event workspace", () => {
 
 			expect(feeTypes.body).toEqual([expect.objectContaining({ name: "Cart" })])
 			expect(courses.body).toEqual([expect.objectContaining({ name: "North" })])
-			expect(tags.body).toEqual([{ id: expect.any(Number) as number, name: "Majors" }])
+			expect(tags.body).toEqual([expect.objectContaining({ name: "Majors" })])
 		})
 	})
 })

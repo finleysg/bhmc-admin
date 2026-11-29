@@ -19,7 +19,9 @@ class PageContentViewSet(viewsets.ModelViewSet):
 
 
 @permission_classes((permissions.IsAuthenticatedOrReadOnly,))
-class TagViewSet(viewsets.ModelViewSet):
+class TagViewSet(viewsets.ReadOnlyModelViewSet):
+    """Read only: tags are maintained through the NestJS API."""
+
     serializer_class = TagSerializer
 
     def get_queryset(self):

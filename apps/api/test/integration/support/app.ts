@@ -10,6 +10,7 @@ import { AppModule } from "../../../src/app.module"
 import { DjangoAuthService } from "../../../src/auth/django-auth.service"
 import { LibraryStorageService } from "../../../src/library"
 import { MailService } from "../../../src/mail/mail.service"
+import { mediaKey, MediaStorageService } from "../../../src/media"
 import { StripeService } from "../../../src/stripe/stripe.service"
 
 /** Every property is a jest.fn() resolving to undefined, created on first access. */
@@ -36,6 +37,11 @@ export interface TestApp {
 	stripe: Fake
 	/** The library's S3 bucket. `signedUrl` answers https://storage.test/<key>?… */
 	storage: Fake
+	/**
+	 * The public media bucket. `put` answers the key the real service would (`mediaKey`); `url` answers
+	 * https://media.test/<key>.
+	 */
+	media: Fake
 	/** Supertest client; pass a user to send their auth token. */
 	http(user?: DjangoUser): {
 		get: (url: string) => request.Test
@@ -49,7 +55,7 @@ export interface TestApp {
 
 /**
  * Boots the real AppModule against the test database. Only the Django token
- * check, mail, Stripe, and the library's S3 storage are replaced.
+ * check, mail, Stripe, and the S3 storage (library and media) are replaced.
  */
 export async function createTestApp(
 	options: {
@@ -68,6 +74,12 @@ export async function createTestApp(
 			),
 	)
 
+	const media = createFake()
+	media.put.mockImplementation((folder: "documents" | "photos", year: number, filename: string) =>
+		Promise.resolve(mediaKey(folder, year, filename)),
+	)
+	media.url.mockImplementation((key: string) => `https://media.test/${key}`)
+
 	const builder = Test.createTestingModule({ imports: [AppModule] })
 		.overrideProvider(DjangoAuthService)
 		.useValue({ validateToken: (token: string) => Promise.resolve(users.get(token) ?? null) })
@@ -77,6 +89,8 @@ export async function createTestApp(
 		.useValue(stripe)
 		.overrideProvider(LibraryStorageService)
 		.useValue(storage)
+		.overrideProvider(MediaStorageService)
+		.useValue(media)
 	for (const [token, value] of options.overrides ?? []) {
 		builder.overrideProvider(token).useValue(value)
 	}
@@ -103,5 +117,5 @@ export async function createTestApp(
 		}
 	}
 
-	return { app, mail, stripe, storage, http, close: () => app.close() }
+	return { app, mail, stripe, storage, media, http, close: () => app.close() }
 }

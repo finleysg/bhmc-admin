@@ -27,6 +27,7 @@ import {
 	libraryText,
 	libraryUpload,
 } from "../library"
+import { clubDocumentsSet, documentsUpdate, documentsUpload, tagsDelete } from "../content"
 
 const respond = (status: number, body: unknown) =>
 	Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) } as Response)
@@ -552,6 +553,84 @@ describe("CLI commands", () => {
 			await signIn()
 			await expect(libraryUpload(ctx, join(dir, "nope.pdf"), {})).rejects.toThrow("No such file")
 			expect(fetchMock).not.toHaveBeenCalled()
+		})
+	})
+
+	describe("club content", () => {
+		const signIn = () =>
+			ctx.credentials.set("http://api.test", { token: "tok-1", email: "ops@example.com" })
+		const writes = () =>
+			fetchMock.mock.calls.filter(([, init]: [string, RequestInit]) => init.method !== "GET")
+
+		it("previews a document upload, then sends it with its type and season", async () => {
+			await signIn()
+			const path = join(dir, "Results.pdf")
+			await writeFile(path, "%PDF-1.4\n")
+
+			const preview = await documentsUpload(ctx, path, { type: "r", season: "2027", event: "12" })
+			expect(preview).toEqual({
+				dryRun: true,
+				wouldUpload: {
+					file: "Results.pdf",
+					size: 9,
+					title: "Results",
+					documentType: "R",
+					year: "2027",
+					eventId: "12",
+				},
+			})
+			expect(fetchMock).not.toHaveBeenCalled()
+
+			fetchMock.mockReturnValueOnce(respond(201, { id: 3 }))
+			await documentsUpload(ctx, path, { type: "R", season: "2027", apply: true })
+			const [url, init] = fetchMock.mock.lastCall as [string, RequestInit]
+			expect(url).toBe("http://api.test/documents")
+			const form = init.body as FormData
+			expect(form.get("documentType")).toBe("R")
+			expect((form.get("file") as File).type).toBe("application/pdf")
+		})
+
+		it("refuses an unknown document type or a missing season", async () => {
+			await expect(documentsUpload(ctx, "x.pdf", { type: "Q", season: "2027" })).rejects.toThrow(
+				"Not a document type: Q",
+			)
+			await expect(documentsUpload(ctx, "x.pdf", { type: "R" })).rejects.toThrow("Give --season")
+		})
+
+		it("previews a document change and clears its event with --event none", async () => {
+			await signIn()
+			fetchMock.mockReturnValueOnce(
+				respond(200, { id: 4, title: "T", documentType: "R", year: 2027, event: 12 }),
+			)
+
+			const preview = await documentsUpdate(ctx, "4", { event: "none" })
+
+			expect(preview).toMatchObject({ before: { eventId: 12 }, after: { eventId: null } })
+			expect(writes()).toEqual([])
+		})
+
+		it("replaces the document of a filled club document code", async () => {
+			await signIn()
+			fetchMock
+				.mockReturnValueOnce(respond(200, [{ code: "CUP" }]))
+				.mockReturnValueOnce(respond(200, [{ id: 9, code: "CUP", document: { id: 1 } }]))
+				.mockReturnValueOnce(respond(200, { id: 9 }))
+
+			await clubDocumentsSet(ctx, "CUP", "6", { apply: true })
+
+			const [url, init] = fetchMock.mock.lastCall as [string, RequestInit]
+			expect(url).toBe("http://api.test/static-documents/9")
+			expect(init).toMatchObject({ method: "PUT", body: JSON.stringify({ documentId: 6 }) })
+		})
+
+		it("previews deleting a tag in use as refused", async () => {
+			await signIn()
+			fetchMock.mockReturnValueOnce(
+				respond(200, [{ id: 2, name: "Opener", photos: 1, documents: 0, events: 0 }]),
+			)
+
+			expect(await tagsDelete(ctx, "2", {})).toMatchObject({ refused: "The tag is in use" })
+			expect(writes()).toEqual([])
 		})
 	})
 })

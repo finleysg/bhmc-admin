@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 
+/** Uploads the signed-in member's profile picture. Goes to NestJS, which sets it on their own player. */
 export async function POST(request: NextRequest) {
 	try {
 		const token = request.cookies.get("access_token")?.value
@@ -7,14 +8,14 @@ export async function POST(request: NextRequest) {
 			return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 		}
 
-		const apiUrl = process.env.DJANGO_API_URL
+		const apiUrl = process.env.API_URL
 		if (!apiUrl) {
 			return NextResponse.json({ error: "API URL not configured" }, { status: 500 })
 		}
 
 		const formData = await request.formData()
 
-		const response = await fetch(`${apiUrl}/photos/`, {
+		const response = await fetch(`${apiUrl}/photos/profile`, {
 			method: "POST",
 			headers: {
 				Authorization: `Token ${token}`,

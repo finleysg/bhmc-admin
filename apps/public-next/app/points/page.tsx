@@ -13,9 +13,13 @@ import { PointsBreakdownTable } from "./components/points-breakdown-table"
 export default async function PointsPage() {
 	const [pageContentArr, slpgDocs, slpnDocs, historicalDocs] = await Promise.all([
 		fetchDjango<PageContent[]>("/page-content/?key=season-long-points", { revalidate: 3600 }),
-		fetchDjango<StaticDocument[]>("/static-documents/?code=SLPG").catch(() => []),
-		fetchDjango<StaticDocument[]>("/static-documents/?code=SLPN").catch(() => []),
-		fetchDjango<Document[]>("/documents/?type=P", { revalidate: 3600 }),
+		fetchDjango<StaticDocument[]>("/static-documents/?code=SLPG", {
+			tags: ["static-documents"],
+		}).catch(() => []),
+		fetchDjango<StaticDocument[]>("/static-documents/?code=SLPN", {
+			tags: ["static-documents"],
+		}).catch(() => []),
+		fetchDjango<Document[]>("/documents/?type=P", { revalidate: 3600, tags: ["documents"] }),
 	])
 
 	const pageContent = pageContentArr[0]

@@ -37,6 +37,18 @@ pnpm -s bhmc library delete 12 13 [--apply]                       # document adm
 pnpm -s bhmc library tag-files 12 13 [--add 2026 minutes] [--remove draft] [--apply]   # keeps other tags
 pnpm -s bhmc library upload ./minutes.pdf [--folder 4] [--on-conflict version|keep-both] [--apply]
 pnpm -s bhmc library add-version 12 ./minutes-v2.pdf [--apply]
+
+# Club content (Club Admin; documents also Event Admin)
+pnpm -s bhmc documents list [--event 12] [--season 2027] [--type R]
+pnpm -s bhmc documents upload ./results.pdf --type R --season 2027 [--event 12] [--title "Results"] [--apply]
+pnpm -s bhmc documents update 40 [--title ...] [--type O] [--season 2027] [--event 12|none] [--apply]
+pnpm -s bhmc documents delete 40 [--apply]               # refused while a club document or announcement uses it
+pnpm -s bhmc club-documents list                         # each code and the document filling it
+pnpm -s bhmc club-documents set CUP 40 [--apply]         # fill or replace a code's document
+pnpm -s bhmc photos list [--season 2027] [--tag "Dam Cup"] [--limit 50]
+pnpm -s bhmc tags list                                   # photo tags and their uses
+pnpm -s bhmc tags rename 7 "Season Opener" [--apply]
+pnpm -s bhmc tags delete 7 [--apply]                     # unused tags only
 ```
 
 Use `-s` (silent) so pnpm's own banner doesn't mix with the JSON output.

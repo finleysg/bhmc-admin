@@ -42,11 +42,11 @@ export function ImagePicker({ onFileSelect, file }: ImagePickerProps) {
 	})
 
 	return (
-		<div className="form-control">
+		<div>
 			<div
 				{...getRootProps()}
 				className={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors ${
-					isDragActive ? "border-primary bg-primary/10" : "border-base-300 hover:border-primary"
+					isDragActive ? "border-primary bg-primary/10" : "border-border hover:border-primary"
 				}`}
 			>
 				<input {...getInputProps()} />
@@ -57,7 +57,7 @@ export function ImagePicker({ onFileSelect, file }: ImagePickerProps) {
 							alt="Preview"
 							className="max-h-48 max-w-full object-contain rounded"
 						/>
-						<p className="text-sm text-base-content/70">Click or drag to replace</p>
+						<p className="text-sm text-muted-foreground">Click or drag to replace</p>
 					</div>
 				) : (
 					<div>
@@ -66,7 +66,7 @@ export function ImagePicker({ onFileSelect, file }: ImagePickerProps) {
 						) : (
 							<>
 								<p>Drag and drop an image here, or click to select</p>
-								<p className="text-sm text-base-content/70 mt-1">Accepts JPEG, PNG, and GIF</p>
+								<p className="text-sm text-muted-foreground mt-1">Accepts JPEG, PNG, and GIF</p>
 							</>
 						)}
 					</div>
