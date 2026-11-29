@@ -19,6 +19,21 @@ pnpm -s bhmc fees change --season 2027 --fee-type "Cart Fee" --from 14 --to 15 [
                                               # every Cart Fee amount of $14 becomes $15 (events with registrations are left unchanged)
 pnpm -s bhmc inspect registration --event 742 [--player smith]  # the event's registrations, or a player's (name, GHIN, or email)
 pnpm -s bhmc inspect registration 51234 --event 742              # one registration: slots, fees, payments, live Stripe check, change log
+
+# Document library (Board role). Folders are ids, or "root" for the top level.
+pnpm -s bhmc library folders                 # every folder you can see
+pnpm -s bhmc library ls [folderId]           # a folder's subfolders and files
+pnpm -s bhmc library file 12                 # one file: path, tags, versions
+pnpm -s bhmc library text 12 [--offset 50000]   # extracted text, 50,000 characters at a time
+pnpm -s bhmc library search "greens budget" [--tag minutes]
+pnpm -s bhmc library url 12 [--version 2]    # a 5-minute download link
+pnpm -s bhmc library tags
+pnpm -s bhmc library tag 12 minutes 2026 [--apply]               # replace a file's tags
+pnpm -s bhmc library file-update 12 [--name new.pdf] [--folder 4|root] [--apply]   # document admins
+pnpm -s bhmc library mkdir 2027 [--parent 4] [--apply]           # document admins
+pnpm -s bhmc library folder-update 4 [--name Minutes] [--parent root] [--apply]   # document admins
+pnpm -s bhmc library upload ./minutes.pdf [--folder 4] [--on-conflict version|keep-both] [--apply]
+pnpm -s bhmc library add-version 12 ./minutes-v2.pdf [--apply]
 ```
 
 Use `-s` (silent) so pnpm's own banner doesn't mix with the JSON output.

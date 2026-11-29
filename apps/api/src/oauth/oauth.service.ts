@@ -87,9 +87,9 @@ const tokenSchema = z.discriminatedUnion("grant_type", [
 	}),
 ])
 
-/** May this user connect an agent? Any admin role (a superuser holds every role). */
+/** May this user connect an agent? Any admin role, or Board for the library tools (a superuser holds every role). */
 export function canUseAgents(user: DjangoUser | null): user is DjangoUser {
-	return !!user && user.isActive && hasAdminRole(user, ["event-admin", "club-admin"])
+	return !!user && user.isActive && hasAdminRole(user, ["event-admin", "club-admin", "board"])
 }
 
 /**
@@ -241,7 +241,9 @@ export class OAuthService {
 
 		const user = await this.repository.findUser(login.id)
 		if (!canUseAgents(user)) {
-			throw new SignInError("Only Event Admins and Club Admins can connect an assistant.")
+			throw new SignInError(
+				"Only Event Admins, Club Admins, and Board members can connect an assistant.",
+			)
 		}
 
 		const client = await this.repository.findClient(request.clientId)

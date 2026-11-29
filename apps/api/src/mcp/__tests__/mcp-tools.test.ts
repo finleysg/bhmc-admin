@@ -6,6 +6,7 @@ import type { SeasonFeeChangeService } from "../../events/setup/season-fee-chang
 import type { SeasonRollForwardService } from "../../events/setup/season-roll-forward.service"
 import type { PublicSiteService } from "../../public-site"
 import type { ReadinessService } from "../../readiness"
+import type { LibraryService } from "../../library"
 import type { InspectorService } from "../../registration/inspector/inspector.service"
 import { McpTools, type ToolContext } from "../mcp-tools"
 
@@ -33,6 +34,15 @@ describe("McpTools", () => {
 	}
 	const publicSite = { revalidate: jest.fn().mockResolvedValue(undefined) }
 	const eventSetup = { listFeeTypes: jest.fn().mockResolvedValue([{ id: 3, name: "Cart Fee" }]) }
+	const library = {
+		file: jest.fn(),
+		contents: jest.fn(),
+		versionUrl: jest.fn(),
+		setFileTags: jest.fn(),
+		updateFile: jest.fn(),
+		createFolder: jest.fn(),
+		updateFolder: jest.fn(),
+	}
 	const tools = new McpTools(
 		readiness as unknown as ReadinessService,
 		{} as InspectorService,
@@ -40,12 +50,18 @@ describe("McpTools", () => {
 		feeChange as unknown as SeasonFeeChangeService,
 		eventSetup as unknown as EventSetupService,
 		publicSite as unknown as PublicSiteService,
+		library as unknown as LibraryService,
 	)
 	const ctx: ToolContext = { user: user(["Event Admin"]), audit: { actorId: 7, client: "mcp" } }
 	const byName = (name: string) => tools.all.find((t) => t.name === name)!
-	const run = (name: string, args: unknown) => {
+	const run = (name: string, args: unknown, as: ToolContext = ctx) => {
 		const t = byName(name)
-		return tools.call(t, t.inputSchema ? t.inputSchema.parse(args) : args, ctx)
+		return tools.call(t, t.inputSchema ? t.inputSchema.parse(args) : args, as)
+	}
+	const board: ToolContext = { user: user(["Board"]), audit: { actorId: 7, client: "mcp" } }
+	const docAdmin: ToolContext = {
+		user: user(["Board", "Club Admin"]),
+		audit: { actorId: 7, client: "mcp" },
 	}
 
 	beforeEach(() => jest.clearAllMocks())
@@ -55,6 +71,11 @@ describe("McpTools", () => {
 		expect(names(user(["Club Admin"]))).toEqual(["whoami"])
 		expect(names(user(["Event Admin"]))).toContain("change_season_fee")
 		expect(names(user([], true))).toHaveLength(tools.all.length)
+		expect(names(user(["Event Admin"])).filter((n) => n.includes("library"))).toEqual([])
+		const boardTools = names(user(["Board"]))
+		expect(boardTools[0]).toBe("whoami")
+		expect(boardTools.slice(1).every((n) => n.includes("library"))).toBe(true)
+		expect(boardTools).toContain("get_library_file_text")
 	})
 
 	it("previews a fee change without apply, resolving the fee type by name", async () => {
@@ -107,5 +128,62 @@ describe("McpTools", () => {
 		expect(result).toMatchObject({ isError: true })
 		expect(result.content[0].text).toContain("fee-differs 3")
 		expect(readiness.dismiss).not.toHaveBeenCalled()
+	})
+
+	it("previews a file's tags without apply, and sets them as the operator from MCP", async () => {
+		library.file.mockResolvedValue({
+			id: 5,
+			name: "Minutes.pdf",
+			tags: [{ id: 1, name: "minutes" }],
+		})
+		const preview = await run(
+			"set_library_file_tags",
+			{ fileId: 5, tags: ["minutes", "2026"] },
+			board,
+		)
+		expect(JSON.parse(preview.content[0].text)).toEqual({
+			dryRun: true,
+			file: { id: 5, name: "Minutes.pdf" },
+			before: ["minutes"],
+			after: ["minutes", "2026"],
+		})
+		expect(library.setFileTags).not.toHaveBeenCalled()
+
+		library.setFileTags.mockResolvedValue([])
+		await run("set_library_file_tags", { fileId: 5, tags: ["2026"], apply: true }, board)
+		expect(library.setFileTags).toHaveBeenCalledWith(
+			{ user: board.user, audit: { actorId: 7, client: "mcp" } },
+			5,
+			{ names: ["2026"] },
+		)
+	})
+
+	it("refuses a folder change from a Board member who isn't a document admin, even as a dry run", async () => {
+		const result = await run("create_library_folder", { name: "2027" }, board)
+		expect(result).toMatchObject({ isError: true })
+		expect(result.content[0].text).toContain("document admins")
+		expect(library.contents).not.toHaveBeenCalled()
+	})
+
+	it("previews and moves a file to the library root for a document admin", async () => {
+		library.file.mockResolvedValue({ id: 5, name: "Minutes.pdf", folderId: 9 })
+		const preview = await run("update_library_file", { fileId: 5, folderId: "root" }, docAdmin)
+		expect(JSON.parse(preview.content[0].text)).toMatchObject({
+			dryRun: true,
+			before: { name: "Minutes.pdf", folderId: 9 },
+			after: { name: "Minutes.pdf", folderId: null },
+		})
+		expect(library.updateFile).not.toHaveBeenCalled()
+
+		library.updateFile.mockResolvedValue({})
+		await run("update_library_file", { fileId: 5, folderId: "root", apply: true }, docAdmin)
+		expect(library.updateFile).toHaveBeenCalledWith(expect.anything(), 5, { folderId: null })
+	})
+
+	it("links to a file's current version when no version is given", async () => {
+		library.file.mockResolvedValue({ id: 5, version: 3 })
+		library.versionUrl.mockResolvedValue({ url: "https://s3/x" })
+		await run("get_library_download_url", { fileId: 5 }, board)
+		expect(library.versionUrl).toHaveBeenCalledWith(board.user, 5, 3, "attachment")
 	})
 })

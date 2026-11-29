@@ -614,6 +614,43 @@ describe("Document Library", () => {
 		})
 	})
 
+	describe("text", () => {
+		it("serves a file's extracted text in pages, to those who can see it", async () => {
+			const long = "a".repeat(50_000) + "the end"
+			const up = await upload(member, "root", "long.txt", TXT(long))
+			const fileId = json(up).id
+			await textIndexed(fileId)
+
+			const first = await t.http(member).get(`/library/files/${fileId}/text`)
+			expect(first.status).toBe(200)
+			expect(first.body).toMatchObject({
+				fileId,
+				name: "long.txt",
+				version: 1,
+				offset: 0,
+				totalLength: long.length,
+				truncated: true,
+			})
+			expect((first.body as { text: string }).text).toHaveLength(50_000)
+			const next = await t.http(member).get(`/library/files/${fileId}/text?offset=50000`)
+			expect(next.body).toMatchObject({ text: "the end", truncated: false })
+			expect((await t.http(member).get(`/library/files/${fileId}/text?offset=-1`)).status).toBe(400)
+
+			const secret = await folder("Secret")
+			await restrict(secret.id, [member.id])
+			const hidden = await upload(member, secret.id, "hidden.txt", TXT("hidden"))
+			await textIndexed(json(hidden).id)
+			const refused = await t.http(otherMember).get(`/library/files/${json(hidden).id}/text`)
+			expect(refused.status).toBe(404)
+		})
+
+		it("answers null text for a file with nothing extracted", async () => {
+			const up = await upload(member, "root", "logo.png", PNG)
+			const res = await t.http(member).get(`/library/files/${json(up).id}/text`)
+			expect(res.body).toMatchObject({ text: null, totalLength: 0, truncated: false })
+		})
+	})
+
 	describe("review fixes", () => {
 		it("keeps a file's extension when renaming, so new versions still match", async () => {
 			const pdf = await upload(member, "root", "Budget.pdf", PDF("v1"))

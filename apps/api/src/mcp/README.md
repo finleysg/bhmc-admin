@@ -7,18 +7,26 @@
 - **claude.ai:** Customize → Connectors → Add custom connector, URL `https://<api host>/mcp`. Leave the OAuth settings at their defaults. Connect, then sign in with your bhmc.org email and password. Connectors added on claude.ai are also available in the Claude mobile app.
 - **Claude Code:** `claude mcp add --transport http bhmc https://<api host>/mcp` (locally `http://localhost:3333/mcp`). Then run `/mcp` to sign in.
 
-Only Event Admins, Club Admins, and superusers can connect, and each sees only the tools their roles allow.
+Only Event Admins, Club Admins, Board members, and superusers can connect, and each sees only the tools their roles allow. Board alone gets `whoami` and the library tools.
 
 ## Tools
 
-| Tool                                                     | Role        | CLI equivalent              |
-| -------------------------------------------------------- | ----------- | --------------------------- |
-| `whoami`                                                 | any admin   | `whoami`                    |
-| `get_event_readiness`, `get_season_readiness`            | Event Admin | `readiness`                 |
-| `dismiss_readiness_warning`, `restore_readiness_warning` | Event Admin | `readiness dismiss/restore` |
-| `search_registrations`, `inspect_registration`           | Event Admin | `inspect registration`      |
-| `roll_forward_season`                                    | Event Admin | `season roll-forward`       |
-| `change_season_fee`                                      | Event Admin | `fees change`               |
+| Tool                                                                    | Role                    | CLI equivalent                                  |
+| ----------------------------------------------------------------------- | ----------------------- | ----------------------------------------------- |
+| `whoami`                                                                | any admin               | `whoami`                                        |
+| `get_event_readiness`, `get_season_readiness`                           | Event Admin             | `readiness`                                     |
+| `dismiss_readiness_warning`, `restore_readiness_warning`                | Event Admin             | `readiness dismiss/restore`                     |
+| `search_registrations`, `inspect_registration`                          | Event Admin             | `inspect registration`                          |
+| `roll_forward_season`                                                   | Event Admin             | `season roll-forward`                           |
+| `change_season_fee`                                                     | Event Admin             | `fees change`                                   |
+| `list_library_folders`, `list_library_folder`                           | Board                   | `library folders`, `ls`                         |
+| `get_library_file`, `get_library_file_text`                             | Board                   | `library file`, `text`                          |
+| `search_library`, `list_library_tags`                                   | Board                   | `library search`, `tags`                        |
+| `get_library_download_url`                                              | Board                   | `library url`                                   |
+| `set_library_file_tags`                                                 | Board                   | `library tag`                                   |
+| `update_library_file`, `create_library_folder`, `update_library_folder` | Board (document admins) | `library file-update`, `mkdir`, `folder-update` |
+
+Library uploads (`library upload`, `library add-version`) are CLI only. A tool's arguments are JSON the model writes, so it can't carry a file's bytes. The CLI sends the file from disk.
 
 ## Conventions for tools
 

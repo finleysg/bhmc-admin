@@ -2,7 +2,7 @@ import { z } from "zod"
 
 import { HttpException, Inject, Injectable, Logger } from "@nestjs/common"
 import type { McpServer } from "@modelcontextprotocol/server"
-import { hasAdminRole } from "@repo/domain/functions"
+import { hasAdminRole, sameLibraryName } from "@repo/domain/functions"
 import type {
 	AdminRole,
 	DjangoUser,
@@ -18,6 +18,8 @@ import { SeasonFeeChangeService } from "../events/setup/season-fee-change.servic
 import { SeasonRollForwardService } from "../events/setup/season-roll-forward.service"
 import { EVENTS_TAG, PublicSiteService } from "../public-site"
 import { ReadinessService, summarize } from "../readiness"
+import { isDocumentAdmin, LibraryService } from "../library"
+import type { LibraryActor } from "../library/library.service"
 import { InspectorService } from "../registration/inspector/inspector.service"
 
 /** The user a tool runs for, and the audit context its changes are recorded under. */
@@ -66,6 +68,11 @@ const APPLY_NOTE =
 const id = z.number().int().positive()
 const season = z.number().int().min(2000).max(2100)
 const apply = z.boolean().default(false).describe("Make the change. Omit for a dry run.")
+const folderRef = z
+	.union([z.literal("root"), id])
+	.describe('A folder id from list_library_folders, or "root" for the top of the library')
+const folderOf = (ref: "root" | number): number | null => (ref === "root" ? null : ref)
+const actor = (ctx: ToolContext): LibraryActor => ({ user: ctx.user, audit: ctx.audit })
 
 /**
  * The admin tools agents can use through MCP: the same operations as the bhmc CLI, calling
@@ -83,6 +90,7 @@ export class McpTools {
 		@Inject(SeasonFeeChangeService) private readonly feeChange: SeasonFeeChangeService,
 		@Inject(EventSetupService) private readonly eventSetup: EventSetupService,
 		@Inject(PublicSiteService) private readonly publicSite: PublicSiteService,
+		@Inject(LibraryService) private readonly library: LibraryService,
 	) {
 		this.all = this.define()
 	}
@@ -321,7 +329,221 @@ export class McpTools {
 					return result
 				},
 			}),
+
+			// ── Document library (ADR 0007). The service enforces visibility and document-admin rights.
+
+			tool({
+				name: "list_library_folders",
+				title: "Library folders",
+				description:
+					"Every folder of the board's document library the operator can see (id, name, parentId; parentId null is the top level), and whether they are a document admin.",
+				roles: ["board"],
+				annotations: READ,
+				run: (_args, ctx) => this.library.folders(ctx.user),
+			}),
+
+			tool({
+				name: "list_library_folder",
+				title: "Library folder contents",
+				description:
+					"One library folder's subfolders and files (with tags and current version), and its path.",
+				roles: ["board"],
+				annotations: READ,
+				inputSchema: z.object({ folderId: folderRef }),
+				run: ({ folderId }, ctx) => this.library.contents(ctx.user, folderOf(folderId)),
+			}),
+
+			tool({
+				name: "get_library_file",
+				title: "Library file",
+				description:
+					"One library file: its folder path, tags, who created and last changed it, and every version, newest first.",
+				roles: ["board"],
+				annotations: READ,
+				inputSchema: z.object({ fileId: id }),
+				run: ({ fileId }, ctx) => this.library.file(ctx.user, fileId),
+			}),
+
+			tool({
+				name: "get_library_file_text",
+				title: "Library file text",
+				description:
+					"The text extracted from a library file's current version, to read or summarize it. Long text comes in pages: when truncated is true, call again with offset + the length of text. text is null when none could be extracted (scanned PDFs, images).",
+				roles: ["board"],
+				annotations: READ,
+				inputSchema: z.object({
+					fileId: id,
+					offset: z.number().int().nonnegative().default(0).describe("Character to start from"),
+				}),
+				run: ({ fileId, offset }, ctx) => this.library.fileText(ctx.user, fileId, offset),
+			}),
+
+			tool({
+				name: "search_library",
+				title: "Search the library",
+				description:
+					"Finds library files by words in their name or text, by tag, or both (up to 50, best first, with a snippet of the matching text). File ids feed get_library_file_text and get_library_file.",
+				roles: ["board"],
+				annotations: READ,
+				inputSchema: z.object({
+					query: z.string().optional().describe("Words to find in file names and text"),
+					tag: z.string().optional().describe("Only files with this tag"),
+				}),
+				run: ({ query, tag }, ctx) => {
+					if (!query?.trim() && !tag?.trim()) throw new ToolError("Give a query, a tag, or both")
+					return this.library.search(ctx.user, query, tag)
+				},
+			}),
+
+			tool({
+				name: "get_library_download_url",
+				title: "Library download link",
+				description:
+					"A link to download a library file (the current version unless one is given). It works for 5 minutes; give it to the operator rather than storing it.",
+				roles: ["board"],
+				annotations: READ,
+				inputSchema: z.object({
+					fileId: id,
+					version: id.optional().describe("A version number from get_library_file"),
+				}),
+				run: async ({ fileId, version }, ctx) => {
+					const v = version ?? (await this.library.file(ctx.user, fileId)).version
+					return this.library.versionUrl(ctx.user, fileId, v, "attachment")
+				},
+			}),
+
+			tool({
+				name: "list_library_tags",
+				title: "Library tags",
+				description: "The library's tags, with how many visible files carry each.",
+				roles: ["board"],
+				annotations: READ,
+				run: (_args, ctx) => this.library.tags(ctx.user),
+			}),
+
+			tool({
+				name: "set_library_file_tags",
+				title: "Set a library file's tags",
+				description:
+					"Replaces a library file's tags with the given names. Tags that don't exist yet are created; an empty list removes them all." +
+					APPLY_NOTE,
+				roles: ["board"],
+				annotations: WRITE,
+				inputSchema: z.object({ fileId: id, tags: z.array(z.string()), apply }),
+				run: async ({ fileId, tags, apply }, ctx) => {
+					if (!apply) {
+						const file = await this.library.file(ctx.user, fileId)
+						return {
+							dryRun: true,
+							file: { id: file.id, name: file.name },
+							before: file.tags.map((t) => t.name),
+							after: tags,
+						}
+					}
+					return this.library.setFileTags(actor(ctx), fileId, { names: tags })
+				},
+			}),
+
+			tool({
+				name: "update_library_file",
+				title: "Rename or move a library file",
+				description:
+					"Renames a library file (keeping its extension), moves it to another folder, or both. Document admins only." +
+					APPLY_NOTE,
+				roles: ["board"],
+				annotations: WRITE,
+				inputSchema: z.object({
+					fileId: id,
+					name: z.string().optional().describe("The new name, with the same extension"),
+					folderId: folderRef.optional().describe("The folder to move it to"),
+					apply,
+				}),
+				run: async ({ fileId, name, folderId, apply }, ctx) => {
+					this.requireDocumentAdmin(ctx)
+					if (name === undefined && folderId === undefined) {
+						throw new ToolError("Give a new name, a folder to move it to, or both")
+					}
+					const input = {
+						...(name !== undefined ? { name } : {}),
+						...(folderId !== undefined ? { folderId: folderOf(folderId) } : {}),
+					}
+					if (!apply) {
+						const file = await this.library.file(ctx.user, fileId)
+						const before = { name: file.name, folderId: file.folderId }
+						return { dryRun: true, fileId, before, after: { ...before, ...input } }
+					}
+					return this.library.updateFile(actor(ctx), fileId, input)
+				},
+			}),
+
+			tool({
+				name: "create_library_folder",
+				title: "Create a library folder",
+				description:
+					"Creates a library folder at the top level or inside another (at most 4 levels deep). New folders are open to every Board member. Document admins only." +
+					APPLY_NOTE,
+				roles: ["board"],
+				annotations: WRITE,
+				inputSchema: z.object({
+					name: z.string(),
+					parentId: folderRef.default("root").describe("The folder to create it in"),
+					apply,
+				}),
+				run: async ({ name, parentId, apply }, ctx) => {
+					this.requireDocumentAdmin(ctx)
+					const parent = folderOf(parentId)
+					if (!apply) {
+						const contents = await this.library.contents(ctx.user, parent)
+						const taken = contents.folders.some((f) => sameLibraryName(f.name, name))
+						return {
+							dryRun: true,
+							wouldCreate: { name, parentId: parent },
+							path: contents.path,
+							nameTaken: taken,
+						}
+					}
+					return this.library.createFolder(actor(ctx), { name, parentId: parent })
+				},
+			}),
+
+			tool({
+				name: "update_library_folder",
+				title: "Rename or move a library folder",
+				description:
+					"Renames a library folder, moves it (with everything in it) under another folder or to the top level, or both. Document admins only." +
+					APPLY_NOTE,
+				roles: ["board"],
+				annotations: WRITE,
+				inputSchema: z.object({
+					folderId: id,
+					name: z.string().optional(),
+					parentId: folderRef.optional().describe("The folder to move it into"),
+					apply,
+				}),
+				run: async ({ folderId, name, parentId, apply }, ctx) => {
+					this.requireDocumentAdmin(ctx)
+					if (name === undefined && parentId === undefined) {
+						throw new ToolError("Give a new name, a folder to move it into, or both")
+					}
+					const input = {
+						...(name !== undefined ? { name } : {}),
+						...(parentId !== undefined ? { parentId: folderOf(parentId) } : {}),
+					}
+					if (!apply) {
+						const { folder } = await this.library.contents(ctx.user, folderId)
+						const before = { name: folder!.name, parentId: folder!.parentId }
+						return { dryRun: true, folderId, before, after: { ...before, ...input } }
+					}
+					return this.library.updateFolder(actor(ctx), folderId, input)
+				},
+			}),
 		]
+	}
+
+	private requireDocumentAdmin(ctx: ToolContext): void {
+		if (!isDocumentAdmin(ctx.user)) {
+			throw new ToolError("Only document admins (Board and Club Admin) can do this")
+		}
 	}
 
 	/** The warning on the event, or a refusal naming the warnings it does have. */

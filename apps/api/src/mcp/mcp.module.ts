@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common"
 
 import { EventsModule } from "../events/events.module"
+import { LibraryModule } from "../library"
 import { OAuthModule } from "../oauth"
 import { PublicSiteModule } from "../public-site"
 import { ReadinessModule } from "../readiness"
@@ -11,7 +12,14 @@ import { McpController } from "./mcp.controller"
 import { McpTools } from "./mcp-tools"
 
 @Module({
-	imports: [EventsModule, OAuthModule, PublicSiteModule, ReadinessModule, RegistrationModule],
+	imports: [
+		EventsModule,
+		LibraryModule,
+		OAuthModule,
+		PublicSiteModule,
+		ReadinessModule,
+		RegistrationModule,
+	],
 	controllers: [McpController],
 	providers: [McpAuthGuard, McpTools],
 })

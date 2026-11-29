@@ -113,6 +113,21 @@ export interface LibraryFileDetail extends LibraryFileItem {
 	versions: LibraryFileVersionView[]
 }
 
+/** GET /library/files/:id/text?offset= : the current version's extracted text, one page at a time. */
+export interface LibraryFileText {
+	fileId: number
+	name: string
+	version: number | null
+	/** Where this page starts, in characters. */
+	offset: number
+	/** The whole text's length; 0 when nothing was extracted. */
+	totalLength: number
+	/** This page, or null when no text was extracted (e.g. a scanned PDF or an image). */
+	text: string | null
+	/** More text follows; ask again with offset + text.length. */
+	truncated: boolean
+}
+
 /** POST /library/folders/:id/files answers 409 with this when the name is taken and no choice was given. */
 export interface LibraryUploadConflict {
 	message: string

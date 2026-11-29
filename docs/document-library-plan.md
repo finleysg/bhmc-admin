@@ -26,7 +26,7 @@ Decisions:
 - **Access:** a new **Board** role, a Django group managed in club player management like Event Admin and Club Admin (ADR 0003). Roles add up: a user can hold Board, Club Admin and Event Admin at once.
 - **Document admins:** board members who also hold **Club Admin**. They manage folders, restricted access, tags, rename/move, delete and restore.
 - **Members:** all board members can view, download, upload, add new versions, and tag files.
-- **MCP tools:** a later phase. The service layer is designed so tools can call it, as `apps/api/src/mcp` does today.
+- **MCP tools:** added after v1. Board members can connect an assistant and get the library tools: search, browse, file text, download links, tags, rename, move and create folders. Uploads go through the `bhmc library upload` CLI instead (see `apps/api/src/mcp/README.md`).
 
 What exists today:
 
@@ -100,7 +100,6 @@ What exists today:
 
 **Not in v1 (later phases):**
 
-- MCP tools (search, list, fetch text) for asking Claude from a phone
 - OCR for scanned PDFs
 - Publish library files to public pages as snapshots (as MPGA does)
 - Share links to people without an account
@@ -218,10 +217,10 @@ These are new `core` models, not registered in Django admin. They are added in m
 - Add `"board"` to `AdminRole` and `ADMIN_ROLE_GROUPS` (`packages/domain/src/types/auth/user.ts`). That automatically adds Board to:
   - player roles management: `PlayerRolesService` iterates `ADMIN_ROLE_GROUPS`, and the admin's `player-roles-card.tsx` gets a checkbox
   - the `/me` roles list
-- These explicit role lists stay as they are, so Board alone grants neither admin access nor MCP:
+- These explicit role lists stay as they are, so Board alone doesn't grant admin access:
   - `hasAdminAccess` in the admin
-  - `canUseAgents` in `src/oauth/oauth.service.ts`
   - the ADR 0003 role checks
+- `canUseAgents` in `src/oauth/oauth.service.ts` was later extended to Board, for the library's MCP tools only.
 - **Document admin** = `hasAdminRole(user, ["board"]) && hasAdminRole(user, ["club-admin"])`, implemented as a helper in the library service. A superuser passes it.
 - ADR 0003 gains a Board row, and a short note says Club Admin does not imply library access.
 

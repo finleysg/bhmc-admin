@@ -1,11 +1,9 @@
-import { libraryExtension } from "@repo/domain/functions"
+import { libraryExtension, normalizeLibraryName } from "@repo/domain/functions"
 
 export const MAX_TAG_LENGTH = 60
 
 /** Trims and collapses internal whitespace. */
-export function normalizeName(name: string): string {
-	return name.trim().replace(/\s+/g, " ")
-}
+export const normalizeName = normalizeLibraryName
 
 /** Why a file or folder name is refused, or null when it is fine. */
 export function invalidName(name: string, maxLength: number): string | null {

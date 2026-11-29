@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises"
+import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -17,6 +17,13 @@ import {
 } from "../commands"
 import type { CliConfig } from "../config"
 import { CredentialStore } from "../credentials"
+import {
+	libraryCreateFolder,
+	librarySearch,
+	librarySetTags,
+	libraryText,
+	libraryUpload,
+} from "../library"
 
 const respond = (status: number, body: unknown) =>
 	Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) } as Response)
@@ -417,6 +424,105 @@ describe("CLI commands", () => {
 			await expect(inspectRegistration(ctx, { event: "742", id: "abc" })).rejects.toThrow(
 				"Not a registration id",
 			)
+			expect(fetchMock).not.toHaveBeenCalled()
+		})
+	})
+
+	describe("library", () => {
+		const signIn = () =>
+			ctx.credentials.set("http://api.test", { token: "tok-1", email: "ops@example.com" })
+		const writes = () =>
+			fetchMock.mock.calls.filter(([, init]: [string, RequestInit]) => init.method !== "GET")
+
+		it("reads a file's text from an offset, and refuses an empty search", async () => {
+			await signIn()
+			fetchMock.mockReturnValueOnce(respond(200, { text: "x" }))
+			await libraryText(ctx, "5", { offset: "50000" })
+			expect(fetchMock.mock.calls[0]![0]).toBe("http://api.test/library/files/5/text?offset=50000")
+			expect(() => librarySearch(ctx, " ", {})).toThrow("Give search words, --tag, or both")
+		})
+
+		it("previews tags without writing, and replaces them with --apply", async () => {
+			await signIn()
+			fetchMock.mockReturnValueOnce(
+				respond(200, { id: 5, name: "Minutes.pdf", tags: [{ id: 1, name: "minutes" }] }),
+			)
+			expect(await librarySetTags(ctx, "5", ["2026"], {})).toEqual({
+				dryRun: true,
+				file: { id: 5, name: "Minutes.pdf" },
+				before: ["minutes"],
+				after: ["2026"],
+			})
+			expect(writes()).toEqual([])
+
+			fetchMock.mockReturnValueOnce(respond(200, []))
+			await librarySetTags(ctx, "5", ["2026"], { apply: true })
+			expect(fetchMock).toHaveBeenLastCalledWith(
+				"http://api.test/library/files/5/tags",
+				expect.objectContaining({ method: "PUT", body: JSON.stringify({ names: ["2026"] }) }),
+			)
+		})
+
+		it("refuses a folder change to a Board member who isn't a document admin", async () => {
+			await signIn()
+			fetchMock.mockReturnValueOnce(respond(200, { folders: [], isDocumentAdmin: false }))
+			await expect(libraryCreateFolder(ctx, "2027", { apply: true })).rejects.toThrow(
+				"Only document admins",
+			)
+			expect(writes()).toEqual([])
+		})
+
+		it("previews an upload onto a taken name, then sends the file as multipart", async () => {
+			await signIn()
+			const path = join(dir, "Minutes.pdf")
+			await writeFile(path, "%PDF-1.4\n")
+			fetchMock.mockReturnValueOnce(
+				respond(200, {
+					path: [{ id: 9, name: "Board" }],
+					folders: [],
+					files: [{ id: 5, name: "minutes.PDF", version: 2 }],
+				}),
+			)
+			const preview = await libraryUpload(ctx, path, { folder: "9", onConflict: "version" })
+			expect(preview).toMatchObject({
+				dryRun: true,
+				file: { name: "Minutes.pdf", size: 9 },
+				existing: { id: 5 },
+				outcome: "version 3 of file 5",
+			})
+			expect(writes()).toEqual([])
+
+			fetchMock.mockReturnValueOnce(respond(201, { id: 5, version: 3 }))
+			await libraryUpload(ctx, path, { folder: "9", onConflict: "version", apply: true })
+			const [url, init] = fetchMock.mock.lastCall as [string, RequestInit]
+			expect(url).toBe("http://api.test/library/folders/9/files")
+			expect(init.headers).toEqual({ Authorization: "Token tok-1", "X-Admin-Client": "cli" })
+			const form = init.body as FormData
+			expect(form.get("onConflict")).toBe("version")
+			expect((form.get("file") as File).name).toBe("Minutes.pdf")
+		})
+
+		it("previews the name the API will save, so extra spaces still find the existing file", async () => {
+			await signIn()
+			const path = join(dir, " Board  Minutes.txt")
+			await writeFile(path, "minutes")
+			fetchMock.mockReturnValueOnce(
+				respond(200, {
+					path: [],
+					folders: [],
+					files: [{ id: 5, name: "board minutes.txt", version: 1 }],
+				}),
+			)
+			expect(await libraryUpload(ctx, path, { onConflict: "version" })).toMatchObject({
+				file: { name: "Board Minutes.txt" },
+				existing: { id: 5 },
+				outcome: "version 2 of file 5",
+			})
+		})
+
+		it("refuses a missing local file before calling the API", async () => {
+			await signIn()
+			await expect(libraryUpload(ctx, join(dir, "nope.pdf"), {})).rejects.toThrow("No such file")
 			expect(fetchMock).not.toHaveBeenCalled()
 		})
 	})

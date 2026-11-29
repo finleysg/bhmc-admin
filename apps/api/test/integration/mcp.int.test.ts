@@ -4,6 +4,7 @@ import request from "supertest"
 import type { App } from "supertest/types"
 
 import { adminAuditEntry, eventFee, feeType } from "../../src/database"
+import { LibraryService } from "../../src/library"
 import { createTestApp, TestApp } from "./support/app"
 import { closeTestDb, resetDb, testDb } from "./support/db"
 import { createEvent, createUser, TestUser } from "./support/factories"
@@ -186,11 +187,60 @@ describe("MCP over OAuth", () => {
 		expect(await toolNames(tokens.access_token)).toEqual(["whoami"])
 	})
 
+	it("signs in a Board member with only the library tools, within folder visibility", async () => {
+		const admin = await createUser({ roles: ["board", "club-admin"] })
+		const member = await createUser({ roles: ["board"], password: PASSWORD })
+		const outsider = await createUser({ roles: ["board"], password: PASSWORD })
+
+		// A restricted folder open only to the member, holding one file.
+		const folder = await t.http(admin).post("/library/folders").send({ name: "Finance" })
+		const folderId = (folder.body as { id: number }).id
+		await t
+			.http(admin)
+			.put(`/library/folders/${folderId}/access`)
+			.send({ restricted: true, userIds: [member.id] })
+		const up = await t
+			.http(admin)
+			.post(`/library/folders/${folderId}/files`)
+			.attach("file", Buffer.from("The greens budget is approved"), "Budget.txt")
+		const fileId = (up.body as { id: number }).id
+		await t.app.get(LibraryService).textIndexingIdle()
+
+		const { tokens } = await tokensFor(member)
+		const names = await toolNames(tokens.access_token)
+		expect(names[0]).toBe("whoami")
+		expect(names.slice(1).every((n) => n.includes("library"))).toBe(true)
+
+		const found = await callTool(tokens.access_token, "search_library", { query: "greens" })
+		expect(JSON.parse(found.text)).toMatchObject([{ file: { id: fileId } }])
+		const text = await callTool(tokens.access_token, "get_library_file_text", { fileId })
+		expect(JSON.parse(text.text)).toMatchObject({ text: "The greens budget is approved" })
+
+		const tagged = await callTool(tokens.access_token, "set_library_file_tags", {
+			fileId,
+			tags: ["budget"],
+			apply: true,
+		})
+		expect(tagged.isError).toBe(false)
+		const [entry] = await testDb()
+			.select()
+			.from(adminAuditEntry)
+			.where(eq(adminAuditEntry.operation, "library.file.tags"))
+		expect(entry).toMatchObject({ actorId: member.id, client: "mcp" })
+
+		const other = (await tokensFor(outsider)).tokens.access_token
+		const none = await callTool(other, "search_library", { query: "greens" })
+		expect(JSON.parse(none.text)).toEqual([])
+		const hidden = await callTool(other, "get_library_file_text", { fileId })
+		expect(hidden).toMatchObject({ isError: true })
+		expect(hidden.text).toContain("File not found")
+	})
+
 	it("refuses sign-in to a member without an admin role, and a wrong password", async () => {
 		const member = await createUser({ password: PASSWORD })
 		const refused = (await connect(member)).signIn
 		expect(refused.status).toBe(401)
-		expect(refused.text).toContain("Only Event Admins and Club Admins")
+		expect(refused.text).toContain("Only Event Admins, Club Admins, and Board members")
 
 		const admin = await createUser({ roles: ["event-admin"], password: PASSWORD })
 		const wrong = (await connect(admin, "not-it")).signIn

@@ -22,6 +22,7 @@ import {
 	LIBRARY_MAX_FILE_BYTES,
 	type LibraryFileDetail,
 	type LibraryFileItem,
+	type LibraryFileText,
 	type LibraryFolderContents,
 	type LibraryFolderNode,
 	type LibraryMember,
@@ -145,6 +146,15 @@ export class LibraryController {
 		@Param("id", ParseIntPipe) id: number,
 	): Promise<LibraryFileDetail> {
 		return this.service.file(actor.user, id)
+	}
+
+	@Get("files/:id/text")
+	fileText(
+		@Actor() actor: LibraryActor,
+		@Param("id", ParseIntPipe) id: number,
+		@Query("offset") offset?: string,
+	): Promise<LibraryFileText> {
+		return this.service.fileText(actor.user, id, offset === undefined ? 0 : Number(offset))
 	}
 
 	@Post("files/:id/versions")

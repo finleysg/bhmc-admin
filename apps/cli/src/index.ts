@@ -17,6 +17,21 @@ import {
 import { loadConfig } from "./config"
 import { CredentialStore } from "./credentials"
 import { CliError } from "./errors"
+import {
+	libraryAddVersion,
+	libraryCreateFolder,
+	libraryFile,
+	libraryFolders,
+	libraryList,
+	librarySearch,
+	librarySetTags,
+	libraryTags,
+	libraryText,
+	libraryUpdateFile,
+	libraryUpdateFolder,
+	libraryUpload,
+	libraryUrl,
+} from "./library"
 import { ask } from "./prompt"
 
 /** Commands print JSON on stdout; failures print { error } on stderr and exit 1. */
@@ -157,6 +172,111 @@ program
 	.option("--player <text>", "only registrations of players matching a name, GHIN, or email")
 	.action((id: string | undefined, options: { event: string; player?: string }) =>
 		run((ctx) => inspectRegistration(ctx, { id, ...options }))(),
+	)
+
+const library = program
+	.command("library")
+	.description('The board\'s document library. Folders are ids, or "root" for the top level')
+
+library
+	.command("folders")
+	.description("Every folder you can see, and whether you are a document admin")
+	.action(run(libraryFolders))
+
+library
+	.command("ls [folderId]")
+	.description("A folder's subfolders and files (default: root)")
+	.action((folderId: string | undefined) => run((ctx) => libraryList(ctx, folderId))())
+
+library
+	.command("file <id>")
+	.description("A file's path, tags, and versions")
+	.action((id: string) => run((ctx) => libraryFile(ctx, id))())
+
+library
+	.command("text <id>")
+	.description("The text extracted from a file's current version, 50,000 characters at a time")
+	.option("--offset <n>", "the character to start from")
+	.action((id: string, options: { offset?: string }) =>
+		run((ctx) => libraryText(ctx, id, options))(),
+	)
+
+library
+	.command("search [words]")
+	.description("Files whose name or text matches, optionally only those with a tag")
+	.option("--tag <name>", "only files with this tag")
+	.action((words: string | undefined, options: { tag?: string }) =>
+		run((ctx) => librarySearch(ctx, words, options))(),
+	)
+
+library
+	.command("url <id>")
+	.description("A 5-minute download link (default: the current version)")
+	.option("--version <n>", "an earlier version")
+	.action((id: string, options: { version?: string }) =>
+		run((ctx) => libraryUrl(ctx, id, options))(),
+	)
+
+library.command("tags").description("Tags, with how many files carry each").action(run(libraryTags))
+
+library
+	.command("tag <id> [names...]")
+	.description("Replace a file's tags; no names removes them all (dry run unless --apply)")
+	.option("--apply", "make the change")
+	.action((id: string, names: string[], options: { apply?: boolean }) =>
+		run((ctx) => librarySetTags(ctx, id, names, options))(),
+	)
+
+library
+	.command("file-update <id>")
+	.description("Rename or move a file; document admins (dry run unless --apply)")
+	.option("--name <name>", "the new name, with the same extension")
+	.option("--folder <id|root>", "the folder to move it to")
+	.option("--apply", "make the change")
+	.action((id: string, options: { name?: string; folder?: string; apply?: boolean }) =>
+		run((ctx) => libraryUpdateFile(ctx, id, options))(),
+	)
+
+library
+	.command("mkdir <name>")
+	.description("Create a folder; document admins (dry run unless --apply)")
+	.option("--parent <id|root>", "the folder to create it in (default: root)")
+	.option("--apply", "create it")
+	.action((name: string, options: { parent?: string; apply?: boolean }) =>
+		run((ctx) => libraryCreateFolder(ctx, name, options))(),
+	)
+
+library
+	.command("folder-update <id>")
+	.description(
+		"Rename or move a folder with its contents; document admins (dry run unless --apply)",
+	)
+	.option("--name <name>", "the new name")
+	.option("--parent <id|root>", "the folder to move it into")
+	.option("--apply", "make the change")
+	.action((id: string, options: { name?: string; parent?: string; apply?: boolean }) =>
+		run((ctx) => libraryUpdateFolder(ctx, id, options))(),
+	)
+
+library
+	.command("upload <path>")
+	.description("Upload a file under its own name (dry run unless --apply)")
+	.option("--folder <id|root>", "the folder to upload into (default: root)")
+	.option(
+		"--on-conflict <choice>",
+		"when the name is taken: version (add a new version) or keep-both (save a (2) copy)",
+	)
+	.option("--apply", "upload it")
+	.action((path: string, options: { folder?: string; onConflict?: string; apply?: boolean }) =>
+		run((ctx) => libraryUpload(ctx, path, options))(),
+	)
+
+library
+	.command("add-version <id> <path>")
+	.description("Upload a file as the next version of a library file (dry run unless --apply)")
+	.option("--apply", "upload it")
+	.action((id: string, path: string, options: { apply?: boolean }) =>
+		run((ctx) => libraryAddVersion(ctx, id, path, options))(),
 	)
 
 void program.parseAsync()

@@ -255,6 +255,12 @@ describe("OAuthService", () => {
 		await expect(connect(service, "u2@example.com")).rejects.toThrow(SignInError)
 	})
 
+	it("admits a Board member without another admin role, for the library tools", async () => {
+		fake.addUser(3, ["Board"])
+		const { code } = await connect(service, "u3@example.com")
+		expect(code).toEqual(expect.any(String))
+	})
+
 	it("locks out an email after five failed sign-ins", async () => {
 		const { client_id } = await service.register({ redirect_uris: [REDIRECT] })
 		const result = await service.authorize({

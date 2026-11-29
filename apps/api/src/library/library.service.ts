@@ -21,6 +21,7 @@ import {
 	type LibraryDisposition,
 	type LibraryFileDetail,
 	type LibraryFileItem,
+	type LibraryFileText,
 	type LibraryFolderContents,
 	type LibraryFolderNode,
 	type LibraryMember,
@@ -75,6 +76,8 @@ export interface UploadOptions {
 const FOLDER_NAME_MAX = 200
 const FILE_NAME_MAX = 255
 const SEARCH_LIMIT = 50
+/** Characters of extracted text per fileText page. */
+export const TEXT_PAGE_SIZE = 50_000
 
 /** Board member who also holds Club Admin. Superusers hold every role. */
 export function isDocumentAdmin(user: DjangoUser): boolean {
@@ -168,6 +171,30 @@ export class LibraryService {
 			createdAt: row.createdAt,
 			createdBy: row.createdBy,
 			versions,
+		}
+	}
+
+	/** The current version's extracted text, from `offset`, at most TEXT_PAGE_SIZE characters. */
+	async fileText(user: DjangoUser, fileId: number, offset = 0): Promise<LibraryFileText> {
+		if (!Number.isInteger(offset) || offset < 0) {
+			throw new BadRequestException("offset must be a whole number of characters")
+		}
+		const tree = await this.tree(user)
+		const file = await this.repository.findFile(this.drizzle.db, fileId)
+		if (!file || file.deletedAt || !tree.canSee(file.folderId)) throw notFound("File")
+		const body =
+			file.currentVersionId === null
+				? undefined
+				: await this.repository.findText(this.drizzle.db, file.currentVersionId)
+		const text = body === undefined ? null : body.slice(offset, offset + TEXT_PAGE_SIZE)
+		return {
+			fileId,
+			name: file.name,
+			version: await this.currentVersionNumber(file.currentVersionId),
+			offset,
+			totalLength: body?.length ?? 0,
+			text,
+			truncated: body !== undefined && offset + TEXT_PAGE_SIZE < body.length,
 		}
 	}
 
