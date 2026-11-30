@@ -174,6 +174,23 @@ export class DocumentsRepository {
 			.orderBy(asc(clubDocumentCode.displayName))
 	}
 
+	async lockCode(tx: Tx, code: string): Promise<ClubDocumentCodeRow | undefined> {
+		const [row] = await tx
+			.select()
+			.from(clubDocumentCode)
+			.where(eq(clubDocumentCode.code, code))
+			.for("update")
+		return row
+	}
+
+	async updateCode(
+		tx: Tx,
+		id: number,
+		values: Pick<ClubDocumentCodeRow, "displayName" | "location">,
+	): Promise<void> {
+		await tx.update(clubDocumentCode).set(values).where(eq(clubDocumentCode.id, id))
+	}
+
 	async codeExists(tx: Tx, code: string): Promise<boolean> {
 		const [row] = await tx
 			.select({ id: clubDocumentCode.id })

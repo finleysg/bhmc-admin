@@ -34,13 +34,7 @@ jest.mock("@tiptap/react", () => ({
 		editor ? <div data-testid="editor-content" /> : null,
 }))
 
-jest.mock("@tiptap/starter-kit", () => ({ default: {} }))
-jest.mock("@tiptap/extension-link", () => {
-	const configure = () => ({})
-	const Link = { configure }
-	return { __esModule: true, default: Link }
-})
-jest.mock("tiptap-markdown", () => ({ Markdown: {} }))
+jest.mock("../extensions", () => ({ contentExtensions: [] }))
 
 // Capture child component props
 let toolbarProps: Record<string, unknown> = {}

@@ -159,7 +159,7 @@ Golf Genius's API supports writing roster players and reading data (tee sheets, 
 - Rebuild event player management, preserving its current workflows (add, drop, move, replace, swap, notes) with better UX and cleaner code.
 - Add named repair operations as real cases appear. Each checks the data's state before running and is recorded in the audit history. Do not build a general table editor.
 
-### 9. Club Content and Records
+### 9. Club Content and Records (done)
 
 - **Close the Django write gap.** Django's document, static document, document code, tag, photo, and page content endpoints use `IsAuthenticatedOrReadOnly`, so any signed-in member can write to them directly. The NestJS role guard ([ADR 0003](adr/0003-admin-roles.md)) never sees these calls. Require Club Admin for writes, either in Django or by moving the endpoints to NestJS.
 - Simple maintenance screens for tags, aces, board members, Dam Cup, fee types, and policies.
@@ -168,6 +168,14 @@ Golf Genius's API supports writing roster players and reading data (tee sheets, 
 - Remove the dead admin routes for the import-skins, import-proxies, and import-team-results endpoints, which were removed from the API in November 2025.
 
 Completion: club maintenance no longer requires Django admin.
+
+Delivered in four phases, all built to [ADR 0008](adr/0008-admin-lists-paged-records-addressable.md) (paged lists, a page for every record), each with MCP tools and CLI commands:
+
+- **Writes moved to NestJS** for documents, static documents, club document codes (name and location only), photos, tags, aces, board members, Dam Cup, fee types, policies, and page content (title and text only). Each write is recorded in the audit history; for page content and policies the audit record replaces Django's simple-history tables, which stop growing. Each write clears the public site's cache tags (`documents`, `static-documents`, `photos`, `aces`, `board`, `dam-cup`, `policies`, `page-content`, `events`).
+- **Contact messages** are read in the admin (`/club/contact-messages`). The public contact form still posts to Django's `POST /contact/`, which saves the message and emails the officers.
+- **Locked down in Django:** these endpoints are read-only and their Django admin screens show records without allowing changes. The public site still reads them from Django.
+- The page content editor keeps markdown tables (the course combination pages).
+- **Still open:** Django's major champion, low score, and tournament result endpoints accept writes from any signed-in member; they belong with slice 6.
 
 ### Document Library (club slice)
 
@@ -196,7 +204,7 @@ Completion: club maintenance no longer requires Django admin.
 Not part of this plan. Before retiring Django, verify that:
 
 - Authentication no longer depends on Django tokens or its `/auth/users/me/` endpoint.
-- Remaining Django endpoints used by the admin (documents, static documents, document codes, tags, photos) have moved to NestJS.
+- The public site's reads have moved off Django. Slice 9 moved the admin's writes to NestJS, but the public site still reads documents, static documents, photos, tags, page content, policies, aces, board members, and Dam Cup results from Django, and posts contact messages there.
 - Public-site behavior, jobs, integrations, and operational scripts no longer depend on Django.
 - Schema migrations have a defined successor.
 - Rare troubleshooting needs (imported tournament data, courses, tees, scorecards) have a supported inspection path.

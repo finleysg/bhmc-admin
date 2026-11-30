@@ -10,7 +10,7 @@ import { MembershipContent } from "./membership-content"
 
 export default async function MembershipPage() {
 	const [contentArr, events] = await Promise.all([
-		fetchDjango<PageContent[]>("/page-content/?key=membership"),
+		fetchDjango<PageContent[]>("/page-content/?key=membership", { tags: ["page-content"] }),
 		fetchDjango<ClubEvent[]>(`/events/?season=${currentSeason}`, { tags: ["events"] }),
 	])
 

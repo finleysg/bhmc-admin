@@ -1,6 +1,7 @@
 import { ConflictException } from "@nestjs/common"
 import type { DjangoUser } from "@repo/domain/types"
 
+import type { ContentService } from "../../content"
 import type { DocumentsService } from "../../documents"
 import type { EventSetupService } from "../../events/setup/event-setup.service"
 import type { SeasonFeeChangeService } from "../../events/setup/season-fee-change.service"
@@ -59,6 +60,13 @@ describe("McpTools", () => {
 		slots: jest.fn(),
 		createStatic: jest.fn(),
 		updateStatic: jest.fn(),
+		updateCode: jest.fn(),
+	}
+	const content = {
+		pageContents: jest.fn(),
+		pageContent: jest.fn(),
+		updatePageContent: jest.fn(),
+		contactMessages: jest.fn(),
 	}
 	const photos = {
 		list: jest.fn(),
@@ -105,6 +113,7 @@ describe("McpTools", () => {
 		eventSetup as unknown as EventSetupService,
 		publicSite as unknown as PublicSiteService,
 		library as unknown as LibraryService,
+		content as unknown as ContentService,
 		documents as unknown as DocumentsService,
 		photos as unknown as PhotosService,
 		records as unknown as RecordsService,
@@ -341,6 +350,70 @@ describe("McpTools", () => {
 
 			expect(result).toMatchObject({ isError: true })
 			expect(result.content[0].text).toContain("Codes: BYLAW")
+		})
+
+		it("previews a page content change with its key, then applies it", async () => {
+			content.pageContent.mockResolvedValue({
+				id: 3,
+				key: "membership",
+				title: "Membership",
+				content: "Old",
+			})
+
+			const preview = await run(
+				"update_page_content",
+				{ pageContentId: 3, content: "New" },
+				clubAdmin,
+			)
+			expect(JSON.parse(preview.content[0].text)).toEqual({
+				dryRun: true,
+				pageContentId: 3,
+				key: "membership",
+				before: { title: "Membership", content: "Old" },
+				after: { title: "Membership", content: "New" },
+			})
+			expect(content.updatePageContent).not.toHaveBeenCalled()
+
+			await run("update_page_content", { pageContentId: 3, title: null, apply: true }, clubAdmin)
+			expect(content.updatePageContent).toHaveBeenCalledWith(3, { title: null }, clubAdmin.audit)
+		})
+
+		it("renames a club document code", async () => {
+			documents.slot.mockResolvedValue({ code: "CUP", displayName: "Dam Cup", location: "Dam Cup" })
+
+			const preview = await run(
+				"update_club_document_code",
+				{ code: "CUP", displayName: "Dam Cup Rules" },
+				clubAdmin,
+			)
+			expect(JSON.parse(preview.content[0].text)).toMatchObject({
+				after: { displayName: "Dam Cup Rules", location: "Dam Cup" },
+			})
+
+			await run(
+				"update_club_document_code",
+				{ code: "CUP", location: "Home", apply: true },
+				clubAdmin,
+			)
+			expect(documents.updateCode).toHaveBeenCalledWith(
+				"CUP",
+				{ location: "Home" },
+				clubAdmin.audit,
+			)
+		})
+
+		it("lists contact messages for Club Admins only", async () => {
+			content.contactMessages.mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 25 })
+
+			await run("list_contact_messages", { search: "join" }, clubAdmin)
+
+			expect(content.contactMessages).toHaveBeenCalledWith(
+				{ q: "join" },
+				{ page: 1, pageSize: 25, offset: 0 },
+			)
+			expect(tools.forUser(user(["Event Admin"])).map((t) => t.name)).not.toContain(
+				"list_contact_messages",
+			)
 		})
 
 		it("reports a tag in use as refused in the dry run", async () => {

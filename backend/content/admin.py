@@ -7,7 +7,7 @@ from core.admin_mixins import ReadOnlyAdminMixin
 from .models import PageContent, Tag
 
 
-class PageContentAdmin(admin.ModelAdmin):
+class PageContentAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
     fields = [
         "key",
         "title",

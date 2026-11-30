@@ -14,7 +14,10 @@ import { DamCupResultsTable } from "./components/dam-cup-results-table"
 
 export default async function DamCupPage() {
 	const [pageContentArr, results, cupDocs, historicalDocs, photos] = await Promise.all([
-		fetchDjango<PageContent[]>("/page-content/?key=dam-cup", { revalidate: 3600 }),
+		fetchDjango<PageContent[]>("/page-content/?key=dam-cup", {
+			revalidate: 3600,
+			tags: ["page-content"],
+		}),
 		fetchDjango<DamCupResult[]>("/dam-cup/", { revalidate: 3600, tags: ["dam-cup"] }),
 		fetchDjango<StaticDocument[]>("/static-documents/?code=CUP", {
 			tags: ["static-documents"],

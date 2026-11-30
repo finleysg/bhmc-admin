@@ -339,6 +339,35 @@ describe("/static-documents", () => {
 		).toEqual(["static-document.create", "static-document.update", "static-document.delete"])
 	})
 
+	it("renames a code and moves it, but never changes the code itself", async () => {
+		const renamed = await t
+			.http(clubAdmin)
+			.patch("/club-document-codes/CUP")
+			.send({ displayName: "Dam Cup Rules", code: "X" })
+		const unchanged = await t
+			.http(clubAdmin)
+			.patch("/club-document-codes/CUP")
+			.send({ displayName: "Dam Cup Rules" })
+		const blank = await t.http(clubAdmin).patch("/club-document-codes/CUP").send({ location: " " })
+		const missing = await t
+			.http(clubAdmin)
+			.patch("/club-document-codes/NOPE")
+			.send({ displayName: "Nope" })
+
+		expect(renamed.body).toMatchObject({
+			code: "CUP",
+			displayName: "Dam Cup Rules",
+			location: "Dam Cup",
+		})
+		expect(unchanged.status).toBe(200)
+		expect(blank.status).toBe(400)
+		expect(missing.status).toBe(404)
+		const entries = await testDb().select().from(adminAuditEntry)
+		expect(entries.map((e) => [e.operation, e.changes])).toEqual([
+			["club-document-code.update", { displayName: { before: "Dam Cup", after: "Dam Cup Rules" } }],
+		])
+	})
+
 	it("refuses an unknown code, a filled code, and a missing document", async () => {
 		const doc = await createDocument("bylaws")
 		await t.http(clubAdmin).post("/static-documents").send({ code: "BYLAW", documentId: doc })

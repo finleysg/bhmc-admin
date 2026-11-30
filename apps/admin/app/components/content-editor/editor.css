@@ -81,6 +81,35 @@
 	font-size: 0.875rem;
 }
 
+/* Tables (the course pages): edit cell text in place; the header row is the first row. */
+.ProseMirror .tableWrapper {
+	overflow-x: auto;
+	margin: 0.5rem 0;
+}
+
+.ProseMirror table {
+	border-collapse: collapse;
+	font-size: 0.875rem;
+}
+
+.ProseMirror th,
+.ProseMirror td {
+	border: 1px solid hsl(var(--border));
+	padding: 0.25rem 0.5rem;
+	min-width: 2rem;
+	vertical-align: top;
+}
+
+.ProseMirror th {
+	background: hsl(var(--muted));
+	font-weight: 600;
+}
+
+.ProseMirror th p,
+.ProseMirror td p {
+	margin: 0;
+}
+
 .content-editor-scroll {
 	overflow-y: auto;
 }

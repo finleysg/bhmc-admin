@@ -9,6 +9,7 @@ import { AuthModule, JwtAuthGuard } from "./auth"
 import { CoreModule } from "./core/core.module"
 import { DatabaseExceptionFilter } from "./database/database-exception.filter"
 import { DatabaseModule } from "./database/database.module"
+import { ContentModule } from "./content"
 import { DocumentsModule } from "./documents"
 import { EventsModule } from "./events/events.module"
 import { GolfgeniusModule } from "./golfgenius/golfgenius.module"
@@ -36,6 +37,7 @@ import { StripeModule } from "./stripe/stripe.module"
 		AuthModule,
 		CoreModule,
 		DatabaseModule,
+		ContentModule,
 		DocumentsModule,
 		EventsModule,
 		GolfgeniusModule,

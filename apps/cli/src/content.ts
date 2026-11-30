@@ -1,12 +1,14 @@
-import { stat } from "node:fs/promises"
+import { readFile, stat } from "node:fs/promises"
 import { basename, extname } from "node:path"
 
 import {
 	type ClubDocumentSlot,
+	type ContactMessage,
 	type Document,
 	DOCUMENT_TYPES,
 	type DocumentTypeCode,
 	type Page,
+	type PageContent,
 	type Photo,
 	type StaticDocument,
 	type Tag,
@@ -18,7 +20,8 @@ import { CliError } from "./errors"
 import { listQuery, type ListOptions } from "./paging"
 
 /**
- * Club content (admin modernization slice 9): documents, club documents, photos, and tags.
+ * Club content (admin modernization slice 9): documents, club documents, photos, tags, page
+ * content, and contact messages.
  * Writes are dry runs unless `apply`.
  */
 
@@ -189,6 +192,23 @@ export async function clubDocumentsSet(
 		: ctx.api.request<StaticDocument>("POST", "/static-documents", { code, documentId: docId })
 }
 
+/** Renames a club document code or changes its location. The code itself is fixed. */
+export async function clubDocumentsUpdate(
+	ctx: CommandContext,
+	code: string,
+	options: { name?: string; location?: string; apply?: boolean },
+) {
+	const changes = given({ displayName: options.name, location: options.location })
+	if (Object.keys(changes).length === 0) throw new CliError("Give --name or --location")
+	const path = `/club-document-codes/${encodeURIComponent(code)}`
+	if (!options.apply) {
+		const slot = await ctx.api.get<ClubDocumentSlot>(path)
+		const before = { displayName: slot.displayName, location: slot.location }
+		return { dryRun: true, code, before, after: { ...before, ...changes } }
+	}
+	return ctx.api.request<ClubDocumentSlot>("PATCH", path, changes)
+}
+
 // ── Photos and tags ────────────────────────────────────────────────────
 
 export function photosList(
@@ -230,4 +250,64 @@ export async function tagsDelete(ctx: CommandContext, id: string, options: { app
 	}
 	await ctx.api.request("DELETE", `/tags/${tagId}`)
 	return { deleted: tagId }
+}
+
+// ── Page content and contact messages ──────────────────────────────────
+
+/** The options given; missing ones are left out. */
+function given<T extends Record<string, unknown>>(fields: T): Partial<T> {
+	return Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) as Partial<T>
+}
+
+/** The titled markdown blocks on public pages, by key. */
+export function pageContentList(ctx: CommandContext, options: ListOptions) {
+	return ctx.api.get<Page<PageContent>>(`/page-content${listQuery(options)}`)
+}
+
+export function pageContentShow(ctx: CommandContext, id: string) {
+	return ctx.api.get<PageContent>(`/page-content/${positiveId(id, "page content id")}`)
+}
+
+type PageContentOptions = { title?: string; file?: string; apply?: boolean }
+
+/**
+ * Changes a page content's title (an empty --title removes the heading) or its text, read from
+ * a markdown file (--file). Keys are fixed.
+ */
+export async function pageContentUpdate(
+	ctx: CommandContext,
+	id: string,
+	options: PageContentOptions,
+) {
+	const pageContentId = positiveId(id, "page content id")
+	let content: string | undefined
+	if (options.file !== undefined) {
+		content = await readFile(options.file, "utf8").catch(() => {
+			throw new CliError(`No such file: ${options.file}`)
+		})
+	}
+	const title = options.title === undefined ? undefined : options.title.trim() || null
+	const changes = given({ title, content })
+	if (Object.keys(changes).length === 0) throw new CliError("Give --title or --file")
+	if (!options.apply) {
+		const current = await pageContentShow(ctx, id)
+		const before = { title: current.title, content: current.content }
+		return {
+			dryRun: true,
+			pageContentId,
+			key: current.key,
+			before,
+			after: { ...before, ...changes },
+		}
+	}
+	return ctx.api.request<PageContent>("PATCH", `/page-content/${pageContentId}`, changes)
+}
+
+/** Messages sent from the public contact page, newest first. */
+export function contactMessagesList(ctx: CommandContext, options: ListOptions) {
+	return ctx.api.get<Page<ContactMessage>>(`/contact-messages${listQuery(options)}`)
+}
+
+export function contactMessagesShow(ctx: CommandContext, id: string) {
+	return ctx.api.get<ContactMessage>(`/contact-messages/${positiveId(id, "message id")}`)
 }

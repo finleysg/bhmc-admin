@@ -93,7 +93,7 @@ class StaticDocumentAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
     save_on_top = True
 
 
-class ClubDocumentCodeAdmin(admin.ModelAdmin):
+class ClubDocumentCodeAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
     list_display = ["code", "display_name", "location"]
     search_fields = ["code", "display_name"]
 

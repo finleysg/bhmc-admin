@@ -20,6 +20,7 @@ import { ReadinessService, summarize } from "../readiness"
 import { isDocumentAdmin, LibraryService } from "../library"
 import type { LibraryActor } from "../library/library.service"
 import { InspectorService } from "../registration/inspector/inspector.service"
+import { ContentService } from "../content"
 import { DocumentsService } from "../documents"
 import { PhotosService } from "../photos"
 import { FeeTypesService, PoliciesService, RecordsService } from "../records"
@@ -73,6 +74,7 @@ export class McpTools {
 		@Inject(EventSetupService) private readonly eventSetup: EventSetupService,
 		@Inject(PublicSiteService) private readonly publicSite: PublicSiteService,
 		@Inject(LibraryService) private readonly library: LibraryService,
+		@Inject(ContentService) private readonly content: ContentService,
 		@Inject(DocumentsService) private readonly documents: DocumentsService,
 		@Inject(PhotosService) private readonly photos: PhotosService,
 		@Inject(RecordsService) private readonly records: RecordsService,
@@ -590,7 +592,7 @@ export class McpTools {
 					return this.library.updateFolder(actor(ctx), folderId, input)
 				},
 			}),
-			...clubTools({ documents: this.documents, photos: this.photos }),
+			...clubTools({ content: this.content, documents: this.documents, photos: this.photos }),
 			...recordTools({
 				records: this.records,
 				players: this.players,

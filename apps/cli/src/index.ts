@@ -37,11 +37,17 @@ import {
 } from "./library"
 import {
 	clubDocumentsList,
+	clubDocumentsUpdate,
+	contactMessagesList,
+	contactMessagesShow,
 	clubDocumentsSet,
 	documentsDelete,
 	documentsList,
 	documentsUpdate,
 	documentsUpload,
+	pageContentList,
+	pageContentShow,
+	pageContentUpdate,
 	photosList,
 	tagsDelete,
 	tagsList,
@@ -424,6 +430,60 @@ clubDocuments
 	.action((code: string, documentId: string, options: { apply?: boolean }) =>
 		run((ctx) => clubDocumentsSet(ctx, code, documentId, options))(),
 	)
+
+clubDocuments
+	.command("update <code>")
+	.description("Rename a code or change its location (dry run unless --apply)")
+	.option("--name <name>", "the display name")
+	.option("--location <location>", "where it appears")
+	.option("--apply", "make the change")
+	.action((code: string, options: { name?: string; location?: string; apply?: boolean }) =>
+		run((ctx) => clubDocumentsUpdate(ctx, code, options))(),
+	)
+
+const pageContent = program
+	.command("page-content")
+	.description("The titled text blocks on public pages")
+
+pageContent
+	.command("list")
+	.description("Page content by key, with its markdown")
+	.option("--search <words>", "only matching ones")
+	.option("--page <n>", "the page, from 1")
+	.option("--page-size <n>", "25 (default), 50, or 100")
+	.action((options: ListOpts) => run((ctx) => pageContentList(ctx, options))())
+
+pageContent
+	.command("show <id>")
+	.description("One page content")
+	.action((id: string) => run((ctx) => pageContentShow(ctx, id))())
+
+pageContent
+	.command("update <id>")
+	.description("Change the title or text; only the options given change (dry run unless --apply)")
+	.option("--title <title>", 'the title ("" for no heading)')
+	.option("--file <path>", "a markdown file with the new text")
+	.option("--apply", "make the change")
+	.action((id: string, options: { title?: string; file?: string; apply?: boolean }) =>
+		run((ctx) => pageContentUpdate(ctx, id, options))(),
+	)
+
+const contactMessages = program
+	.command("contact-messages")
+	.description("Messages sent from the public contact page")
+
+contactMessages
+	.command("list")
+	.description("Messages, newest first")
+	.option("--search <words>", "only matching ones")
+	.option("--page <n>", "the page, from 1")
+	.option("--page-size <n>", "25 (default), 50, or 100")
+	.action((options: ListOpts) => run((ctx) => contactMessagesList(ctx, options))())
+
+contactMessages
+	.command("show <id>")
+	.description("One message")
+	.action((id: string) => run((ctx) => contactMessagesShow(ctx, id))())
 
 const photos = program.command("photos").description("Club photos")
 

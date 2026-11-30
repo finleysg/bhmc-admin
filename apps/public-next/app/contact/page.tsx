@@ -11,10 +11,10 @@ import type { BoardMember, PageContent } from "@/lib/types"
 
 export default async function ContactPage() {
 	const [officersArr, directorsArr, committeesArr, staffArr, boardMembers] = await Promise.all([
-		fetchDjango<PageContent[]>("/page-content/?key=contact-officers"),
-		fetchDjango<PageContent[]>("/page-content/?key=contact-directors"),
-		fetchDjango<PageContent[]>("/page-content/?key=contact-committees"),
-		fetchDjango<PageContent[]>("/page-content/?key=contact-staff"),
+		fetchDjango<PageContent[]>("/page-content/?key=contact-officers", { tags: ["page-content"] }),
+		fetchDjango<PageContent[]>("/page-content/?key=contact-directors", { tags: ["page-content"] }),
+		fetchDjango<PageContent[]>("/page-content/?key=contact-committees", { tags: ["page-content"] }),
+		fetchDjango<PageContent[]>("/page-content/?key=contact-staff", { tags: ["page-content"] }),
 		fetchDjango<BoardMember[]>("/board/", { tags: ["board"] }),
 	])
 

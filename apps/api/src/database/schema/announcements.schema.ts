@@ -16,6 +16,19 @@ export const announcement = mysqlTable(
 	(table) => [primaryKey({ columns: [table.id], name: "messaging_announcement_id" })],
 )
 
+/** Messages sent from the public contact form (Django messaging.ContactMessage). */
+export const contactMessage = mysqlTable(
+	"messaging_contactmessage",
+	{
+		id: int().autoincrement().notNull(),
+		fullName: varchar("full_name", { length: 100 }).notNull(),
+		email: varchar({ length: 254 }).notNull(),
+		messageText: longtext("message_text").notNull(),
+		messageDate: datetime("message_date", { mode: "string", fsp: 6 }).notNull(),
+	},
+	(table) => [primaryKey({ columns: [table.id], name: "messaging_contactmessage_id" })],
+)
+
 export const announcementDocuments = mysqlTable(
 	"messaging_announcement_documents",
 	{

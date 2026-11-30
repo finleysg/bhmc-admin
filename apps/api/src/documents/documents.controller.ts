@@ -137,6 +137,16 @@ export class ClubDocumentsController {
 		return this.service.slot(code)
 	}
 
+	/** Renames a club document code or changes its location. */
+	@Patch("club-document-codes/:code")
+	updateCode(
+		@Param("code") code: string,
+		@Body() body: unknown,
+		@Audit() audit: AuditContext,
+	): Promise<ClubDocumentSlot> {
+		return this.service.updateCode(code, body ?? {}, audit)
+	}
+
 	@Get("static-documents")
 	staticDocuments(): Promise<StaticDocument[]> {
 		return this.service.staticDocuments()

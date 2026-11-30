@@ -10,6 +10,7 @@ import {
 	boardMember,
 	champion,
 	clubDocumentCode,
+	contactMessage,
 	course,
 	damCup,
 	document,
@@ -27,6 +28,7 @@ import {
 	lowScore,
 	payment,
 	photo,
+	pageContent,
 	photoTag,
 	player,
 	policy,
@@ -101,6 +103,10 @@ export type AceRow = typeof ace.$inferSelect
 export type BoardMemberRow = typeof boardMember.$inferSelect
 export type DamCupRow = typeof damCup.$inferSelect
 export type PolicyRow = typeof policy.$inferSelect
+
+// Site content
+export type PageContentRow = typeof pageContent.$inferSelect
+export type ContactMessageRow = typeof contactMessage.$inferSelect
 
 // Auth
 export type AuthUserRow = typeof authUser.$inferSelect

@@ -6,7 +6,8 @@ import { DeleteButton, DetailPage } from "@/components/list"
 import { returnPath, type SearchParams } from "@/lib/list-params"
 import { apiGet } from "@/lib/server-api"
 
-import { removeClubDocument } from "../actions"
+import { removeClubDocument, updateClubDocumentCode } from "../actions"
+import { ClubDocumentCodeForm } from "../components/club-document-code-form"
 import { ClubDocumentUpload } from "../components/club-document-upload"
 
 export default async function ClubDocumentPage({
@@ -62,6 +63,8 @@ export default async function ClubDocumentPage({
 				{slot.document ? "Replace the document" : "Upload a document"}
 			</h3>
 			<ClubDocumentUpload slot={slot} />
+			<h3 className="font-heading text-lg font-semibold">Name and location</h3>
+			<ClubDocumentCodeForm code={slot} action={updateClubDocumentCode.bind(null, slot.code)} />
 		</DetailPage>
 	)
 }

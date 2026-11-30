@@ -27,7 +27,15 @@ import {
 	libraryText,
 	libraryUpload,
 } from "../library"
-import { clubDocumentsSet, documentsUpdate, documentsUpload, tagsDelete } from "../content"
+import {
+	clubDocumentsSet,
+	clubDocumentsUpdate,
+	contactMessagesList,
+	documentsUpdate,
+	documentsUpload,
+	pageContentUpdate,
+	tagsDelete,
+} from "../content"
 import {
 	acesAdd,
 	acesList,
@@ -767,6 +775,67 @@ describe("CLI commands", () => {
 			await expect(policiesUpdate(ctx, "4", { file: join(dir, "missing.md") })).rejects.toThrow(
 				"No such file",
 			)
+		})
+	})
+
+	describe("page content, contact messages, and club document codes", () => {
+		const signIn = () =>
+			ctx.credentials.set("http://api.test", { token: "tok-1", email: "ops@example.com" })
+
+		it("previews new page content text from a markdown file with its key", async () => {
+			await signIn()
+			const path = join(dir, "membership.md")
+			await writeFile(path, "Join **now**.\n")
+			fetchMock.mockReturnValueOnce(
+				respond(200, { id: 3, key: "membership", title: "Membership", content: "Old" }),
+			)
+
+			const preview = await pageContentUpdate(ctx, "3", { file: path })
+
+			expect(preview).toEqual({
+				dryRun: true,
+				pageContentId: 3,
+				key: "membership",
+				before: { title: "Membership", content: "Old" },
+				after: { title: "Membership", content: "Join **now**.\n" },
+			})
+		})
+
+		it("sends an empty title as no heading, and needs a change", async () => {
+			await signIn()
+			fetchMock.mockReturnValueOnce(respond(200, {}))
+
+			await pageContentUpdate(ctx, "3", { title: "", apply: true })
+
+			expect(fetchMock.mock.lastCall).toEqual([
+				"http://api.test/page-content/3",
+				expect.objectContaining({ method: "PATCH", body: JSON.stringify({ title: null }) }),
+			])
+			await expect(pageContentUpdate(ctx, "3", {})).rejects.toThrow("Give --title or --file")
+		})
+
+		it("renames a club document code", async () => {
+			await signIn()
+			fetchMock.mockReturnValueOnce(respond(200, {}))
+
+			await clubDocumentsUpdate(ctx, "CUP", { name: "Dam Cup Rules", apply: true })
+
+			expect(fetchMock.mock.lastCall).toEqual([
+				"http://api.test/club-document-codes/CUP",
+				expect.objectContaining({
+					method: "PATCH",
+					body: JSON.stringify({ displayName: "Dam Cup Rules" }),
+				}),
+			])
+		})
+
+		it("lists contact messages with a search", async () => {
+			await signIn()
+			fetchMock.mockReturnValueOnce(respond(200, { items: [], total: 0, page: 1, pageSize: 25 }))
+
+			await contactMessagesList(ctx, { search: "join" })
+
+			expect(fetchMock.mock.lastCall![0]).toBe("http://api.test/contact-messages?q=join")
 		})
 	})
 

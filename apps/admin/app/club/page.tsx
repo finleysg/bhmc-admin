@@ -92,6 +92,22 @@ export default function ClubPage() {
 				/>
 
 				<LinkCard
+					title="Page Content"
+					description="Edit the text blocks on public pages"
+					href="/club/page-content"
+					disabled={false}
+					icon="📝"
+				/>
+
+				<LinkCard
+					title="Contact Messages"
+					description="Read messages sent from the contact page"
+					href="/club/contact-messages"
+					disabled={false}
+					icon="✉️"
+				/>
+
+				<LinkCard
 					title="Settings"
 					description="Configure club settings"
 					href="/club/settings"

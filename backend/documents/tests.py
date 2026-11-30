@@ -82,6 +82,7 @@ class DocumentAdminsAreReadOnlyTestCase(TestCase):
             "documents/document",
             "documents/photo",
             "documents/staticdocument",
+            "documents/clubdocumentcode",
             "content/tag",
         ):
             self.assertEqual(self.client.get(f"/admin/{model}/add/").status_code, 403, model)

@@ -71,6 +71,12 @@ const staticDocumentFields = z.object({
 
 const staticDocumentUpdate = z.object({ documentId: z.number().int().positive() })
 
+/** A club document code's name and location; the code itself is fixed. */
+const codeUpdate = z.object({
+	displayName: z.string().trim().min(1).max(100).optional(),
+	location: z.string().trim().min(1).max(50).optional(),
+})
+
 /** The document fields an audit entry compares. */
 function audited(row: Pick<DocumentRow, "title" | "documentType" | "year" | "eventId" | "file">) {
 	return {
@@ -260,6 +266,28 @@ export class DocumentsService {
 		const row = await this.repository.slot(code)
 		if (!row) throw new NotFoundException(`${code} is not a club document code`)
 		return this.toSlot(row)
+	}
+
+	/** Renames a club document code or changes its location. Codes can't be added or removed. */
+	async updateCode(code: string, body: unknown, context: AuditContext): Promise<ClubDocumentSlot> {
+		const changes = parseBody(codeUpdate, body)
+		const wrote = await this.drizzle.db.transaction(async (tx) => {
+			const row = await this.repository.lockCode(tx, code)
+			if (!row) throw new NotFoundException(`${code} is not a club document code`)
+			const before = { displayName: row.displayName, location: row.location }
+			const after = { ...before, ...changes }
+			const wrote = await this.audit.record(tx, context, {
+				operation: "club-document-code.update",
+				entityType: "club_document_code",
+				entityId: row.id,
+				before,
+				after,
+			})
+			if (wrote) await this.repository.updateCode(tx, row.id, after)
+			return wrote
+		})
+		if (wrote) await this.publicSite.revalidate(PUBLIC_TAGS)
+		return this.slot(code)
 	}
 
 	private toSlot = (row: {

@@ -2,6 +2,7 @@ import { z } from "zod"
 
 import { DOCUMENT_TYPES, type DocumentTypeCode } from "@repo/domain/types"
 
+import type { ContentService } from "../content"
 import type { DocumentsService } from "../documents"
 import type { PhotosService } from "../photos"
 
@@ -27,16 +28,18 @@ const documentType = z
 	)
 
 export interface ClubToolServices {
+	content: ContentService
 	documents: DocumentsService
 	photos: PhotosService
 }
 
 /**
- * Club content (admin modernization slice 9): documents, club documents, photos, and tags.
+ * Club content (admin modernization slice 9): documents, club documents, photos, tags, page
+ * content, and contact messages.
  * Uploading files is left to the admin site and the CLI. The services clear the public
  * site's cache themselves.
  */
-export function clubTools({ documents, photos }: ClubToolServices): McpTool[] {
+export function clubTools({ content, documents, photos }: ClubToolServices): McpTool[] {
 	return [
 		tool({
 			name: "list_documents",
@@ -132,6 +135,32 @@ export function clubTools({ documents, photos }: ClubToolServices): McpTool[] {
 		}),
 
 		tool({
+			name: "update_club_document_code",
+			title: "Rename a club document code",
+			description:
+				"Changes a club document code's display name or location. The code itself is fixed." +
+				APPLY_NOTE,
+			roles: ["club-admin"],
+			annotations: WRITE,
+			inputSchema: z.object({
+				code: z.string(),
+				displayName: z.string().optional(),
+				location: z.string().optional(),
+				apply,
+			}),
+			run: async ({ code, apply, ...changes }, ctx) => {
+				const input = Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined))
+				if (Object.keys(input).length === 0) throw new ToolError("Give at least one change")
+				if (!apply) {
+					const slot = await documents.slot(code)
+					const before = { displayName: slot.displayName, location: slot.location }
+					return { dryRun: true, code, before, after: { ...before, ...input } }
+				}
+				return documents.updateCode(code, input, ctx.audit)
+			},
+		}),
+
+		tool({
 			name: "list_photos",
 			title: "Photos",
 			description:
@@ -221,6 +250,60 @@ export function clubTools({ documents, photos }: ClubToolServices): McpTool[] {
 				await photos.deleteTag(tagId, ctx.audit)
 				return { deleted: tagId }
 			},
+		}),
+
+		tool({
+			name: "list_page_content",
+			title: "Page content",
+			description:
+				"The titled markdown blocks on public pages (membership, contact, about...), by key, matching a key, title, or text, with their markdown. Returns one page.",
+			roles: ["club-admin"],
+			annotations: READ,
+			inputSchema: z.object(listInput),
+			run: ({ search, ...paging }) => content.pageContents({ q: search }, pagingOf(paging)),
+		}),
+
+		tool({
+			name: "update_page_content",
+			title: "Change page content",
+			description:
+				"Changes a page content's title (null for no heading) or markdown text. Keys are fixed: page content can't be added or removed. The dry run shows the whole text before and after." +
+				APPLY_NOTE,
+			roles: ["club-admin"],
+			annotations: WRITE,
+			inputSchema: z.object({
+				pageContentId: id,
+				title: z.string().nullable().optional(),
+				content: z.string().optional().describe("Markdown"),
+				apply,
+			}),
+			run: async ({ pageContentId, apply, ...changes }, ctx) => {
+				const input = Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined))
+				if (Object.keys(input).length === 0) throw new ToolError("Give at least one change")
+				if (!apply) {
+					const current = await content.pageContent(pageContentId)
+					const before = { title: current.title, content: current.content }
+					return {
+						dryRun: true,
+						pageContentId,
+						key: current.key,
+						before,
+						after: { ...before, ...input },
+					}
+				}
+				return content.updatePageContent(pageContentId, input, ctx.audit)
+			},
+		}),
+
+		tool({
+			name: "list_contact_messages",
+			title: "Contact messages",
+			description:
+				"Messages sent from the public contact page, newest first, matching a name, email, or text. Returns one page.",
+			roles: ["club-admin"],
+			annotations: READ,
+			inputSchema: z.object(listInput),
+			run: ({ search, ...paging }) => content.contactMessages({ q: search }, pagingOf(paging)),
 		}),
 	]
 }

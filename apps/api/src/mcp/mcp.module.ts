@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common"
 
+import { ContentModule } from "../content"
 import { DocumentsModule } from "../documents"
 import { EventsModule } from "../events/events.module"
 import { LibraryModule } from "../library"
@@ -16,6 +17,7 @@ import { McpTools } from "./mcp-tools"
 
 @Module({
 	imports: [
+		ContentModule,
 		DocumentsModule,
 		EventsModule,
 		LibraryModule,

@@ -5,7 +5,9 @@ from .models import PageContent, Tag
 from .serializers import PageContentSerializer, TagSerializer
 
 
-class PageContentViewSet(viewsets.ModelViewSet):
+class PageContentViewSet(viewsets.ReadOnlyModelViewSet):
+    """Read only: page content is maintained through the NestJS API."""
+
     serializer_class = PageContentSerializer
 
     def get_queryset(self):

@@ -1,14 +1,12 @@
 "use client"
 
-import Link from "@tiptap/extension-link"
 import type { Editor } from "@tiptap/react"
 import { EditorContent, useEditor } from "@tiptap/react"
-import StarterKit from "@tiptap/starter-kit"
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Markdown } from "tiptap-markdown"
 
 import "./editor.css"
 
+import { contentExtensions } from "./extensions"
 import { LinkDialog } from "./link-dialog"
 import { EditorToolbar } from "./toolbar"
 
@@ -44,16 +42,7 @@ export function ContentEditor({
 	const textareaRef = useRef<HTMLTextAreaElement>(null)
 
 	const editor = useEditor({
-		extensions: [
-			StarterKit,
-			Markdown,
-			Link.configure({
-				openOnClick: false,
-				HTMLAttributes: {
-					class: "text-primary underline",
-				},
-			}),
-		],
+		extensions: contentExtensions,
 		immediatelyRender: false,
 		editable: !disabled,
 		editorProps: {

@@ -60,6 +60,8 @@ const RESET_TABLES = [
 	"events_event_courses",
 	"events_event",
 	"content_tag",
+	"content_pagecontent",
+	"messaging_contactmessage",
 	"courses_tee",
 	"courses_hole",
 	"courses_course",

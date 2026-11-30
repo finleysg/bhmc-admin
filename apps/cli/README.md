@@ -46,6 +46,12 @@ pnpm -s bhmc documents update 40 [--title ...] [--type O] [--season 2027] [--eve
 pnpm -s bhmc documents delete 40 [--apply]               # refused while a club document or announcement uses it
 pnpm -s bhmc club-documents list                         # each code and the document filling it
 pnpm -s bhmc club-documents set CUP 40 [--apply]         # fill or replace a code's document
+pnpm -s bhmc club-documents update CUP [--name "Dam Cup Rules"] [--location ...] [--apply]
+pnpm -s bhmc page-content list [--search membership]     # the text blocks on public pages
+pnpm -s bhmc page-content show 19
+pnpm -s bhmc page-content update 19 [--title ""] [--file ./membership.md] [--apply]
+pnpm -s bhmc contact-messages list [--search join]       # newest first
+pnpm -s bhmc contact-messages show 724
 pnpm -s bhmc photos list [--season 2027] [--tag "Dam Cup"] [--search champions] [--page 2]
 pnpm -s bhmc tags list                                   # photo tags and their uses
 pnpm -s bhmc tags rename 7 "Season Opener" [--apply]
