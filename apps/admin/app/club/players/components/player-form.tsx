@@ -1,6 +1,5 @@
 "use client"
 
-import Link from "next/link"
 import { startTransition, useActionState } from "react"
 import { toast } from "sonner"
 
@@ -157,10 +156,7 @@ export function PlayerForm({ player }: { player: Player }) {
 				</Field>
 			</fieldset>
 
-			<div className="flex justify-end gap-2">
-				<Button variant="outline" asChild>
-					<Link href="/club/players">Cancel</Link>
-				</Button>
+			<div className="flex justify-end">
 				<Button type="submit" disabled={isPending}>
 					{isPending ? "Saving..." : "Save"}
 				</Button>

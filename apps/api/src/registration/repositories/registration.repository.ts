@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull, or, like, lt, sql } from "drizzle-orm"
+import { and, asc, count, eq, inArray, isNotNull, or, like, lt, sql, type SQL } from "drizzle-orm"
 import type { MySql2Database } from "drizzle-orm/mysql2"
 
 import { Inject, Injectable, Logger } from "@nestjs/common"
@@ -34,6 +34,7 @@ import {
 	CompleteRegistrationRow,
 	CompleteRegistrationSlotRow,
 } from "../../database"
+import { containing, type Paging } from "../../common"
 import { type FeeWithEventFeeRow, type SlotWithPlayerAndHoleRow } from "../mappers"
 import { RegistrationStatusChoices, RegistrationStatusValue } from "@repo/domain/types"
 
@@ -116,6 +117,39 @@ export class RegistrationRepository {
 					like(sql`CONCAT(${player.firstName}, ' ', ${player.lastName})`, searchPattern),
 				),
 			)
+	}
+
+	/** Players by last then first name, matching a name, email, or GHIN, optionally by membership. */
+	async listPlayers(
+		filter: { q?: string; isMember?: boolean },
+		paging: Paging,
+	): Promise<{ rows: PlayerRow[]; total: number }> {
+		const where: SQL[] = []
+		if (filter.q) {
+			const pattern = containing(filter.q)
+			where.push(
+				or(
+					like(player.lastName, pattern),
+					like(player.firstName, pattern),
+					like(player.email, pattern),
+					like(player.ghin, pattern),
+					like(sql`CONCAT(${player.firstName}, ' ', ${player.lastName})`, pattern),
+				)!,
+			)
+		}
+		if (filter.isMember !== undefined) where.push(eq(player.isMember, filter.isMember ? 1 : 0))
+		const rows = await this.drizzle.db
+			.select()
+			.from(player)
+			.where(and(...where))
+			.orderBy(asc(player.lastName), asc(player.firstName), asc(player.id))
+			.limit(paging.pageSize)
+			.offset(paging.offset)
+		const [counted] = await this.drizzle.db
+			.select({ n: count() })
+			.from(player)
+			.where(and(...where))
+		return { rows, total: counted?.n ?? 0 }
 	}
 
 	async findRegisteredPlayers(eventId: number): Promise<PlayerRow[]> {

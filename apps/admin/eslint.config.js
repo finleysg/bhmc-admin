@@ -38,7 +38,6 @@ export default [
 			"app/events/fee-change/components/fee-change-form.tsx",
 			"app/events/roll-forward/components/roll-forward-form.tsx",
 			// Legacy lists and reports (client-side paging).
-			"app/club/players/components/player-table.tsx",
 			"app/events/page.tsx",
 			"app/club/membership/page.tsx",
 			"app/components/pagination.tsx",

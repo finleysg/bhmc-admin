@@ -22,6 +22,6 @@ Admin screens (with [ADR 0005](0005-admin-server-components-and-actions.md)) fol
 ## Consequences
 
 - The slice 9 aces pages (`app/club/aces`) are the reference implementation for lists, detail pages, and /new pages.
-- Older lists (players, events, reports) keep their current form until they are next touched; then they move to the kit and leave the ESLint allowlist.
+- Older lists (events, membership, reports) keep their current form until they are next touched; then they move to the kit and leave the ESLint allowlist.
 - MCP list tools and CLI list commands take the same `q`, filters, `page`, and `pageSize`, and return or print the `Page`.
 - File uploads still post multipart forms through the admin's `app/api` upload routes, because Server Actions can't carry large files; only the page shape changes.

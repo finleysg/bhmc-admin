@@ -30,6 +30,7 @@ import {
 	InspectorRepository,
 	InspectorService,
 } from "./"
+import { PlayersController } from "./controllers/players.controller"
 
 @Module({
 	imports: [
@@ -43,6 +44,7 @@ import {
 	controllers: [
 		AdminRegistrationController,
 		InspectorController,
+		PlayersController,
 		RegistrationLiveController,
 		UserPaymentsController,
 		UserRegistrationController,

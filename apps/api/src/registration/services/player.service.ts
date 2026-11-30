@@ -27,9 +27,11 @@ import {
 	MovePlayersResponse,
 	SwapPlayersRequest,
 	SwapPlayersResponse,
+	type Page,
 } from "@repo/domain/types"
 
 import { AuditService, type AuditContext } from "../../audit"
+import { toPage, type Paging } from "../../common"
 import { AuthUserRepository } from "../../auth"
 import { CoursesService } from "../../courses"
 import { toCourse, toHole } from "../../courses/mappers"
@@ -171,6 +173,15 @@ export class PlayerService {
 	async getMembers(): Promise<Player[]> {
 		const members = await this.repository.findMemberPlayers()
 		return members.map((player) => toPlayer(player))
+	}
+
+	/** One page of players for the club player list (ADR 0008). */
+	async listPlayers(
+		filter: { q?: string; isMember?: boolean },
+		paging: Paging,
+	): Promise<Page<Player>> {
+		const { rows, total } = await this.repository.listPlayers(filter, paging)
+		return toPage(rows.map(toPlayer), total, paging)
 	}
 
 	/** Search players by name/GHIN with membership filter. */
