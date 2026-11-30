@@ -15,7 +15,7 @@ export default async function ContactPage() {
 		fetchDjango<PageContent[]>("/page-content/?key=contact-directors"),
 		fetchDjango<PageContent[]>("/page-content/?key=contact-committees"),
 		fetchDjango<PageContent[]>("/page-content/?key=contact-staff"),
-		fetchDjango<BoardMember[]>("/board/"),
+		fetchDjango<BoardMember[]>("/board/", { tags: ["board"] }),
 	])
 
 	const officers = officersArr[0]

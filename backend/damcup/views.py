@@ -1,22 +1,21 @@
 import csv
 
 import structlog
-
 from django.db import connection
-from rest_framework import viewsets, permissions
-from rest_framework.decorators import api_view, permission_classes, action
+from rest_framework import permissions, viewsets
+from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
 
 from core.util import current_season
 from damcup.models import DamCup, SeasonLongPoints
 from damcup.serializers import DamCupSerializer, SeasonLongPointsSerializer
-from damcup.utils import round_half_up, is_points, get_point_rows
+from damcup.utils import get_point_rows, is_points, round_half_up
 from documents.models import Document
 from documents.utils import open_xls_workbook
 from events.models import Event
 from register.models import Player
 from reporting.views import fetch_all_as_dictionary
-from scores.utils import get_score_type, get_course
+from scores.utils import get_course, get_score_type
 
 logger = structlog.get_logger(__name__)
 
@@ -33,7 +32,9 @@ def get_top_net_points(season, top_n):
         return fetch_all_as_dictionary(cursor)
 
 
-class DamCupViewSet(viewsets.ModelViewSet):
+class DamCupViewSet(viewsets.ReadOnlyModelViewSet):
+    """Read only: Dam Cup results are maintained through the NestJS API."""
+
     serializer_class = DamCupSerializer
     queryset = DamCup.objects.all().order_by("-season")
 
@@ -73,7 +74,6 @@ class SeasonLongPointsViewSet(viewsets.ModelViewSet):
 @api_view(("POST",))
 @permission_classes((permissions.IsAuthenticated,))
 def import_points(request):
-
     event_id = request.data.get("event_id", 0)
     document_id = request.data.get("document_id", 0)
 
@@ -97,20 +97,32 @@ def import_points(request):
 
                     player = player_map.get(player_name)
                     if player is None:
-                        message = f"player {player_name} not found when importing {score_type} points"
+                        message = (
+                            f"player {player_name} not found when importing {score_type} points"
+                        )
                         logger.warn(message)
                         failures.append(message)
                         continue
 
                     player_points = int(round_half_up(sheet.cell(i, 4).value))
-                    points = SeasonLongPoints.objects.filter(event=event, player=player, additional_info=course_name).first()
+                    points = SeasonLongPoints.objects.filter(
+                        event=event, player=player, additional_info=course_name
+                    ).first()
                     if points is None:
-                        points = SeasonLongPoints(event=event, player=player, additional_info=course_name,
-                                                  gross_points=player_points if score_type == "gross" else 0,
-                                                  net_points=player_points if score_type == "net" else 0)
+                        points = SeasonLongPoints(
+                            event=event,
+                            player=player,
+                            additional_info=course_name,
+                            gross_points=player_points if score_type == "gross" else 0,
+                            net_points=player_points if score_type == "net" else 0,
+                        )
                     else:
-                        points.gross_points = player_points if score_type == "gross" else points.gross_points
-                        points.net_points = player_points if score_type == "net" else points.net_points
+                        points.gross_points = (
+                            player_points if score_type == "gross" else points.gross_points
+                        )
+                        points.net_points = (
+                            player_points if score_type == "net" else points.net_points
+                        )
 
                     points.save()
                 except Exception as e:
@@ -123,7 +135,6 @@ def import_points(request):
 @api_view(("POST",))
 @permission_classes((permissions.IsAuthenticated,))
 def import_major_points(request):
-
     event_id = request.data.get("event_id", 0)
     document_id = request.data.get("document_id", 0)
 
@@ -134,7 +145,7 @@ def import_major_points(request):
     failures = []
 
     with document.file.open("r") as csvfile:
-        reader = csv.reader(csvfile, delimiter=',', quotechar='"')
+        reader = csv.reader(csvfile, delimiter=",", quotechar='"')
         next(reader)
         for row in reader:
             try:
@@ -148,10 +159,17 @@ def import_major_points(request):
 
                 gross_points = int(round_half_up(row[3]))
                 net_points = int(round_half_up(row[4]))
-                points = SeasonLongPoints.objects.filter(event=event, player=player, additional_info=event.name).first()
+                points = SeasonLongPoints.objects.filter(
+                    event=event, player=player, additional_info=event.name
+                ).first()
                 if points is None:
-                    points = SeasonLongPoints(event=event, player=player, additional_info=event.name,
-                                              gross_points=gross_points, net_points=net_points)
+                    points = SeasonLongPoints(
+                        event=event,
+                        player=player,
+                        additional_info=event.name,
+                        gross_points=gross_points,
+                        net_points=net_points,
+                    )
                 else:
                     points.gross_points = gross_points
                     points.net_points = net_points

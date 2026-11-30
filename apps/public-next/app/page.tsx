@@ -56,7 +56,7 @@ export default async function HomePage() {
 			tags: ["events"],
 		}),
 		fetchDjango<PageContent[]>("/page-content/?key=hole-in-one"),
-		fetchDjango<Ace[]>(`/aces/?season=${currentSeason}`),
+		fetchDjango<Ace[]>(`/aces/?season=${currentSeason}`, { tags: ["aces"] }),
 		fetchDjango<LowScore[]>(`/low-scores/?season=${currentSeason}`),
 		fetchStaticDoc("ACCTS"),
 		fetchStaticDoc("SO"),

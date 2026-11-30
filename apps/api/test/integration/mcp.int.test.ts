@@ -195,6 +195,16 @@ describe("MCP over OAuth", () => {
 			"list_tags",
 			"rename_tag",
 			"delete_tag",
+			"find_players",
+			"list_aces",
+			"save_ace",
+			"delete_ace",
+			"list_board_members",
+			"save_board_member",
+			"delete_board_member",
+			"list_dam_cup",
+			"save_dam_cup",
+			"delete_dam_cup",
 		])
 	})
 

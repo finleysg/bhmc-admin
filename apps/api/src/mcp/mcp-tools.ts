@@ -22,8 +22,11 @@ import type { LibraryActor } from "../library/library.service"
 import { InspectorService } from "../registration/inspector/inspector.service"
 import { DocumentsService } from "../documents"
 import { PhotosService } from "../photos"
+import { RecordsService } from "../records"
+import { PlayerService } from "../registration"
 
 import { clubTools } from "./club-tools"
+import { recordTools } from "./record-tools"
 
 import {
 	apply,
@@ -72,6 +75,8 @@ export class McpTools {
 		@Inject(LibraryService) private readonly library: LibraryService,
 		@Inject(DocumentsService) private readonly documents: DocumentsService,
 		@Inject(PhotosService) private readonly photos: PhotosService,
+		@Inject(RecordsService) private readonly records: RecordsService,
+		@Inject(PlayerService) private readonly players: PlayerService,
 	) {
 		this.all = this.define()
 	}
@@ -584,6 +589,7 @@ export class McpTools {
 				},
 			}),
 			...clubTools({ documents: this.documents, photos: this.photos }),
+			...recordTools({ records: this.records, players: this.players }),
 		]
 	}
 

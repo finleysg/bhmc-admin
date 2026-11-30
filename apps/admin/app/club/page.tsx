@@ -60,6 +60,30 @@ export default function ClubPage() {
 				/>
 
 				<LinkCard
+					title="Aces"
+					description="Record holes in one"
+					href="/club/aces"
+					disabled={false}
+					icon="⛳"
+				/>
+
+				<LinkCard
+					title="Board Members"
+					description="Maintain the board shown on the contact page"
+					href="/club/board"
+					disabled={false}
+					icon="🏛️"
+				/>
+
+				<LinkCard
+					title="Dam Cup"
+					description="Record each season's Dam Cup result"
+					href="/club/dam-cup"
+					disabled={false}
+					icon="🏆"
+				/>
+
+				<LinkCard
 					title="Settings"
 					description="Configure club settings"
 					href="/club/settings"

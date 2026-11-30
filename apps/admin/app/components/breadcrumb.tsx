@@ -77,6 +77,10 @@ function generateBreadcrumbs(pathname: string): BreadcrumbItem[] {
 					label = "Club Documents"
 				} else if (segment === "photos") {
 					label = "Photos"
+				} else if (segment === "board") {
+					label = "Board Members"
+				} else if (segment === "dam-cup") {
+					label = "Dam Cup"
 				} else if (segment === "copy") {
 					label = "Copy Event"
 				} else if (segment === "settings") {

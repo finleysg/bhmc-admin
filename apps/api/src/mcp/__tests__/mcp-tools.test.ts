@@ -9,6 +9,8 @@ import type { PublicSiteService } from "../../public-site"
 import type { ReadinessService } from "../../readiness"
 import type { LibraryService } from "../../library"
 import type { PhotosService } from "../../photos"
+import type { RecordsService } from "../../records"
+import type { PlayerService } from "../../registration"
 import type { InspectorService } from "../../registration/inspector/inspector.service"
 import { McpTools, type ToolContext } from "../mcp-tools"
 
@@ -65,6 +67,18 @@ describe("McpTools", () => {
 		renameTag: jest.fn(),
 		deleteTag: jest.fn(),
 	}
+	const records = {
+		aces: jest.fn(),
+		ace: jest.fn(),
+		createAce: jest.fn(),
+		updateAce: jest.fn(),
+		deleteAce: jest.fn(),
+		damCups: jest.fn(),
+		damCup: jest.fn(),
+		createDamCup: jest.fn(),
+		updateDamCup: jest.fn(),
+	}
+	const players = { searchPlayers: jest.fn() }
 	const tools = new McpTools(
 		readiness as unknown as ReadinessService,
 		{} as InspectorService,
@@ -75,6 +89,8 @@ describe("McpTools", () => {
 		library as unknown as LibraryService,
 		documents as unknown as DocumentsService,
 		photos as unknown as PhotosService,
+		records as unknown as RecordsService,
+		players as unknown as PlayerService,
 	)
 	const ctx: ToolContext = { user: user(["Event Admin"]), audit: { actorId: 7, client: "mcp" } }
 	const byName = (name: string) => tools.all.find((t) => t.name === name)!
@@ -312,6 +328,80 @@ describe("McpTools", () => {
 				refused: "The tag is in use",
 			})
 			expect(photos.deleteTag).not.toHaveBeenCalled()
+		})
+	})
+
+	describe("club records", () => {
+		const clubAdmin: ToolContext = {
+			user: user(["Club Admin"]),
+			audit: { actorId: 7, client: "mcp" },
+		}
+		const parsed = (result: { content: { text: string }[] }) =>
+			JSON.parse(result.content[0].text) as unknown
+
+		it("adds an ace only with apply, and changes only the fields given", async () => {
+			const preview = await run(
+				"save_ace",
+				{ season: 2026, holeName: "East 7", playerId: 12 },
+				clubAdmin,
+			)
+			expect(parsed(preview)).toEqual({
+				dryRun: true,
+				wouldAdd: { season: 2026, holeName: "East 7", playerId: 12 },
+			})
+			expect(records.createAce).not.toHaveBeenCalled()
+
+			await run("save_ace", { aceId: 3, holeName: "East 8", apply: true }, clubAdmin)
+			expect(records.updateAce).toHaveBeenCalledWith(3, { holeName: "East 8" }, clubAdmin.audit)
+		})
+
+		it("previews a Dam Cup result for a season that already has one as refused", async () => {
+			records.damCups.mockResolvedValue([{ id: 9, season: 2026 }])
+
+			const result = await run(
+				"save_dam_cup",
+				{ season: 2026, goodGuys: 30, badGuys: 34, site: "x" },
+				clubAdmin,
+			)
+
+			expect(parsed(result)).toMatchObject({
+				dryRun: true,
+				refused: "2026 already has a result (damCupId 9)",
+			})
+			expect(records.createDamCup).not.toHaveBeenCalled()
+		})
+
+		it("finds players by name with their ids", async () => {
+			players.searchPlayers.mockResolvedValue([
+				{
+					id: 12,
+					firstName: "Ace",
+					lastName: "Maker",
+					email: "a@example.com",
+					ghin: "123",
+					isMember: true,
+				},
+			])
+
+			const result = await run("find_players", { search: "mak" }, clubAdmin)
+
+			expect(players.searchPlayers).toHaveBeenCalledWith({ searchText: "mak" })
+			expect(parsed(result)).toEqual([
+				{
+					id: 12,
+					firstName: "Ace",
+					lastName: "Maker",
+					email: "a@example.com",
+					ghin: "123",
+					isMember: true,
+				},
+			])
+		})
+
+		it("keeps the record tools from Event Admins, apart from the player lookup", () => {
+			const names = tools.forUser(user(["Event Admin"])).map((t) => t.name)
+			expect(names).toContain("find_players")
+			expect(names).not.toContain("save_ace")
 		})
 	})
 })

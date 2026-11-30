@@ -1,29 +1,77 @@
 from django.contrib import admin
 
-from core.models import BoardMember, MajorChampion, LowScore, Ace, SeasonSettings
+from core.admin_mixins import ReadOnlyAdminMixin
+from core.models import Ace, BoardMember, LowScore, MajorChampion
 
 
-class BoardMemberAdmin(admin.ModelAdmin):
-    fields = ["player", "role", "term_expires", ]
-    list_display = ["player", "role", "term_expires", ]
+class BoardMemberAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
+    fields = [
+        "player",
+        "role",
+        "term_expires",
+    ]
+    list_display = [
+        "player",
+        "role",
+        "term_expires",
+    ]
 
 
 class MajorChampionAdmin(admin.ModelAdmin):
-    fields = ["season", "event", "event_name", "flight", "player", "team_id", "score", "is_net", ]
-    list_display = ["season", "event_name", "flight", "player", "team_id", "score", "is_net", ]
+    fields = [
+        "season",
+        "event",
+        "event_name",
+        "flight",
+        "player",
+        "team_id",
+        "score",
+        "is_net",
+    ]
+    list_display = [
+        "season",
+        "event_name",
+        "flight",
+        "player",
+        "team_id",
+        "score",
+        "is_net",
+    ]
     list_filter = ("season", "event_name")
 
 
 class LowScoreAdmin(admin.ModelAdmin):
-    fields = ["season", "course_name", "player", "score", "is_net", ]
-    list_display = ["season", "course_name", "player", "score", "is_net", ]
-    list_filter = ("season", )
+    fields = [
+        "season",
+        "course_name",
+        "player",
+        "score",
+        "is_net",
+    ]
+    list_display = [
+        "season",
+        "course_name",
+        "player",
+        "score",
+        "is_net",
+    ]
+    list_filter = ("season",)
 
 
-class AceAdmin(admin.ModelAdmin):
-    fields = ["season", "hole_name", "player", "shot_date", ]
-    list_display = ["season", "hole_name", "player", "shot_date", ]
-    list_filter = ("season", )
+class AceAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
+    fields = [
+        "season",
+        "hole_name",
+        "player",
+        "shot_date",
+    ]
+    list_display = [
+        "season",
+        "hole_name",
+        "player",
+        "shot_date",
+    ]
+    list_filter = ("season",)
 
 
 # class SeasonSettingsAdmin(admin.ModelAdmin):

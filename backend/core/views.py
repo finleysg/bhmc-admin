@@ -34,7 +34,9 @@ is_localhost = DJANGO_ENV != "prod"
 logger = structlog.get_logger(__name__)
 
 
-class BoardMemberViewSet(viewsets.ModelViewSet):
+class BoardMemberViewSet(viewsets.ReadOnlyModelViewSet):
+    """Read only: board members are maintained through the NestJS API."""
+
     serializer_class = BoardMemberSerializer
     queryset = BoardMember.objects.all()
 
@@ -72,7 +74,9 @@ class LowScoreViewSet(viewsets.ModelViewSet):
         return queryset
 
 
-class AceViewSet(viewsets.ModelViewSet):
+class AceViewSet(viewsets.ReadOnlyModelViewSet):
+    """Read only: aces are maintained through the NestJS API."""
+
     serializer_class = AceSerializer
 
     def get_queryset(self):

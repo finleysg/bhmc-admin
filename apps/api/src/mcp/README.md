@@ -7,7 +7,7 @@
 - **claude.ai:** Customize → Connectors → Add custom connector, URL `https://<api host>/mcp`. Leave the OAuth settings at their defaults. Connect, then sign in with your bhmc.org email and password. Connectors added on claude.ai are also available in the Claude mobile app.
 - **Claude Code:** `claude mcp add --transport http bhmc https://<api host>/mcp` (locally `http://localhost:3333/mcp`). Then run `/mcp` to sign in.
 
-Only Event Admins, Club Admins, Board members, and superusers can connect, and each sees only the tools their roles allow. Board alone gets `whoami` and the library tools. Club content tools (documents, club documents, photos, tags) live in `club-tools.ts`.
+Only Event Admins, Club Admins, Board members, and superusers can connect, and each sees only the tools their roles allow. Board alone gets `whoami` and the library tools. Club content tools (documents, club documents, photos, tags) live in `club-tools.ts`; club records (aces, board members, Dam Cup) and `find_players` in `record-tools.ts`.
 
 ## Tools
 

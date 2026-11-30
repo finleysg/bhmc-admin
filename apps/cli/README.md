@@ -49,6 +49,21 @@ pnpm -s bhmc photos list [--season 2027] [--tag "Dam Cup"] [--limit 50]
 pnpm -s bhmc tags list                                   # photo tags and their uses
 pnpm -s bhmc tags rename 7 "Season Opener" [--apply]
 pnpm -s bhmc tags delete 7 [--apply]                     # unused tags only
+
+# Club records (Club Admin). Updates change only the options given.
+pnpm -s bhmc players find finley                         # player ids for the commands below
+pnpm -s bhmc aces list [--season 2026]
+pnpm -s bhmc aces add --season 2026 --hole "East 7" --player 12 [--date 2026-06-17] [--apply]
+pnpm -s bhmc aces update 3 [--hole ...] [--date 2026-06-18|none] [--apply]
+pnpm -s bhmc aces delete 3 [--apply]
+pnpm -s bhmc board list
+pnpm -s bhmc board add --player 12 --role Treasurer --term 2027 [--apply]
+pnpm -s bhmc board update 5 [--role ...] [--term 2029] [--apply]
+pnpm -s bhmc board remove 5 [--apply]
+pnpm -s bhmc dam-cup list
+pnpm -s bhmc dam-cup add --season 2026 --good 30.5 --bad 33.5 --site "Edinburgh USA" [--apply]
+pnpm -s bhmc dam-cup update 14 [--good ...] [--bad ...] [--apply]
+pnpm -s bhmc dam-cup delete 14 [--apply]
 ```
 
 Use `-s` (silent) so pnpm's own banner doesn't mix with the JSON output.

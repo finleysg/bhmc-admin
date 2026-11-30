@@ -7,6 +7,7 @@ import { OAuthModule } from "../oauth"
 import { PhotosModule } from "../photos"
 import { PublicSiteModule } from "../public-site"
 import { ReadinessModule } from "../readiness"
+import { RecordsModule } from "../records"
 import { RegistrationModule } from "../registration/registration.module"
 
 import { McpAuthGuard } from "./mcp-auth.guard"
@@ -22,6 +23,7 @@ import { McpTools } from "./mcp-tools"
 		PhotosModule,
 		PublicSiteModule,
 		ReadinessModule,
+		RecordsModule,
 		RegistrationModule,
 	],
 	controllers: [McpController],

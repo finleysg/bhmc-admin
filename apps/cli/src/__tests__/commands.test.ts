@@ -28,6 +28,7 @@ import {
 	libraryUpload,
 } from "../library"
 import { clubDocumentsSet, documentsUpdate, documentsUpload, tagsDelete } from "../content"
+import { acesAdd, acesUpdate, damCupAdd, playersFind } from "../records"
 
 const respond = (status: number, body: unknown) =>
 	Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) } as Response)
@@ -631,6 +632,80 @@ describe("CLI commands", () => {
 
 			expect(await tagsDelete(ctx, "2", {})).toMatchObject({ refused: "The tag is in use" })
 			expect(writes()).toEqual([])
+		})
+	})
+
+	describe("club records", () => {
+		const signIn = () =>
+			ctx.credentials.set("http://api.test", { token: "tok-1", email: "ops@example.com" })
+		const writes = () =>
+			fetchMock.mock.calls.filter(([, init]: [string, RequestInit]) => init.method !== "GET")
+
+		it("previews an ace without calling the API, then adds it", async () => {
+			await signIn()
+			const options = { season: "2026", hole: "East 7", player: "12", date: "2026-06-17" }
+
+			expect(await acesAdd(ctx, options)).toEqual({
+				dryRun: true,
+				wouldAdd: { season: 2026, holeName: "East 7", playerId: 12, shotDate: "2026-06-17" },
+			})
+			expect(fetchMock).not.toHaveBeenCalled()
+
+			fetchMock.mockReturnValueOnce(respond(201, { id: 3 }))
+			await acesAdd(ctx, { ...options, apply: true })
+			const [url, init] = fetchMock.mock.lastCall as [string, RequestInit]
+			expect(url).toBe("http://api.test/aces")
+			expect(init.method).toBe("POST")
+		})
+
+		it("refuses an ace without its required options or with a bad date", async () => {
+			await expect(acesAdd(ctx, { season: "2026", hole: "East 7" })).rejects.toThrow(
+				"Give --season, --hole, and --player",
+			)
+			await expect(acesUpdate(ctx, "3", { date: "June 17" })).rejects.toThrow("Not a date")
+		})
+
+		it("previews clearing an ace's date with --date none", async () => {
+			await signIn()
+			fetchMock.mockReturnValueOnce(
+				respond(200, [
+					{ id: 3, season: 2026, holeName: "East 7", player: { id: 12 }, shotDate: "2026-06-17" },
+				]),
+			)
+
+			const preview = await acesUpdate(ctx, "3", { date: "none" })
+
+			expect(preview).toMatchObject({
+				before: { shotDate: "2026-06-17" },
+				after: { shotDate: null },
+			})
+			expect(writes()).toEqual([])
+		})
+
+		it("previews a Dam Cup result for a taken season as refused, and refuses quarter points", async () => {
+			await signIn()
+			fetchMock.mockReturnValueOnce(respond(200, [{ id: 9, season: 2026 }]))
+
+			const preview = await damCupAdd(ctx, { season: "2026", good: "30.5", bad: "33.5", site: "x" })
+
+			expect(preview).toMatchObject({ refused: "2026 already has a result (id 9)" })
+			await expect(
+				damCupAdd(ctx, { season: "2027", good: "30.25", bad: "33", site: "x" }),
+			).rejects.toThrow("Not whole or half points: 30.25")
+		})
+
+		it("finds players by name", async () => {
+			await signIn()
+			fetchMock.mockReturnValueOnce(
+				respond(200, [{ id: 12, firstName: "A", lastName: "B", email: "a@b.c", ghin: null }]),
+			)
+
+			expect(await playersFind(ctx, "fin")).toEqual([
+				{ id: 12, firstName: "A", lastName: "B", email: "a@b.c", ghin: null },
+			])
+			expect(fetchMock.mock.lastCall![0]).toBe(
+				"http://api.test/registration/players?searchText=fin",
+			)
 		})
 	})
 })

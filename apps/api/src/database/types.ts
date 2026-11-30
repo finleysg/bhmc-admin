@@ -3,12 +3,15 @@
  * Use these types instead of internal models for type-safe DB access.
  */
 import {
+	ace,
 	announcement,
 	announcementDocuments,
 	authUser,
+	boardMember,
 	champion,
 	clubDocumentCode,
 	course,
+	damCup,
 	document,
 	event,
 	eventFee,
@@ -91,6 +94,11 @@ export type PhotoRow = typeof photo.$inferSelect
 export type PhotoTagRow = typeof photoTag.$inferSelect
 export type ClubDocumentCodeRow = typeof clubDocumentCode.$inferSelect
 export type StaticDocumentRow = typeof staticDocument.$inferSelect
+
+// Club records
+export type AceRow = typeof ace.$inferSelect
+export type BoardMemberRow = typeof boardMember.$inferSelect
+export type DamCupRow = typeof damCup.$inferSelect
 
 // Auth
 export type AuthUserRow = typeof authUser.$inferSelect

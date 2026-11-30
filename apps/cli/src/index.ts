@@ -47,6 +47,21 @@ import {
 	tagsList,
 	tagsRename,
 } from "./content"
+import {
+	acesAdd,
+	acesDelete,
+	acesList,
+	acesUpdate,
+	boardAdd,
+	boardList,
+	boardRemove,
+	boardUpdate,
+	damCupAdd,
+	damCupDelete,
+	damCupList,
+	damCupUpdate,
+	playersFind,
+} from "./records"
 import { ask } from "./prompt"
 
 /** Commands print JSON on stdout; failures print { error } on stderr and exit 1. */
@@ -425,6 +440,114 @@ tags
 	.option("--apply", "delete it")
 	.action((id: string, options: { apply?: boolean }) =>
 		run((ctx) => tagsDelete(ctx, id, options))(),
+	)
+
+program
+	.command("players")
+	.description("Players, for the ids the record commands take")
+	.command("find <text>")
+	.description("Players matching a name, GHIN, or email (at least 3 characters)")
+	.action((text: string) => run((ctx) => playersFind(ctx, text))())
+
+type AceOpts = { season?: string; hole?: string; player?: string; date?: string; apply?: boolean }
+const aces = program.command("aces").description("Holes in one")
+
+aces
+	.command("list")
+	.description("Aces, newest first")
+	.option("--season <year>", "only this season's")
+	.action((options: { season?: string }) => run((ctx) => acesList(ctx, options))())
+
+aces
+	.command("add")
+	.description("Record an ace (dry run unless --apply)")
+	.option("--season <year>", "the season")
+	.option("--hole <name>", 'the hole, e.g. "East 7"')
+	.option("--player <id>", "the player (see players find)")
+	.option("--date <YYYY-MM-DD>", "the date of the shot")
+	.option("--apply", "add it")
+	.action((options: AceOpts) => run((ctx) => acesAdd(ctx, options))())
+
+aces
+	.command("update <id>")
+	.description("Change an ace; only the options given change (dry run unless --apply)")
+	.option("--season <year>", "the season")
+	.option("--hole <name>", "the hole")
+	.option("--player <id>", "the player")
+	.option("--date <YYYY-MM-DD|none>", "the date of the shot, or none")
+	.option("--apply", "make the change")
+	.action((id: string, options: AceOpts) => run((ctx) => acesUpdate(ctx, id, options))())
+
+aces
+	.command("delete <id>")
+	.description("Delete an ace (dry run unless --apply)")
+	.option("--apply", "delete it")
+	.action((id: string, options: { apply?: boolean }) =>
+		run((ctx) => acesDelete(ctx, id, options))(),
+	)
+
+type BoardOpts = { player?: string; role?: string; term?: string; apply?: boolean }
+const board = program.command("board").description("Board members, shown on the contact page")
+
+board.command("list").description("Board members").action(run(boardList))
+
+board
+	.command("add")
+	.description("Add a board member (dry run unless --apply)")
+	.option("--player <id>", "the player (see players find)")
+	.option("--role <role>", "e.g. Treasurer")
+	.option("--term <year>", "the last season of the term")
+	.option("--apply", "add them")
+	.action((options: BoardOpts) => run((ctx) => boardAdd(ctx, options))())
+
+board
+	.command("update <id>")
+	.description("Change a board member; only the options given change (dry run unless --apply)")
+	.option("--player <id>", "the player")
+	.option("--role <role>", "the role")
+	.option("--term <year>", "the last season of the term")
+	.option("--apply", "make the change")
+	.action((id: string, options: BoardOpts) => run((ctx) => boardUpdate(ctx, id, options))())
+
+board
+	.command("remove <id>")
+	.description("Remove a board member; the player stays (dry run unless --apply)")
+	.option("--apply", "remove them")
+	.action((id: string, options: { apply?: boolean }) =>
+		run((ctx) => boardRemove(ctx, id, options))(),
+	)
+
+type DamCupOpts = { season?: string; good?: string; bad?: string; site?: string; apply?: boolean }
+const damCup = program.command("dam-cup").description("Dam Cup results, one per season")
+
+damCup.command("list").description("Results, newest first").action(run(damCupList))
+
+damCup
+	.command("add")
+	.description("Record a season's result (dry run unless --apply)")
+	.option("--season <year>", "the season")
+	.option("--good <points>", "Good Guys points")
+	.option("--bad <points>", "Bad Guys points")
+	.option("--site <name>", "where it was played")
+	.option("--apply", "add it")
+	.action((options: DamCupOpts) => run((ctx) => damCupAdd(ctx, options))())
+
+damCup
+	.command("update <id>")
+	.description("Change a result; only the options given change (dry run unless --apply)")
+	.option("--season <year>", "the season")
+	.option("--good <points>", "Good Guys points")
+	.option("--bad <points>", "Bad Guys points")
+	.option("--site <name>", "where it was played")
+	.option("--apply", "make the change")
+	.action((id: string, options: DamCupOpts) => run((ctx) => damCupUpdate(ctx, id, options))())
+
+damCup
+	.command("delete <id>")
+	.description("Delete a result (dry run unless --apply)")
+	.option("--apply", "delete it")
+	.action((id: string, options: { apply?: boolean }) =>
+		run((ctx) => damCupDelete(ctx, id, options))(),
 	)
 
 void program.parseAsync()
