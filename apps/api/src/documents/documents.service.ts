@@ -8,20 +8,26 @@ import {
 import type { DjangoUser } from "@repo/domain/types"
 import {
 	type ClubDocumentCode,
+	type ClubDocumentSlot,
 	type Document,
 	DOCUMENT_TYPES,
 	type DocumentTypeCode,
+	type Page,
 	type StaticDocument,
 } from "@repo/domain/types"
 import { z } from "zod"
 
 import { AuditService, cleared, type AuditContext } from "../audit"
-import { parseBody } from "../common"
-import { DrizzleService, toDbString, type DocumentRow } from "../database"
+import { parseBody, toPage, type Paging } from "../common"
+import { DrizzleService, toDbString, type ClubDocumentCodeRow, type DocumentRow } from "../database"
 import { MediaStorageService } from "../media"
 import { PublicSiteService } from "../public-site"
 
-import { DocumentsRepository, type DocumentFilter } from "./documents.repository"
+import {
+	DocumentsRepository,
+	type DocumentFilter,
+	type DocumentWithEvent,
+} from "./documents.repository"
 import { toClubDocumentCode, toDocument, toStaticDocument } from "./mappers"
 
 /** An uploaded file, as the controller hands it over. */
@@ -94,8 +100,13 @@ export class DocumentsService {
 
 	private url = (key: string) => this.storage.url(key)
 
-	async list(filter: DocumentFilter): Promise<Document[]> {
-		return (await this.repository.list(filter)).map((row) => toDocument(row, this.url))
+	async list(filter: DocumentFilter, paging: Paging): Promise<Page<Document>> {
+		const { rows, total } = await this.repository.list(filter, paging)
+		return toPage(
+			rows.map((row) => toDocument(row, this.url)),
+			total,
+			paging,
+		)
 	}
 
 	async get(id: number): Promise<Document> {
@@ -238,6 +249,28 @@ export class DocumentsService {
 	async codes(): Promise<ClubDocumentCode[]> {
 		return (await this.repository.codes()).map(toClubDocumentCode)
 	}
+
+	/** The club document codes with the documents filling them (the club documents list). */
+	async slots(filter: { q?: string }, paging: Paging): Promise<Page<ClubDocumentSlot>> {
+		const { rows, total } = await this.repository.slots(filter, paging)
+		return toPage(rows.map(this.toSlot), total, paging)
+	}
+
+	async slot(code: string): Promise<ClubDocumentSlot> {
+		const row = await this.repository.slot(code)
+		if (!row) throw new NotFoundException(`${code} is not a club document code`)
+		return this.toSlot(row)
+	}
+
+	private toSlot = (row: {
+		code: ClubDocumentCodeRow
+		staticDocumentId: number | null
+		document: DocumentWithEvent | null
+	}): ClubDocumentSlot => ({
+		...toClubDocumentCode(row.code),
+		staticDocumentId: row.staticDocumentId,
+		document: row.document ? toDocument(row.document, this.url) : null,
+	})
 
 	async staticDocuments(): Promise<StaticDocument[]> {
 		return (await this.repository.staticDocuments()).map((r) =>

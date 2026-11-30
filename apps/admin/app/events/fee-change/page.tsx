@@ -1,6 +1,6 @@
 import Link from "next/link"
 
-import type { FeeType } from "@repo/domain/types"
+import type { Choice } from "@repo/domain/types"
 
 import { Button } from "@/components/shadcn/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/shadcn/card"
@@ -18,7 +18,7 @@ export default async function FeeChangePage({
 }) {
 	const requested = Number((await searchParams).season)
 	const season = Number.isInteger(requested) && requested > 0 ? requested : new Date().getFullYear()
-	const feeTypes = await apiGet<FeeType[]>("/fee-types")
+	const feeTypes = await apiGet<Choice[]>("/fee-types/choices")
 
 	return (
 		<div className="mx-auto max-w-4xl space-y-4 md:py-8">

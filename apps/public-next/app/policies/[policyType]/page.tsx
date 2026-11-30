@@ -34,7 +34,9 @@ export default async function PolicyTypePage({ params }: PolicyPageProps) {
 		notFound()
 	}
 
-	const policies = await fetchDjango<Policy[]>(`/policies/?policy_type=${tab.code}`)
+	const policies = await fetchDjango<Policy[]>(`/policies/?policy_type=${tab.code}`, {
+		tags: ["policies"],
+	})
 
 	return (
 		<div className="space-y-6">

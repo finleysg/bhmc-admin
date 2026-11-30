@@ -48,7 +48,13 @@ describe("club records", () => {
 				shotDate: "2026-06-17",
 			})
 			const list = await t.http(clubAdmin).get("/aces?season=2026")
-			expect((list.body as { holeName: string }[]).map((a) => a.holeName)).toEqual(["East 7"])
+			expect(list.body).toMatchObject({ total: 1, items: [{ holeName: "East 7" }] })
+			const byPlayer = await t.http(clubAdmin).get(`/aces?q=${encodeURIComponent(golfer.lastName)}`)
+			expect(byPlayer.body).toMatchObject({ total: 2 })
+			const byHole = await t.http(clubAdmin).get("/aces?q=west")
+			expect(byHole.body).toMatchObject({ total: 1, items: [{ holeName: "West 3" }] })
+			const one = await t.http(clubAdmin).get(`/aces/${(res.body as { id: number }).id}`)
+			expect(one.body).toEqual(res.body)
 			const [[operation]] = await operations()
 			expect(operation).toBe("ace.create")
 		})
@@ -120,7 +126,7 @@ describe("club records", () => {
 				termExpires: 2029,
 				player: { id: golfer.playerId },
 			})
-			expect(listed.body).toHaveLength(1)
+			expect(listed.body).toMatchObject({ total: 1, items: [{ role: "Treasurer" }] })
 			expect(removed.status).toBe(204)
 			expect(await testDb().select().from(boardMember)).toEqual([])
 			expect((await operations()).map(([op]) => op)).toEqual([
@@ -147,7 +153,12 @@ describe("club records", () => {
 			const [row] = await testDb().select().from(damCup).orderBy(damCup.season)
 			expect(row.goodGuys).toBe("47.0")
 			const list = await t.http(clubAdmin).get("/dam-cup")
-			expect((list.body as { season: number }[]).map((d) => d.season)).toEqual([2026, 2025])
+			expect((list.body as { items: { season: number }[] }).items.map((d) => d.season)).toEqual([
+				2026, 2025,
+			])
+			const firstPage = await t.http(clubAdmin).get("/dam-cup?page=2&pageSize=25")
+			expect(firstPage.body).toMatchObject({ items: [], total: 2, page: 2 })
+			expect((await t.http(clubAdmin).get("/dam-cup?page=0")).status).toBe(400)
 		})
 
 		it("refuses a second result for a season, also when changing the season", async () => {

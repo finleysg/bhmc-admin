@@ -1,5 +1,7 @@
 /** Club records maintained on the admin site (admin modernization slice 9). */
 
+import type { FeeType } from "./events/event-fee"
+
 /** A player named on a record. */
 export interface RecordPlayer {
 	id: number
@@ -32,4 +34,29 @@ export interface DamCupResult {
 	goodGuys: number
 	badGuys: number
 	site: string
+}
+
+/** A fee type with how many event fees use it. */
+export interface FeeTypeUsage extends FeeType {
+	eventFees: number
+}
+
+/** The tabs of the public policies page, by policy type code. */
+export const POLICY_TYPES = {
+	P: "Policy or Procedure",
+	R: "Local Rule",
+	S: "Scoring and Handicap",
+	N: "New Member Information",
+	A: "About Us",
+	F: "Payment FAQs",
+} as const
+
+export type PolicyTypeCode = keyof typeof POLICY_TYPES
+
+export interface Policy {
+	id: number
+	policyType: PolicyTypeCode
+	title: string
+	/** Markdown. */
+	description: string
 }

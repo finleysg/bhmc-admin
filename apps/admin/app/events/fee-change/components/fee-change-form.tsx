@@ -6,7 +6,7 @@ import { toast } from "sonner"
 import { getEventTypeName, parseLocalDate } from "@repo/domain/functions"
 import {
 	EventTypeChoices,
-	type FeeType,
+	type Choice,
 	type SeasonFeeChange,
 	type SeasonFeeChangeItem,
 } from "@repo/domain/types"
@@ -51,7 +51,7 @@ function describe(item: SeasonFeeChangeItem) {
 }
 
 /** Choose the change, preview the events it covers, then apply exactly that change. */
-export function FeeChangeForm({ season, feeTypes }: { season: number; feeTypes: FeeType[] }) {
+export function FeeChangeForm({ season, feeTypes }: { season: number; feeTypes: Choice[] }) {
 	const formRef = useRef<HTMLFormElement>(null)
 	const [state, formAction, isPending] = useActionState(
 		async (prev: FeeChangeState, formData: FormData) => {

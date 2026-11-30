@@ -7,11 +7,6 @@ interface AvailableSpotsResponse {
 	totalSpots: number
 }
 
-interface DocumentsResponse {
-	id: number
-	event: number | null
-}
-
 export interface EventStatusInfo {
 	event: ClubEvent
 	documentsCount: number
@@ -51,7 +46,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 		// Fetch all data in parallel
 		const [eventResponse, documentsResponse, availableSpotsResponse] = await Promise.all([
 			fetch(`${nestApiUrl}/events/${id}`, { headers }),
-			fetch(`${nestApiUrl}/documents?eventId=${id}`, { headers }),
+			fetch(`${nestApiUrl}/documents?eventId=${id}&pageSize=25`, { headers }),
 			fetch(`${nestApiUrl}/registration/${id}/available-spots`, { headers }),
 		])
 
@@ -70,8 +65,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 		// Documents count - default to 0 if fetch fails
 		let documentsCount = 0
 		if (documentsResponse.ok) {
-			const documents = (await documentsResponse.json()) as DocumentsResponse[]
-			documentsCount = documents.length
+			const documents = (await documentsResponse.json()) as { total: number }
+			documentsCount = documents.total
 		}
 
 		// Available spots - default to 0 if fetch fails

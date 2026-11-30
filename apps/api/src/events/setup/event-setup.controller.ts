@@ -16,7 +16,6 @@ import type {
 	ClubEvent,
 	Course,
 	EventFee,
-	FeeType,
 	RollForwardPreview,
 	RollForwardResult,
 	SeasonFeeChange,
@@ -103,11 +102,6 @@ export class EventSetupController {
 @EventAdmin()
 export class EventSetupLookupsController {
 	constructor(@Inject(EventSetupService) private readonly service: EventSetupService) {}
-
-	@Get("fee-types")
-	async listFeeTypes(): Promise<FeeType[]> {
-		return this.service.listFeeTypes()
-	}
 
 	@Get("courses")
 	async listCourses(): Promise<Course[]> {

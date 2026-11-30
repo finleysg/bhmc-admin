@@ -28,7 +28,16 @@ import {
 	libraryUpload,
 } from "../library"
 import { clubDocumentsSet, documentsUpdate, documentsUpload, tagsDelete } from "../content"
-import { acesAdd, acesUpdate, damCupAdd, playersFind } from "../records"
+import {
+	acesAdd,
+	acesList,
+	acesUpdate,
+	damCupAdd,
+	feeTypesUpdate,
+	playersFind,
+	policiesAdd,
+	policiesUpdate,
+} from "../records"
 
 const respond = (status: number, body: unknown) =>
 	Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) } as Response)
@@ -367,7 +376,7 @@ describe("CLI commands", () => {
 				eventType: "n",
 			})
 
-			expect(call(0)[0]).toBe("http://api.test/fee-types")
+			expect(call(0)[0]).toBe("http://api.test/fee-types/choices")
 			expect(call(1)[0]).toBe("http://api.test/seasons/fee-change/preview")
 			expect(sent(1)).toEqual({
 				season: 2027,
@@ -613,8 +622,9 @@ describe("CLI commands", () => {
 		it("replaces the document of a filled club document code", async () => {
 			await signIn()
 			fetchMock
-				.mockReturnValueOnce(respond(200, [{ code: "CUP" }]))
-				.mockReturnValueOnce(respond(200, [{ id: 9, code: "CUP", document: { id: 1 } }]))
+				.mockReturnValueOnce(
+					respond(200, { code: "CUP", staticDocumentId: 9, document: { id: 1, title: "Old" } }),
+				)
 				.mockReturnValueOnce(respond(200, { id: 9 }))
 
 			await clubDocumentsSet(ctx, "CUP", "6", { apply: true })
@@ -627,7 +637,7 @@ describe("CLI commands", () => {
 		it("previews deleting a tag in use as refused", async () => {
 			await signIn()
 			fetchMock.mockReturnValueOnce(
-				respond(200, [{ id: 2, name: "Opener", photos: 1, documents: 0, events: 0 }]),
+				respond(200, { id: 2, name: "Opener", photos: 1, documents: 0, events: 0 }),
 			)
 
 			expect(await tagsDelete(ctx, "2", {})).toMatchObject({ refused: "The tag is in use" })
@@ -668,9 +678,13 @@ describe("CLI commands", () => {
 		it("previews clearing an ace's date with --date none", async () => {
 			await signIn()
 			fetchMock.mockReturnValueOnce(
-				respond(200, [
-					{ id: 3, season: 2026, holeName: "East 7", player: { id: 12 }, shotDate: "2026-06-17" },
-				]),
+				respond(200, {
+					id: 3,
+					season: 2026,
+					holeName: "East 7",
+					player: { id: 12 },
+					shotDate: "2026-06-17",
+				}),
 			)
 
 			const preview = await acesUpdate(ctx, "3", { date: "none" })
@@ -684,7 +698,9 @@ describe("CLI commands", () => {
 
 		it("previews a Dam Cup result for a taken season as refused, and refuses quarter points", async () => {
 			await signIn()
-			fetchMock.mockReturnValueOnce(respond(200, [{ id: 9, season: 2026 }]))
+			fetchMock.mockReturnValueOnce(
+				respond(200, { items: [{ id: 9, season: 2026 }], total: 1, page: 1, pageSize: 25 }),
+			)
 
 			const preview = await damCupAdd(ctx, { season: "2026", good: "30.5", bad: "33.5", site: "x" })
 
@@ -706,6 +722,74 @@ describe("CLI commands", () => {
 			expect(fetchMock.mock.lastCall![0]).toBe(
 				"http://api.test/registration/players?searchText=fin",
 			)
+		})
+	})
+
+	describe("fee types and policies", () => {
+		const signIn = () =>
+			ctx.credentials.set("http://api.test", { token: "tok-1", email: "ops@example.com" })
+
+		it("matches fee type choices without regard to case, and refuses unknown ones", async () => {
+			await signIn()
+			fetchMock.mockReturnValueOnce(respond(200, {}))
+
+			await feeTypesUpdate(ctx, "9", { restriction: "members", apply: true })
+
+			expect(fetchMock.mock.lastCall![1]).toMatchObject({
+				method: "PATCH",
+				body: JSON.stringify({ restriction: "Members" }),
+			})
+			await expect(feeTypesUpdate(ctx, "9", { payout: "Gold" })).rejects.toThrow(
+				"Not a payout type: Gold",
+			)
+		})
+
+		it("reads a policy's text from a markdown file", async () => {
+			await signIn()
+			const path = join(dir, "ob.md")
+			await writeFile(path, "White stakes are **OB**.\n")
+
+			const preview = await policiesAdd(ctx, { type: "r", title: "Out of bounds", file: path })
+
+			expect(preview).toEqual({
+				dryRun: true,
+				wouldAdd: {
+					policyType: "R",
+					title: "Out of bounds",
+					description: "White stakes are **OB**.\n",
+				},
+			})
+			expect(fetchMock).not.toHaveBeenCalled()
+		})
+
+		it("refuses a policy update with nothing to change or a missing file", async () => {
+			await expect(policiesUpdate(ctx, "4", {})).rejects.toThrow("Give at least one of")
+			await expect(policiesUpdate(ctx, "4", { file: join(dir, "missing.md") })).rejects.toThrow(
+				"No such file",
+			)
+		})
+	})
+
+	describe("paging", () => {
+		const signIn = () =>
+			ctx.credentials.set("http://api.test", { token: "tok-1", email: "ops@example.com" })
+
+		it("sends the search, page, and page size with a list's filters", async () => {
+			await signIn()
+			fetchMock.mockReturnValueOnce(respond(200, { items: [], total: 0, page: 2, pageSize: 50 }))
+
+			await acesList(ctx, { search: "finley", page: "2", pageSize: "50", season: "2026" })
+
+			expect(fetchMock.mock.lastCall![0]).toBe(
+				"http://api.test/aces?q=finley&page=2&pageSize=50&season=2026",
+			)
+		})
+
+		it("refuses a page size that isn't offered and a bad page", () => {
+			expect(() => acesList(ctx, { pageSize: "30" })).toThrow(
+				"--page-size must be one of 25, 50, 100",
+			)
+			expect(() => acesList(ctx, { page: "0" })).toThrow("Not a page: 0")
 		})
 	})
 })

@@ -3,7 +3,7 @@
 import { startTransition, useActionState, useState, useTransition } from "react"
 import { toast } from "sonner"
 
-import { FeeRestrictionChoices, type EventFee, type FeeType } from "@repo/domain/types"
+import { FeeRestrictionChoices, type EventFee, type Choice } from "@repo/domain/types"
 
 import { Alert, AlertDescription } from "@/components/shadcn/alert"
 import { Button } from "@/components/shadcn/button"
@@ -50,7 +50,7 @@ export function FeesPanel({
 }: {
 	eventId: number
 	fees: EventFee[]
-	feeTypes: FeeType[]
+	feeTypes: Choice[]
 	/** Registration has opened, so every fee change needs an override. */
 	registrationOpened?: boolean
 }) {
@@ -125,7 +125,7 @@ function FeeDialog({
 }: {
 	eventId: number
 	fee?: EventFee
-	feeTypes: FeeType[]
+	feeTypes: Choice[]
 	trigger: React.ReactNode
 }) {
 	const [open, setOpen] = useState(false)
@@ -150,7 +150,7 @@ function FeeForm({
 }: {
 	eventId: number
 	fee?: EventFee
-	feeTypes: FeeType[]
+	feeTypes: Choice[]
 	onSaved: () => void
 }) {
 	const [state, formAction, isPending] = useActionState(

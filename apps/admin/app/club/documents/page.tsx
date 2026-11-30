@@ -1,26 +1,60 @@
-import type { ClubDocumentCode, StaticDocument } from "@repo/domain/types"
+import type { ClubDocumentSlot, Page } from "@repo/domain/types"
 
+import { documentFileName } from "@/lib/documents"
+import { DataTable, ListFilters, ListPage } from "@/components/list"
+import {
+	apiListQuery,
+	detailHref,
+	listHref,
+	parseListParams,
+	type SearchParams,
+} from "@/lib/list-params"
 import { apiGet } from "@/lib/server-api"
 
-import { ClubDocumentList } from "./components/club-document-list"
+const BASE = "/club/documents"
 
 /** The fixed club documents (bylaws, Dam Cup, points...) that the public site links to. */
-export default async function ClubDocumentsPage() {
-	const [codes, staticDocuments] = await Promise.all([
-		apiGet<ClubDocumentCode[]>("/club-document-codes"),
-		apiGet<StaticDocument[]>("/static-documents"),
-	])
+export default async function ClubDocumentsPage({
+	searchParams,
+}: {
+	searchParams: Promise<SearchParams>
+}) {
+	const params = parseListParams(await searchParams)
+	const page = await apiGet<Page<ClubDocumentSlot>>(`/club-document-codes${apiListQuery(params)}`)
+	const here = listHref(BASE, params)
 
 	return (
-		<div className="mx-auto max-w-5xl space-y-6 md:py-8">
-			<div className="space-y-1">
-				<h2 className="font-heading text-2xl font-bold">Club documents</h2>
-				<p className="text-muted-foreground">
-					Each code is a fixed spot on the public site. Upload a document to fill it, or replace the
-					current one.
-				</p>
-			</div>
-			<ClubDocumentList codes={codes} staticDocuments={staticDocuments} />
-		</div>
+		<ListPage
+			title="Club documents"
+			description="Each code is a fixed spot on the public site. Open one to upload or replace its document."
+			filters={
+				<ListFilters
+					q={params.q}
+					values={params.filters}
+					searchLabel="Search club documents"
+					searchPlaceholder="Name or code"
+				/>
+			}
+			page={page}
+			basePath={BASE}
+			params={params}
+			emptyMessage="No club documents match."
+		>
+			<DataTable
+				rows={page.items}
+				rowKey={(slot) => slot.code}
+				rowHref={(slot) => detailHref(`${BASE}/${slot.code}`, here)}
+				columns={[
+					{ header: "Document", cell: (slot) => slot.displayName },
+					{ header: "Code", cell: (slot) => slot.code },
+					{ header: "Location", cell: (slot) => slot.location || "—", hideBelow: "md" },
+					{
+						header: "Current file",
+						cell: (slot) => (slot.document ? documentFileName(slot.document) : "No document"),
+						className: "max-w-64 truncate",
+					},
+				]}
+			/>
+		</ListPage>
 	)
 }

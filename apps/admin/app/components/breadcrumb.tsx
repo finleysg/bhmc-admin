@@ -57,6 +57,14 @@ function generateBreadcrumbs(pathname: string): BreadcrumbItem[] {
 				// Handle dynamic segments like [eventId]
 				if (segment.match(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i)) {
 					label = "Event Details"
+				} else if (/^\d+$/.test(segment) && segments[i - 1] !== "events") {
+					// A record's detail page (ADR 0008).
+					label = "Details"
+				} else if (segment === "new") {
+					label = "New"
+				} else if (/^[A-Z0-9]{1,6}$/.test(segment) && segments[i - 1] === "documents") {
+					// A club document code's detail page.
+					label = "Details"
 				} else if (segment === "golf-genius") {
 					label = "Golf Genius Integration"
 				} else if (segment === "reports") {
@@ -77,6 +85,8 @@ function generateBreadcrumbs(pathname: string): BreadcrumbItem[] {
 					label = "Club Documents"
 				} else if (segment === "photos") {
 					label = "Photos"
+				} else if (segment === "fee-types") {
+					label = "Fee Types"
 				} else if (segment === "board") {
 					label = "Board Members"
 				} else if (segment === "dam-cup") {

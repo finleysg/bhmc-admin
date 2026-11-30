@@ -60,7 +60,16 @@ import {
 	damCupDelete,
 	damCupList,
 	damCupUpdate,
+	feeTypesAdd,
+	feeTypesDelete,
+	feeTypesList,
+	feeTypesUpdate,
 	playersFind,
+	policiesAdd,
+	policiesDelete,
+	policiesList,
+	policiesShow,
+	policiesUpdate,
 } from "./records"
 import { ask } from "./prompt"
 
@@ -338,6 +347,9 @@ library
 		run((ctx) => libraryAddVersion(ctx, id, path, options))(),
 	)
 
+/** Commander turns --page-size into pageSize. */
+type ListOpts = { search?: string; page?: string; pageSize?: string }
+
 const documents = program
 	.command("documents")
 	.description("Documents: results, tee times, flights, club documents")
@@ -348,7 +360,10 @@ documents
 	.option("--event <id>", "only this event's")
 	.option("--season <year>", "only this season's")
 	.option("--type <code>", "only this type (R, T, L, P, D, M, F, S, O, Z)")
-	.action((options: { event?: string; season?: string; type?: string }) =>
+	.option("--search <words>", "only matching ones")
+	.option("--page <n>", "the page, from 1")
+	.option("--page-size <n>", "25 (default), 50, or 100")
+	.action((options: ListOpts & { event?: string; season?: string; type?: string }) =>
 		run((ctx) => documentsList(ctx, options))(),
 	)
 
@@ -397,7 +412,10 @@ const clubDocuments = program
 clubDocuments
 	.command("list")
 	.description("Each code and the document filling it")
-	.action(run(clubDocumentsList))
+	.option("--search <words>", "only matching ones")
+	.option("--page <n>", "the page, from 1")
+	.option("--page-size <n>", "25 (default), 50, or 100")
+	.action((options: ListOpts) => run((ctx) => clubDocumentsList(ctx, options))())
 
 clubDocuments
 	.command("set <code> <documentId>")
@@ -414,8 +432,10 @@ photos
 	.description("Photos, newest first")
 	.option("--season <year>", "only this season's")
 	.option("--tag <name>", "only photos with this tag")
-	.option("--limit <n>", "at most this many (default 50, up to 200)")
-	.action((options: { season?: string; tag?: string; limit?: string }) =>
+	.option("--search <words>", "only matching ones")
+	.option("--page <n>", "the page, from 1")
+	.option("--page-size <n>", "25 (default), 50, or 100")
+	.action((options: ListOpts & { season?: string; tag?: string }) =>
 		run((ctx) => photosList(ctx, options))(),
 	)
 
@@ -424,7 +444,10 @@ const tags = program.command("tags").description("Photo tags")
 tags
 	.command("list")
 	.description("Tags, with how many photos, documents, and events use each")
-	.action(run(tagsList))
+	.option("--search <words>", "only matching ones")
+	.option("--page <n>", "the page, from 1")
+	.option("--page-size <n>", "25 (default), 50, or 100")
+	.action((options: ListOpts) => run((ctx) => tagsList(ctx, options))())
 
 tags
 	.command("rename <id> <name>")
@@ -456,7 +479,10 @@ aces
 	.command("list")
 	.description("Aces, newest first")
 	.option("--season <year>", "only this season's")
-	.action((options: { season?: string }) => run((ctx) => acesList(ctx, options))())
+	.option("--search <words>", "only matching ones")
+	.option("--page <n>", "the page, from 1")
+	.option("--page-size <n>", "25 (default), 50, or 100")
+	.action((options: ListOpts & { season?: string }) => run((ctx) => acesList(ctx, options))())
 
 aces
 	.command("add")
@@ -489,7 +515,13 @@ aces
 type BoardOpts = { player?: string; role?: string; term?: string; apply?: boolean }
 const board = program.command("board").description("Board members, shown on the contact page")
 
-board.command("list").description("Board members").action(run(boardList))
+board
+	.command("list")
+	.description("Board members")
+	.option("--search <words>", "only matching ones")
+	.option("--page <n>", "the page, from 1")
+	.option("--page-size <n>", "25 (default), 50, or 100")
+	.action((options: ListOpts) => run((ctx) => boardList(ctx, options))())
 
 board
 	.command("add")
@@ -520,7 +552,13 @@ board
 type DamCupOpts = { season?: string; good?: string; bad?: string; site?: string; apply?: boolean }
 const damCup = program.command("dam-cup").description("Dam Cup results, one per season")
 
-damCup.command("list").description("Results, newest first").action(run(damCupList))
+damCup
+	.command("list")
+	.description("Results, newest first")
+	.option("--search <words>", "only matching ones")
+	.option("--page <n>", "the page, from 1")
+	.option("--page-size <n>", "25 (default), 50, or 100")
+	.action((options: ListOpts) => run((ctx) => damCupList(ctx, options))())
 
 damCup
 	.command("add")
@@ -548,6 +586,94 @@ damCup
 	.option("--apply", "delete it")
 	.action((id: string, options: { apply?: boolean }) =>
 		run((ctx) => damCupDelete(ctx, id, options))(),
+	)
+
+type FeeTypeOpts = {
+	name?: string
+	code?: string
+	payout?: string
+	restriction?: string
+	apply?: boolean
+}
+const feeTypes = program.command("fee-types").description("The kinds of event fee (Event Admin)")
+
+feeTypes
+	.command("list")
+	.description("Fee types, with how many event fees use each")
+	.option("--search <words>", "only matching ones")
+	.option("--page <n>", "the page, from 1")
+	.option("--page-size <n>", "25 (default), 50, or 100")
+	.action((options: ListOpts) => run((ctx) => feeTypesList(ctx, options))())
+
+feeTypes
+	.command("add")
+	.description("Add a fee type (dry run unless --apply)")
+	.option("--name <name>", "the name shown on event pages")
+	.option("--code <code>", "up to 3 characters")
+	.option("--payout <type>", "Cash, Credit (default), Passthru, or None")
+	.option("--restriction <who>", "who can choose it (default None: everyone)")
+	.option("--apply", "add it")
+	.action((options: FeeTypeOpts) => run((ctx) => feeTypesAdd(ctx, options))())
+
+feeTypes
+	.command("update <id>")
+	.description("Change a fee type; only the options given change (dry run unless --apply)")
+	.option("--name <name>", "the name")
+	.option("--code <code>", "the code")
+	.option("--payout <type>", "the payout type")
+	.option("--restriction <who>", "who can choose it")
+	.option("--apply", "make the change")
+	.action((id: string, options: FeeTypeOpts) => run((ctx) => feeTypesUpdate(ctx, id, options))())
+
+feeTypes
+	.command("delete <id>")
+	.description("Delete a fee type no event uses (dry run unless --apply)")
+	.option("--apply", "delete it")
+	.action((id: string, options: { apply?: boolean }) =>
+		run((ctx) => feeTypesDelete(ctx, id, options))(),
+	)
+
+type PolicyOpts = { type?: string; title?: string; file?: string; apply?: boolean }
+const policies = program.command("policies").description("Policies, local rules, and FAQs")
+
+policies
+	.command("list")
+	.description("Policies, with their text")
+	.option("--type <code>", "only one tab: P, R, S, N, A, or F")
+	.option("--search <words>", "only matching ones")
+	.option("--page <n>", "the page, from 1")
+	.option("--page-size <n>", "25 (default), 50, or 100")
+	.action((options: ListOpts & { type?: string }) => run((ctx) => policiesList(ctx, options))())
+
+policies
+	.command("show <id>")
+	.description("One policy")
+	.action((id: string) => run((ctx) => policiesShow(ctx, id))())
+
+policies
+	.command("add")
+	.description("Add a policy (dry run unless --apply)")
+	.option("--type <code>", "the tab: P, R, S, N, A, or F")
+	.option("--title <title>", "the title")
+	.option("--file <path>", "a markdown file with the text")
+	.option("--apply", "add it")
+	.action((options: PolicyOpts) => run((ctx) => policiesAdd(ctx, options))())
+
+policies
+	.command("update <id>")
+	.description("Change a policy; only the options given change (dry run unless --apply)")
+	.option("--type <code>", "the tab")
+	.option("--title <title>", "the title")
+	.option("--file <path>", "a markdown file with the new text")
+	.option("--apply", "make the change")
+	.action((id: string, options: PolicyOpts) => run((ctx) => policiesUpdate(ctx, id, options))())
+
+policies
+	.command("delete <id>")
+	.description("Delete a policy (dry run unless --apply)")
+	.option("--apply", "delete it")
+	.action((id: string, options: { apply?: boolean }) =>
+		run((ctx) => policiesDelete(ctx, id, options))(),
 	)
 
 void program.parseAsync()

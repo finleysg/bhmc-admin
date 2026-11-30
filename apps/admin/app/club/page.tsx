@@ -84,6 +84,14 @@ export default function ClubPage() {
 				/>
 
 				<LinkCard
+					title="Policies"
+					description="Edit policies, local rules, and FAQs"
+					href="/club/policies"
+					disabled={false}
+					icon="📜"
+				/>
+
+				<LinkCard
 					title="Settings"
 					description="Configure club settings"
 					href="/club/settings"

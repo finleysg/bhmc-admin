@@ -20,7 +20,7 @@ export async function setClubDocument(
 			: await apiRequest(`/static-documents/${staticDocumentId}`, "PUT", { documentId })
 	if (!result.ok) return { status: "error", message: result.message }
 
-	revalidatePath("/club/documents")
+	revalidatePath("/club/documents", "layout")
 	return { status: "success", message: "Club document saved" }
 }
 
@@ -29,6 +29,6 @@ export async function removeClubDocument(staticDocumentId: number): Promise<Form
 	const result = await apiRequest(`/static-documents/${staticDocumentId}`, "DELETE")
 	if (!result.ok) return { status: "error", message: result.message }
 
-	revalidatePath("/club/documents")
+	revalidatePath("/club/documents", "layout")
 	return { status: "success", message: "Club document removed" }
 }

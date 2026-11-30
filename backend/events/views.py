@@ -250,7 +250,9 @@ class EventViewSet(viewsets.ReadOnlyModelViewSet):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class FeeTypeViewSet(viewsets.ModelViewSet):
+class FeeTypeViewSet(viewsets.ReadOnlyModelViewSet):
+    """Read only: fee types are maintained through the NestJS API."""
+
     queryset = FeeType.objects.all()
     serializer_class = FeeTypeSerializer
 

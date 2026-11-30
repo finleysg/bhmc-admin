@@ -38,21 +38,22 @@ pnpm -s bhmc library tag-files 12 13 [--add 2026 minutes] [--remove draft] [--ap
 pnpm -s bhmc library upload ./minutes.pdf [--folder 4] [--on-conflict version|keep-both] [--apply]
 pnpm -s bhmc library add-version 12 ./minutes-v2.pdf [--apply]
 
-# Club content (Club Admin; documents also Event Admin)
+# Club content (Club Admin; documents also Event Admin). Every list command takes
+# --search, --page, and --page-size (25, 50, 100) and prints { items, total, page, pageSize }.
 pnpm -s bhmc documents list [--event 12] [--season 2027] [--type R]
 pnpm -s bhmc documents upload ./results.pdf --type R --season 2027 [--event 12] [--title "Results"] [--apply]
 pnpm -s bhmc documents update 40 [--title ...] [--type O] [--season 2027] [--event 12|none] [--apply]
 pnpm -s bhmc documents delete 40 [--apply]               # refused while a club document or announcement uses it
 pnpm -s bhmc club-documents list                         # each code and the document filling it
 pnpm -s bhmc club-documents set CUP 40 [--apply]         # fill or replace a code's document
-pnpm -s bhmc photos list [--season 2027] [--tag "Dam Cup"] [--limit 50]
+pnpm -s bhmc photos list [--season 2027] [--tag "Dam Cup"] [--search champions] [--page 2]
 pnpm -s bhmc tags list                                   # photo tags and their uses
 pnpm -s bhmc tags rename 7 "Season Opener" [--apply]
 pnpm -s bhmc tags delete 7 [--apply]                     # unused tags only
 
 # Club records (Club Admin). Updates change only the options given.
 pnpm -s bhmc players find finley                         # player ids for the commands below
-pnpm -s bhmc aces list [--season 2026]
+pnpm -s bhmc aces list [--season 2026] [--search finley]
 pnpm -s bhmc aces add --season 2026 --hole "East 7" --player 12 [--date 2026-06-17] [--apply]
 pnpm -s bhmc aces update 3 [--hole ...] [--date 2026-06-18|none] [--apply]
 pnpm -s bhmc aces delete 3 [--apply]
@@ -64,6 +65,15 @@ pnpm -s bhmc dam-cup list
 pnpm -s bhmc dam-cup add --season 2026 --good 30.5 --bad 33.5 --site "Edinburgh USA" [--apply]
 pnpm -s bhmc dam-cup update 14 [--good ...] [--bad ...] [--apply]
 pnpm -s bhmc dam-cup delete 14 [--apply]
+pnpm -s bhmc fee-types list                              # Event Admin
+pnpm -s bhmc fee-types add --name "Deuce Pot" --code DP [--payout Credit] [--restriction None] [--apply]
+pnpm -s bhmc fee-types update 22 [--name ...] [--restriction Members] [--apply]
+pnpm -s bhmc fee-types delete 22 [--apply]               # unused fee types only
+pnpm -s bhmc policies list [--type R]
+pnpm -s bhmc policies show 4
+pnpm -s bhmc policies add --type R --title "Out of bounds" --file ./ob.md [--apply]
+pnpm -s bhmc policies update 4 [--title ...] [--file ./ob.md] [--apply]
+pnpm -s bhmc policies delete 4 [--apply]
 ```
 
 Use `-s` (silent) so pnpm's own banner doesn't mix with the JSON output.
@@ -81,4 +91,5 @@ Tokens are stored per API URL, so a local login and a production login don't int
 - **Output is JSON.** A command prints its result as JSON on stdout. A failure prints `{ "error": { "message", "status" } }` on stderr and exits with code 1. Prompts go to stderr.
 - **Commands call the NestJS API**, not Django or the database. Business rules, permissions, and auditing live there. `ApiClient` sends the operator's token and `X-Admin-Client: cli`.
 - **Changes are dry runs unless `--apply` is given.** A command that changes data prints a preview of exactly what it would do and changes nothing. With `--apply` it makes the change and prints the result. The API endpoint behind it should support the preview, so the preview and the real run share one code path.
+- **Lists are paged** ([ADR 0008](../../docs/adr/0008-admin-lists-paged-records-addressable.md)). A list command takes `--search`, `--page`, and `--page-size` (via `listQuery` in `src/paging.ts`) and prints the API's `{ items, total, page, pageSize }`. Look a record up by id with its `GET /<things>/:id` endpoint, not by scanning a list.
 - **One command per operation**, named for what it does (`readiness`, `inspect registration`, `season roll-forward`, `fees change`). Add the command to `src/index.ts` and its logic to a testable function that takes a `CommandContext`.

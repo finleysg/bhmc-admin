@@ -9,7 +9,7 @@ import type { PublicSiteService } from "../../public-site"
 import type { ReadinessService } from "../../readiness"
 import type { LibraryService } from "../../library"
 import type { PhotosService } from "../../photos"
-import type { RecordsService } from "../../records"
+import type { FeeTypesService, PoliciesService, RecordsService } from "../../records"
 import type { PlayerService } from "../../registration"
 import type { InspectorService } from "../../registration/inspector/inspector.service"
 import { McpTools, type ToolContext } from "../mcp-tools"
@@ -55,7 +55,8 @@ describe("McpTools", () => {
 		get: jest.fn(),
 		update: jest.fn(),
 		codes: jest.fn(),
-		staticDocuments: jest.fn(),
+		slot: jest.fn(),
+		slots: jest.fn(),
 		createStatic: jest.fn(),
 		updateStatic: jest.fn(),
 	}
@@ -64,6 +65,7 @@ describe("McpTools", () => {
 		get: jest.fn(),
 		update: jest.fn(),
 		tags: jest.fn(),
+		tag: jest.fn(),
 		renameTag: jest.fn(),
 		deleteTag: jest.fn(),
 	}
@@ -75,10 +77,26 @@ describe("McpTools", () => {
 		deleteAce: jest.fn(),
 		damCups: jest.fn(),
 		damCup: jest.fn(),
+		damCupForSeason: jest.fn(),
+		boardMembers: jest.fn(),
 		createDamCup: jest.fn(),
 		updateDamCup: jest.fn(),
 	}
 	const players = { searchPlayers: jest.fn() }
+	const feeTypes = {
+		list: jest.fn(),
+		get: jest.fn(),
+		create: jest.fn(),
+		update: jest.fn(),
+		delete: jest.fn(),
+	}
+	const policies = {
+		list: jest.fn(),
+		get: jest.fn(),
+		create: jest.fn(),
+		update: jest.fn(),
+		delete: jest.fn(),
+	}
 	const tools = new McpTools(
 		readiness as unknown as ReadinessService,
 		{} as InspectorService,
@@ -91,6 +109,8 @@ describe("McpTools", () => {
 		photos as unknown as PhotosService,
 		records as unknown as RecordsService,
 		players as unknown as PlayerService,
+		feeTypes as unknown as FeeTypesService,
+		policies as unknown as PoliciesService,
 	)
 	const ctx: ToolContext = { user: user(["Event Admin"]), audit: { actorId: 7, client: "mcp" } }
 	const byName = (name: string) => tools.all.find((t) => t.name === name)!
@@ -295,8 +315,13 @@ describe("McpTools", () => {
 		})
 
 		it("fills an empty club document code and replaces a filled one", async () => {
-			documents.codes.mockResolvedValue([{ code: "BYLAW" }, { code: "CUP" }])
-			documents.staticDocuments.mockResolvedValue([{ id: 9, code: "CUP", document: { id: 1 } }])
+			documents.slot.mockImplementation((code: string) =>
+				Promise.resolve(
+					code === "CUP"
+						? { code: "CUP", staticDocumentId: 9, document: { id: 1 } }
+						: { code: "BYLAW", staticDocumentId: null, document: null },
+				),
+			)
 
 			await run("set_club_document", { code: "BYLAW", documentId: 5, apply: true }, clubAdmin)
 			await run("set_club_document", { code: "CUP", documentId: 6, apply: true }, clubAdmin)
@@ -309,8 +334,8 @@ describe("McpTools", () => {
 		})
 
 		it("refuses an unknown club document code", async () => {
+			documents.slot.mockRejectedValue(new Error("not found"))
 			documents.codes.mockResolvedValue([{ code: "BYLAW" }])
-			documents.staticDocuments.mockResolvedValue([])
 
 			const result = await run("set_club_document", { code: "NOPE", documentId: 5 }, clubAdmin)
 
@@ -319,7 +344,7 @@ describe("McpTools", () => {
 		})
 
 		it("reports a tag in use as refused in the dry run", async () => {
-			photos.tags.mockResolvedValue([{ id: 2, name: "Opener", photos: 3, documents: 0, events: 1 }])
+			photos.tag.mockResolvedValue({ id: 2, name: "Opener", photos: 3, documents: 0, events: 1 })
 
 			const result = await run("delete_tag", { tagId: 2 }, clubAdmin)
 
@@ -356,7 +381,7 @@ describe("McpTools", () => {
 		})
 
 		it("previews a Dam Cup result for a season that already has one as refused", async () => {
-			records.damCups.mockResolvedValue([{ id: 9, season: 2026 }])
+			records.damCupForSeason.mockResolvedValue({ id: 9, season: 2026 })
 
 			const result = await run(
 				"save_dam_cup",
@@ -402,6 +427,81 @@ describe("McpTools", () => {
 			const names = tools.forUser(user(["Event Admin"])).map((t) => t.name)
 			expect(names).toContain("find_players")
 			expect(names).not.toContain("save_ace")
+		})
+	})
+
+	describe("fee types and policies", () => {
+		const eventAdmin: ToolContext = {
+			user: user(["Event Admin"]),
+			audit: { actorId: 7, client: "mcp" },
+		}
+		const clubAdmin: ToolContext = {
+			user: user(["Club Admin"]),
+			audit: { actorId: 7, client: "mcp" },
+		}
+		const parsed = (result: { content: { text: string }[] }) =>
+			JSON.parse(result.content[0].text) as unknown
+
+		it("keeps fee types for Event Admins and policies for Club Admins", () => {
+			const eventTools = tools.forUser(eventAdmin.user).map((t) => t.name)
+			const clubTools = tools.forUser(clubAdmin.user).map((t) => t.name)
+			expect(eventTools).toContain("save_fee_type")
+			expect(eventTools).not.toContain("save_policy")
+			expect(clubTools).toContain("save_policy")
+			expect(clubTools).not.toContain("save_fee_type")
+		})
+
+		it("previews a fee type change with how many event fees use it", async () => {
+			feeTypes.get.mockResolvedValue({
+				id: 9,
+				name: "Cart Fee",
+				code: "C",
+				payout: "Credit",
+				restriction: "None",
+				eventFees: 205,
+			})
+
+			const result = await run("save_fee_type", { feeTypeId: 9, name: "Cart" }, eventAdmin)
+
+			expect(parsed(result)).toMatchObject({
+				dryRun: true,
+				usedByEventFees: 205,
+				before: { name: "Cart Fee" },
+				after: { name: "Cart", code: "C" },
+			})
+			expect(feeTypes.update).not.toHaveBeenCalled()
+		})
+
+		it("changes a policy's text with apply", async () => {
+			await run("save_policy", { policyId: 4, description: "New **text**", apply: true }, clubAdmin)
+
+			expect(policies.update).toHaveBeenCalledWith(
+				4,
+				{ description: "New **text**" },
+				clubAdmin.audit,
+			)
+		})
+	})
+
+	describe("paging", () => {
+		const clubAdmin: ToolContext = {
+			user: user(["Club Admin"]),
+			audit: { actorId: 7, client: "mcp" },
+		}
+
+		it("passes the search and page to a list tool, with defaults", async () => {
+			await run("list_aces", { search: "finley", season: 2026, page: 2 }, clubAdmin)
+			await run("list_board_members", {}, clubAdmin)
+
+			expect(records.aces).toHaveBeenCalledWith(
+				{ q: "finley", season: 2026 },
+				{ page: 2, pageSize: 25, offset: 25 },
+			)
+		})
+
+		it("refuses a page size that isn't offered", () => {
+			const t = byName("list_aces")
+			expect(() => t.inputSchema!.parse({ pageSize: 30 })).toThrow()
 		})
 	})
 })

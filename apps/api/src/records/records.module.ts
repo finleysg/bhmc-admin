@@ -3,14 +3,28 @@ import { Module } from "@nestjs/common"
 import { DatabaseModule } from "../database/database.module"
 import { PublicSiteModule } from "../public-site"
 
-import { AcesController, BoardMembersController, DamCupController } from "./records.controller"
+import { FeeTypesService } from "./fee-types.service"
+import { PoliciesService } from "./policies.service"
+import {
+	AcesController,
+	BoardMembersController,
+	DamCupController,
+	FeeTypesController,
+	PoliciesController,
+} from "./records.controller"
 import { RecordsRepository } from "./records.repository"
 import { RecordsService } from "./records.service"
 
 @Module({
 	imports: [DatabaseModule, PublicSiteModule],
-	controllers: [AcesController, BoardMembersController, DamCupController],
-	providers: [RecordsRepository, RecordsService],
-	exports: [RecordsService],
+	controllers: [
+		AcesController,
+		BoardMembersController,
+		DamCupController,
+		FeeTypesController,
+		PoliciesController,
+	],
+	providers: [FeeTypesService, PoliciesService, RecordsRepository, RecordsService],
+	exports: [FeeTypesService, PoliciesService, RecordsService],
 })
 export class RecordsModule {}

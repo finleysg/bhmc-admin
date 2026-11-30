@@ -8,7 +8,7 @@ from django.test import TestCase
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from events.models import Event, EventSession
+from events.models import Event, EventSession, FeeType
 
 
 class EventApiIsReadOnlyTestCase(TestCase):
@@ -88,3 +88,32 @@ class EventAdminIsReadOnlyTestCase(TestCase):
         self.assertEqual(self.client.get(url).status_code, 200)
         self.assertEqual(self.client.post(url, {"name": "Late"}).status_code, 403)
         self.assertEqual(self.client.get("/admin/events/eventsession/add/").status_code, 403)
+
+
+class FeeTypesAreReadOnlyTestCase(TestCase):
+    """Fee types moved to the NestJS API (admin modernization slice 9)."""
+
+    fixtures = ["fee_type"]
+
+    def setUp(self):
+        self.client = APIClient()
+        self.admin = User.objects.create_superuser("admin", "admin@example.com", "pass")
+        self.client.force_authenticate(self.admin)
+        self.fee_type = FeeType.objects.first()
+
+    def test_reads_fee_types_but_refuses_changes(self):
+        self.assertEqual(self.client.get("/api/fee-types/").status_code, status.HTTP_200_OK)
+        url = f"/api/fee-types/{self.fee_type.id}/"
+        for method, path in (("post", "/api/fee-types/"), ("put", url), ("delete", url)):
+            response = getattr(self.client, method)(path, {"name": "Changed"})
+            self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED, method)
+        self.assertTrue(
+            FeeType.objects.filter(pk=self.fee_type.id, name=self.fee_type.name).exists()
+        )
+
+    def test_admin_shows_a_fee_type_without_letting_it_change(self):
+        self.client.force_login(self.admin)
+        url = f"/admin/events/feetype/{self.fee_type.id}/change/"
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual(self.client.post(url, {"name": "Changed"}).status_code, 403)
+        self.assertEqual(self.client.get("/admin/events/feetype/add/").status_code, 403)

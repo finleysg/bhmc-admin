@@ -15,10 +15,11 @@ import {
 	UseInterceptors,
 } from "@nestjs/common"
 import { FileInterceptor } from "@nestjs/platform-express"
-import type { Photo, Tag, TagUsage } from "@repo/domain/types"
+import type { Choice, Page, Photo, Tag, TagUsage } from "@repo/domain/types"
 
 import { Audit, type AuditContext } from "../audit"
 import { ClubAdmin, Roles, type AuthenticatedRequest } from "../auth"
+import { parsePaging, searchTerm } from "../common"
 
 import { PhotosService, type PhotoFile } from "./photos.service"
 
@@ -69,15 +70,19 @@ export class PhotosController {
 	@Get()
 	@ClubAdmin()
 	list(
-		@Query("year") year?: string,
-		@Query("tag") tag?: string,
-		@Query("limit") limit?: string,
-	): Promise<Photo[]> {
-		return this.service.list({
-			year: positiveInt(year),
-			tag: tag?.trim() || undefined,
-			limit: Math.min(positiveInt(limit) ?? 50, 200),
-		})
+		@Query()
+		query: {
+			q?: string
+			year?: string
+			tag?: string
+			page?: string
+			pageSize?: string
+		},
+	): Promise<Page<Photo>> {
+		return this.service.list(
+			{ q: searchTerm(query.q), year: positiveInt(query.year), tag: searchTerm(query.tag) },
+			parsePaging(query),
+		)
 	}
 
 	@Get(":id")
@@ -122,9 +127,22 @@ export class TagsController {
 	constructor(@Inject(PhotosService) private readonly service: PhotosService) {}
 
 	@Get()
+	@ClubAdmin()
+	list(@Query() query: { q?: string; page?: string; pageSize?: string }): Promise<Page<TagUsage>> {
+		return this.service.tags({ q: searchTerm(query.q) }, parsePaging(query))
+	}
+
+	/** Every tag, for an event's photo tag and the photo tag picker. */
+	@Get("choices")
 	@Roles("event-admin", "club-admin")
-	list(): Promise<TagUsage[]> {
-		return this.service.tags()
+	choices(): Promise<Choice[]> {
+		return this.service.tagChoices()
+	}
+
+	@Get(":id")
+	@ClubAdmin()
+	get(@Param("id", ParseIntPipe) id: number): Promise<TagUsage> {
+		return this.service.tag(id)
 	}
 
 	@Post()

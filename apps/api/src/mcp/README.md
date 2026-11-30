@@ -7,7 +7,7 @@
 - **claude.ai:** Customize → Connectors → Add custom connector, URL `https://<api host>/mcp`. Leave the OAuth settings at their defaults. Connect, then sign in with your bhmc.org email and password. Connectors added on claude.ai are also available in the Claude mobile app.
 - **Claude Code:** `claude mcp add --transport http bhmc https://<api host>/mcp` (locally `http://localhost:3333/mcp`). Then run `/mcp` to sign in.
 
-Only Event Admins, Club Admins, Board members, and superusers can connect, and each sees only the tools their roles allow. Board alone gets `whoami` and the library tools. Club content tools (documents, club documents, photos, tags) live in `club-tools.ts`; club records (aces, board members, Dam Cup) and `find_players` in `record-tools.ts`.
+Only Event Admins, Club Admins, Board members, and superusers can connect, and each sees only the tools their roles allow. Board alone gets `whoami` and the library tools. Club content tools (documents, club documents, photos, tags) live in `club-tools.ts`; club records (aces, board members, Dam Cup, fee types, policies) and `find_players` in `record-tools.ts`.
 
 ## Tools
 
@@ -37,3 +37,5 @@ Library uploads (`library upload`, `library add-version`) are CLI only. A tool's
 - **Each tool declares its roles**, matching the `@EventAdmin()` / `@ClubAdmin()` of the endpoint behind it. An empty list means any admin.
 - **Results are JSON text.** A service's `HttpException` or a `ToolError` becomes a tool error with its message, so the agent can explain or retry.
 - **To add a tool**, add it to `McpTools.define()` in `mcp-tools.ts`, cover it in `__tests__/mcp-tools.test.ts`, and add the CLI command too when it makes sense there.
+
+List tools are paged ([ADR 0008](../../../../docs/adr/0008-admin-lists-paged-records-addressable.md)): they take `search`, `page`, and `pageSize` (`listInput` and `pagingOf` in `mcp-tool.ts`) and return `{ items, total, page, pageSize }`.

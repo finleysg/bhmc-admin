@@ -1,8 +1,9 @@
 import { z } from "zod"
 
-import type { AdminRole, DjangoUser } from "@repo/domain/types"
+import { PAGE_SIZES, type AdminRole, type DjangoUser } from "@repo/domain/types"
 
 import type { AuditContext } from "../audit"
+import { parsePaging, type Paging } from "../common"
 
 /** The user a tool runs for, and the audit context its changes are recorded under. */
 export interface ToolContext {
@@ -53,3 +54,23 @@ export const APPLY_NOTE =
 
 export const id = z.number().int().positive()
 export const apply = z.boolean().default(false).describe("Make the change. Omit for a dry run.")
+
+/** The paging every list tool takes (ADR 0008); lists return { items, total, page, pageSize }. */
+export const listInput = {
+	search: z.string().optional().describe("Words to match"),
+	page: z.number().int().min(1).default(1).describe("The page, from 1"),
+	pageSize: z
+		.union(
+			PAGE_SIZES.map((n) => z.literal(n)) as [
+				z.ZodLiteral<25>,
+				z.ZodLiteral<50>,
+				z.ZodLiteral<100>,
+			],
+		)
+		.default(25)
+		.describe(`Items per page: ${PAGE_SIZES.join(", ")}`),
+}
+
+export function pagingOf(args: { page: number; pageSize: number }): Paging {
+	return parsePaging({ page: String(args.page), pageSize: String(args.pageSize) })
+}

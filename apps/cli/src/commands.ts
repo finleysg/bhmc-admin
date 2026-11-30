@@ -2,7 +2,7 @@ import type {
 	AdminRole,
 	EventReadiness,
 	EventTypeValue,
-	FeeType,
+	Choice,
 	InspectorSearchResult,
 	ReadinessSummary,
 	RegistrationInspection,
@@ -236,7 +236,8 @@ export async function feesChange(ctx: CommandContext, args: FeeChangeArgs) {
 
 async function feeTypeId(ctx: CommandContext, value: string): Promise<number> {
 	if (/^\d+$/.test(value)) return Number(value)
-	const types = await ctx.api.get<FeeType[]>("/fee-types")
+	// Every fee type, unpaged, so a name beyond the list's first page is still found.
+	const types = await ctx.api.get<Choice[]>("/fee-types/choices")
 	const match = types.find((t) => t.name.toLowerCase() === value.trim().toLowerCase())
 	if (!match) {
 		throw new CliError(

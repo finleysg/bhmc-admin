@@ -2,10 +2,11 @@ import { stat } from "node:fs/promises"
 import { basename, extname } from "node:path"
 
 import {
-	type ClubDocumentCode,
+	type ClubDocumentSlot,
 	type Document,
 	DOCUMENT_TYPES,
 	type DocumentTypeCode,
+	type Page,
 	type Photo,
 	type StaticDocument,
 	type Tag,
@@ -14,6 +15,7 @@ import {
 
 import type { CommandContext } from "./commands"
 import { CliError } from "./errors"
+import { listQuery, type ListOptions } from "./paging"
 
 /**
  * Club content (admin modernization slice 9): documents, club documents, photos, and tags.
@@ -65,16 +67,14 @@ function documentType(value: string | undefined): DocumentTypeCode | undefined {
 
 export function documentsList(
 	ctx: CommandContext,
-	options: { event?: string; season?: string; type?: string },
+	options: ListOptions & { event?: string; season?: string; type?: string },
 ) {
-	const params = new URLSearchParams()
-	if (options.event) params.set("eventId", String(positiveId(options.event, "event id")))
-	const year = season(options.season)
-	if (year !== undefined) params.set("year", String(year))
-	const type = documentType(options.type)
-	if (type) params.set("type", type)
-	const query = params.size ? `?${params}` : ""
-	return ctx.api.get<Document[]>(`/documents${query}`)
+	const query = listQuery(options, {
+		eventId: options.event ? positiveId(options.event, "event id") : undefined,
+		year: season(options.season),
+		type: documentType(options.type),
+	})
+	return ctx.api.get<Page<Document>>(`/documents${query}`)
 }
 
 /** Uploads a document from disk; its title defaults to the file name. */
@@ -152,12 +152,9 @@ export async function documentsDelete(
 
 // ── Club documents ─────────────────────────────────────────────────────
 
-export async function clubDocumentsList(ctx: CommandContext) {
-	const [codes, filled] = await Promise.all([
-		ctx.api.get<ClubDocumentCode[]>("/club-document-codes"),
-		ctx.api.get<StaticDocument[]>("/static-documents"),
-	])
-	return codes.map((c) => ({ ...c, staticDocument: filled.find((s) => s.code === c.code) ?? null }))
+/** The club document codes, each with the document filling it. */
+export function clubDocumentsList(ctx: CommandContext, options: ListOptions) {
+	return ctx.api.get<Page<ClubDocumentSlot>>(`/club-document-codes${listQuery(options)}`)
 }
 
 /** Points a club document code at a document, filling it or replacing its document. */
@@ -168,26 +165,25 @@ export async function clubDocumentsSet(
 	options: { apply?: boolean },
 ) {
 	const docId = positiveId(documentId, "document id")
-	const codes = await ctx.api.get<ClubDocumentCode[]>("/club-document-codes")
-	if (!codes.some((c) => c.code === code)) {
-		throw new CliError(
-			`No club document code ${code}. Codes: ${codes.map((c) => c.code).join(", ")}`,
-		)
-	}
-	const current = (await ctx.api.get<StaticDocument[]>("/static-documents")).find(
-		(s) => s.code === code,
-	)
+	const slot = await ctx.api
+		.get<ClubDocumentSlot>(`/club-document-codes/${encodeURIComponent(code)}`)
+		.catch((error: unknown) => {
+			if (error instanceof CliError && error.status === 404) {
+				throw new CliError(`No club document code ${code}`, 404)
+			}
+			throw error
+		})
 	if (!options.apply) {
 		const doc = await ctx.api.get<Document>(`/documents/${docId}`)
 		return {
 			dryRun: true,
 			code,
-			before: current ? { documentId: current.document.id, title: current.document.title } : null,
+			before: slot.document ? { documentId: slot.document.id, title: slot.document.title } : null,
 			after: { documentId: doc.id, title: doc.title },
 		}
 	}
-	return current
-		? ctx.api.request<StaticDocument>("PUT", `/static-documents/${current.id}`, {
+	return slot.staticDocumentId !== null
+		? ctx.api.request<StaticDocument>("PUT", `/static-documents/${slot.staticDocumentId}`, {
 				documentId: docId,
 			})
 		: ctx.api.request<StaticDocument>("POST", "/static-documents", { code, documentId: docId })
@@ -197,25 +193,18 @@ export async function clubDocumentsSet(
 
 export function photosList(
 	ctx: CommandContext,
-	options: { season?: string; tag?: string; limit?: string },
+	options: ListOptions & { season?: string; tag?: string },
 ) {
-	const params = new URLSearchParams()
-	const year = season(options.season)
-	if (year !== undefined) params.set("year", String(year))
-	if (options.tag) params.set("tag", options.tag)
-	if (options.limit) params.set("limit", String(positiveId(options.limit, "limit")))
-	const query = params.size ? `?${params}` : ""
-	return ctx.api.get<Photo[]>(`/photos${query}`)
+	const query = listQuery(options, { year: season(options.season), tag: options.tag })
+	return ctx.api.get<Page<Photo>>(`/photos${query}`)
 }
 
-export function tagsList(ctx: CommandContext) {
-	return ctx.api.get<TagUsage[]>("/tags")
+export function tagsList(ctx: CommandContext, options: ListOptions) {
+	return ctx.api.get<Page<TagUsage>>(`/tags${listQuery(options)}`)
 }
 
-async function findTag(ctx: CommandContext, tagId: number): Promise<TagUsage> {
-	const tag = (await tagsList(ctx)).find((t) => t.id === tagId)
-	if (!tag) throw new CliError(`No tag ${tagId}`, 404)
-	return tag
+function findTag(ctx: CommandContext, tagId: number): Promise<TagUsage> {
+	return ctx.api.get<TagUsage>(`/tags/${tagId}`)
 }
 
 export async function tagsRename(

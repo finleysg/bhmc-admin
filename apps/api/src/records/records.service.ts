@@ -5,12 +5,12 @@ import {
 	Injectable,
 	NotFoundException,
 } from "@nestjs/common"
-import type { Ace, BoardMember, DamCupResult } from "@repo/domain/types"
+import type { Ace, BoardMember, DamCupResult, Page } from "@repo/domain/types"
 import { z } from "zod"
 
 import { AuditService, cleared, type AuditContext } from "../audit"
-import { parseBody } from "../common"
-import { DrizzleService, type AceRow, type BoardMemberRow } from "../database"
+import { parseBody, toPage, type Paging } from "../common"
+import { DrizzleService, type AceRow, type BoardMemberRow, type DamCupRow } from "../database"
 import { PublicSiteService } from "../public-site"
 
 import { RecordsRepository, type PlayerName, type Tx } from "./records.repository"
@@ -87,6 +87,29 @@ const damCupValues = (row: {
 	site: row.site,
 })
 
+const toAce = ({ ace, player }: { ace: AceRow; player: PlayerName }): Ace => ({
+	id: ace.id,
+	season: ace.season,
+	holeName: ace.holeName,
+	player: toPlayer(player),
+	shotDate: ace.shotDate,
+})
+
+const toBoardMember = ({
+	member,
+	player,
+}: {
+	member: BoardMemberRow
+	player: PlayerName
+}): BoardMember => ({
+	id: member.id,
+	player: toPlayer(player),
+	role: member.role,
+	termExpires: member.termExpires,
+})
+
+const toDamCup = (row: DamCupRow): DamCupResult => ({ id: row.id, ...damCupValues(row) })
+
 /**
  * Club records moved here from Django (admin modernization slice 9): aces, board members,
  * and Dam Cup results. Every write is audited and clears the public site's cached copy.
@@ -108,20 +131,15 @@ export class RecordsService {
 
 	// ── Aces ──
 
-	async aces(season?: number): Promise<Ace[]> {
-		return (await this.repository.aces(season)).map(({ ace, player }) => ({
-			id: ace.id,
-			season: ace.season,
-			holeName: ace.holeName,
-			player: toPlayer(player),
-			shotDate: ace.shotDate,
-		}))
+	async aces(filter: { q?: string; season?: number }, paging: Paging): Promise<Page<Ace>> {
+		const { rows, total } = await this.repository.aces(filter, paging)
+		return toPage(rows.map(toAce), total, paging)
 	}
 
 	async ace(aceId: number): Promise<Ace> {
-		const found = (await this.aces()).find((a) => a.id === aceId)
+		const found = await this.repository.findAce(aceId)
 		if (!found) throw new NotFoundException(`Ace ${aceId} not found`)
-		return found
+		return toAce(found)
 	}
 
 	async createAce(body: unknown, context: AuditContext): Promise<Ace> {
@@ -183,19 +201,15 @@ export class RecordsService {
 
 	// ── Board members ──
 
-	async boardMembers(): Promise<BoardMember[]> {
-		return (await this.repository.boardMembers()).map(({ member, player }) => ({
-			id: member.id,
-			player: toPlayer(player),
-			role: member.role,
-			termExpires: member.termExpires,
-		}))
+	async boardMembers(filter: { q?: string }, paging: Paging): Promise<Page<BoardMember>> {
+		const { rows, total } = await this.repository.boardMembers(filter, paging)
+		return toPage(rows.map(toBoardMember), total, paging)
 	}
 
 	async boardMember(memberId: number): Promise<BoardMember> {
-		const found = (await this.boardMembers()).find((m) => m.id === memberId)
+		const found = await this.repository.findBoardMember(memberId)
 		if (!found) throw new NotFoundException(`Board member ${memberId} not found`)
-		return found
+		return toBoardMember(found)
 	}
 
 	async createBoardMember(body: unknown, context: AuditContext): Promise<BoardMember> {
@@ -261,14 +275,21 @@ export class RecordsService {
 
 	// ── Dam Cup ──
 
-	async damCups(): Promise<DamCupResult[]> {
-		return (await this.repository.damCups()).map((row) => ({ id: row.id, ...damCupValues(row) }))
+	async damCups(filter: { q?: string }, paging: Paging): Promise<Page<DamCupResult>> {
+		const { rows, total } = await this.repository.damCups(filter, paging)
+		return toPage(rows.map(toDamCup), total, paging)
 	}
 
 	async damCup(damCupId: number): Promise<DamCupResult> {
-		const found = (await this.damCups()).find((d) => d.id === damCupId)
+		const found = await this.repository.findDamCup(damCupId)
 		if (!found) throw new NotFoundException(`Dam Cup result ${damCupId} not found`)
-		return found
+		return toDamCup(found)
+	}
+
+	/** A season's result, or null when it has none. */
+	async damCupForSeason(season: number): Promise<DamCupResult | null> {
+		const found = await this.repository.findDamCupForSeason(season)
+		return found ? toDamCup(found) : null
 	}
 
 	async createDamCup(body: unknown, context: AuditContext): Promise<DamCupResult> {

@@ -104,7 +104,24 @@ describe("/documents", () => {
 		const res = await t.http(eventAdmin).get(`/documents?eventId=${event.id}`)
 
 		expect(res.status).toBe(200)
-		expect((res.body as { title: string }[]).map((d) => d.title)).toEqual(["Tee times"])
+		expect(res.body).toMatchObject({ total: 1, page: 1, pageSize: 25 })
+		expect((res.body as { items: { title: string }[] }).items.map((d) => d.title)).toEqual([
+			"Tee times",
+		])
+	})
+
+	it("pages and searches documents, and refuses a page size it doesn't offer", async () => {
+		for (const title of ["Results A", "Results B", "Flyer"]) {
+			await upload(clubAdmin, { title, documentType: "O", year: "2027" }, `${title}.pdf`)
+		}
+
+		const searched = await t.http(clubAdmin).get("/documents?q=results&page=1&pageSize=25")
+		const second = await t.http(clubAdmin).get("/documents?page=2&pageSize=25")
+		const bad = await t.http(clubAdmin).get("/documents?pageSize=30")
+
+		expect(searched.body).toMatchObject({ total: 2 })
+		expect(second.body).toMatchObject({ items: [], total: 3, page: 2 })
+		expect(bad.status).toBe(400)
 	})
 
 	it("updates details without a new file, and audits only what changed", async () => {
@@ -270,11 +287,28 @@ describe("/static-documents", () => {
 		return (res.body as { id: number }).id
 	}
 
-	it("lists the codes", async () => {
+	it("lists the codes with the documents filling them, and shows one code", async () => {
+		const doc = await createDocument("bylaws")
+		await t.http(clubAdmin).post("/static-documents").send({ code: "BYLAW", documentId: doc })
+
 		const res = await t.http(clubAdmin).get("/club-document-codes")
+		const searched = await t.http(clubAdmin).get("/club-document-codes?q=dam")
+		const one = await t.http(clubAdmin).get("/club-document-codes/CUP")
+		const missing = await t.http(clubAdmin).get("/club-document-codes/NOPE")
 
 		expect(res.status).toBe(200)
-		expect((res.body as { code: string }[]).map((c) => c.code)).toEqual(["BYLAW", "CUP"])
+		expect(res.body).toMatchObject({
+			total: 2,
+			items: [
+				{ code: "BYLAW", staticDocumentId: expect.any(Number) as number, document: { id: doc } },
+				{ code: "CUP", staticDocumentId: null, document: null },
+			],
+		})
+		expect((searched.body as { items: { code: string }[] }).items.map((c) => c.code)).toEqual([
+			"CUP",
+		])
+		expect(one.body).toMatchObject({ code: "CUP", displayName: "Dam Cup", document: null })
+		expect(missing.status).toBe(404)
 	})
 
 	it("fills a code, replaces its document, and empties it, auditing each", async () => {

@@ -91,10 +91,15 @@ describe("GET /api/events/[id]/status", () => {
 
 	it("returns event status with all data when all fetches succeed", async () => {
 		const mockEvent = createMockEvent()
-		const mockDocuments = [
-			{ id: 1, event: 1 },
-			{ id: 2, event: 1 },
-		]
+		const mockDocuments = {
+			items: [
+				{ id: 1, event: 1 },
+				{ id: 2, event: 1 },
+			],
+			total: 2,
+			page: 1,
+			pageSize: 25,
+		}
 		const mockSpots = { availableSpots: 8, totalSpots: 40 }
 
 		mockFetch
@@ -132,7 +137,7 @@ describe("GET /api/events/[id]/status", () => {
 
 	it("defaults spots to 0 when available spots fetch fails", async () => {
 		const mockEvent = createMockEvent()
-		const mockDocuments = [{ id: 1, event: 1 }]
+		const mockDocuments = { items: [{ id: 1, event: 1 }], total: 1, page: 1, pageSize: 25 }
 
 		mockFetch
 			.mockResolvedValueOnce({ ok: true, json: () => Promise.resolve(mockEvent) })

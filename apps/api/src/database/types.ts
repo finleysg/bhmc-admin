@@ -29,6 +29,7 @@ import {
 	photo,
 	photoTag,
 	player,
+	policy,
 	refund,
 	registration,
 	registrationChangeLog,
@@ -99,6 +100,7 @@ export type StaticDocumentRow = typeof staticDocument.$inferSelect
 export type AceRow = typeof ace.$inferSelect
 export type BoardMemberRow = typeof boardMember.$inferSelect
 export type DamCupRow = typeof damCup.$inferSelect
+export type PolicyRow = typeof policy.$inferSelect
 
 // Auth
 export type AuthUserRow = typeof authUser.$inferSelect

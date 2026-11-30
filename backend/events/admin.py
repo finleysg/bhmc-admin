@@ -239,7 +239,7 @@ class EventFeesInline(ReadOnlyAdminMixin, admin.TabularInline):
     ]
 
 
-class FeeTypeAdmin(admin.ModelAdmin):
+class FeeTypeAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
     fields = [
         "name",
         "code",

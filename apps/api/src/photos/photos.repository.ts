@@ -1,7 +1,9 @@
-import { and, asc, count, desc, eq, inArray, sql, type SQL } from "drizzle-orm"
+import { and, asc, count, desc, eq, inArray, like, sql, type SQL } from "drizzle-orm"
 import type { MySql2Database } from "drizzle-orm/mysql2"
 
 import { Inject, Injectable } from "@nestjs/common"
+
+import { containing, type Paging } from "../common"
 
 import {
 	DrizzleService,
@@ -18,9 +20,14 @@ import {
 export type Tx = MySql2Database
 
 export interface PhotoFilter {
+	q?: string
 	year?: number
 	tag?: string
-	limit: number
+}
+
+export interface Rows<T> {
+	rows: T[]
+	total: number
 }
 
 export interface TagCounts {
@@ -34,8 +41,10 @@ export interface TagCounts {
 export class PhotosRepository {
 	constructor(@Inject(DrizzleService) private readonly drizzle: DrizzleService) {}
 
-	async list(filter: PhotoFilter): Promise<PhotoRow[]> {
-		const where: SQL[] = []
+	/** Club photos (not profile pictures), newest first, matching a caption. */
+	async list(filter: PhotoFilter, paging: Paging): Promise<Rows<PhotoRow>> {
+		const where: SQL[] = [sql`${photo.year} <> 0`]
+		if (filter.q) where.push(like(photo.caption, containing(filter.q)))
 		if (filter.year !== undefined) where.push(eq(photo.year, filter.year))
 		if (filter.tag !== undefined) {
 			where.push(
@@ -49,12 +58,18 @@ export class PhotosRepository {
 				),
 			)
 		}
-		return this.drizzle.db
+		const rows = await this.drizzle.db
 			.select()
 			.from(photo)
 			.where(and(...where))
 			.orderBy(desc(photo.id))
-			.limit(filter.limit)
+			.limit(paging.pageSize)
+			.offset(paging.offset)
+		const [counted] = await this.drizzle.db
+			.select({ n: count() })
+			.from(photo)
+			.where(and(...where))
+		return { rows, total: counted?.n ?? 0 }
 	}
 
 	async find(id: number): Promise<PhotoRow | undefined> {
@@ -146,7 +161,8 @@ export class PhotosRepository {
 
 	// ── Tags ──
 
-	async tagCounts(): Promise<TagCounts[]> {
+	/** Tags by name with their uses, matching a name. */
+	async tagCounts(filter: { q?: string; id?: number }, paging?: Paging): Promise<Rows<TagCounts>> {
 		const photos = this.drizzle.db
 			.select({ tagId: photoTag.tagId, n: count().as("photo_n") })
 			.from(photoTag)
@@ -162,6 +178,9 @@ export class PhotosRepository {
 			.from(event)
 			.groupBy(event.defaultTagId)
 			.as("event_counts")
+		const where: SQL[] = []
+		if (filter.q) where.push(like(contentTag.name, containing(filter.q)))
+		if (filter.id !== undefined) where.push(eq(contentTag.id, filter.id))
 		const rows = await this.drizzle.db
 			.select({
 				tag: contentTag,
@@ -173,13 +192,31 @@ export class PhotosRepository {
 			.leftJoin(photos, eq(photos.tagId, contentTag.id))
 			.leftJoin(documents, eq(documents.tagId, contentTag.id))
 			.leftJoin(events, eq(events.tagId, contentTag.id))
+			.where(and(...where))
 			.orderBy(asc(contentTag.name))
-		return rows.map((r) => ({
-			tag: r.tag,
-			photos: Number(r.photos),
-			documents: Number(r.documents),
-			events: Number(r.events),
-		}))
+			.limit(paging?.pageSize ?? 1)
+			.offset(paging?.offset ?? 0)
+		const [counted] = await this.drizzle.db
+			.select({ n: count() })
+			.from(contentTag)
+			.where(and(...where))
+		return {
+			rows: rows.map((r) => ({
+				tag: r.tag,
+				photos: Number(r.photos),
+				documents: Number(r.documents),
+				events: Number(r.events),
+			})),
+			total: counted?.n ?? 0,
+		}
+	}
+
+	/** Every tag, by name, for select inputs and pickers. */
+	async tagChoices(): Promise<{ id: number; name: string }[]> {
+		return this.drizzle.db
+			.select({ id: contentTag.id, name: contentTag.name })
+			.from(contentTag)
+			.orderBy(asc(contentTag.name))
 	}
 
 	async lockTag(tx: Tx, id: number): Promise<ContentTagRow | undefined> {

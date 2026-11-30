@@ -7,7 +7,7 @@ import {
 	type ClubEvent,
 	type ContentTag,
 	type Course,
-	type FeeType,
+	type Choice,
 	type SlotGroup,
 } from "@repo/domain/types"
 
@@ -37,8 +37,8 @@ export default async function EventSetupPage({
 	const [event, courses, feeTypes, tags] = await Promise.all([
 		apiGet<ClubEvent>(`/events/${eventId}/setup`),
 		apiGet<Course[]>("/courses"),
-		apiGet<FeeType[]>("/fee-types"),
-		apiGet<ContentTag[]>("/tags"),
+		apiGet<Choice[]>("/fee-types/choices"),
+		apiGet<ContentTag[]>("/tags/choices"),
 	])
 	const slotGroups = event.canChoose ? await apiGet<SlotGroup[]>(`/events/${eventId}/slots`) : []
 

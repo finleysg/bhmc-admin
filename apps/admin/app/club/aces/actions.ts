@@ -1,7 +1,10 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { redirect } from "next/navigation"
 import { z } from "zod"
+
+import type { Ace } from "@repo/domain/types"
 
 import type { FormState } from "@/lib/form-state"
 import { formNumber, invalidForm } from "@/lib/form-validation"
@@ -31,29 +34,39 @@ function parse(formData: FormData) {
 	})
 }
 
-/** Adds an ace, or changes one (`aceId`). */
-export async function saveAce(
-	aceId: number | null,
+/** Records an ace and opens its page. */
+export async function createAce(_prev: FormState, formData: FormData): Promise<FormState> {
+	const parsed = parse(formData)
+	if (!parsed.success) return invalidForm<AceField>(parsed.error)
+
+	const result = await apiRequest<Ace>("/aces", "POST", parsed.data)
+	if (!result.ok) return { status: "error", message: result.message }
+
+	revalidatePath("/club/aces")
+	redirect(`/club/aces/${result.data.id}`)
+}
+
+/** Saves changes to an ace. */
+export async function updateAce(
+	aceId: number,
 	_prev: FormState,
 	formData: FormData,
 ): Promise<FormState> {
 	const parsed = parse(formData)
 	if (!parsed.success) return invalidForm<AceField>(parsed.error)
 
-	const result =
-		aceId === null
-			? await apiRequest("/aces", "POST", parsed.data)
-			: await apiRequest(`/aces/${aceId}`, "PATCH", parsed.data)
+	const result = await apiRequest(`/aces/${aceId}`, "PATCH", parsed.data)
 	if (!result.ok) return { status: "error", message: result.message }
 
-	revalidatePath("/club/aces")
-	return { status: "success", message: aceId === null ? "Ace added" : "Ace saved" }
+	revalidatePath("/club/aces", "layout")
+	return { status: "success", message: "Ace saved" }
 }
 
-export async function deleteAce(aceId: number): Promise<FormState> {
+/** Deletes an ace and returns to the list it was opened from. */
+export async function deleteAce(aceId: number, returnTo: string): Promise<FormState> {
 	const result = await apiRequest(`/aces/${aceId}`, "DELETE")
 	if (!result.ok) return { status: "error", message: result.message }
 
 	revalidatePath("/club/aces")
-	return { status: "success", message: "Ace deleted" }
+	redirect(returnTo)
 }

@@ -201,13 +201,34 @@ describe("/photos and /tags", () => {
 			await upload(clubAdmin, { year: "2027", tags: "Opener|Other" })
 			const eventAdmin = await createUser({ roles: ["event-admin"] })
 
-			const res = await t.http(eventAdmin).get("/tags")
+			const res = await t.http(clubAdmin).get("/tags")
+			const one = await t.http(clubAdmin).get(`/tags/${tag.insertId}`)
+			const searched = await t.http(clubAdmin).get("/tags?q=oth")
+			const choices = await t.http(eventAdmin).get("/tags/choices")
 
 			expect(res.status).toBe(200)
-			expect(res.body).toEqual([
-				{ id: tag.insertId, name: "Opener", photos: 1, documents: 0, events: 1 },
-				expect.objectContaining({ name: "Other", photos: 1, events: 0 }),
+			expect(res.body).toEqual({
+				items: [
+					{ id: tag.insertId, name: "Opener", photos: 1, documents: 0, events: 1 },
+					expect.objectContaining({ name: "Other", photos: 1, events: 0 }),
+				],
+				total: 2,
+				page: 1,
+				pageSize: 25,
+			})
+			expect(one.body).toEqual({
+				id: tag.insertId,
+				name: "Opener",
+				photos: 1,
+				documents: 0,
+				events: 1,
+			})
+			expect(searched.body).toMatchObject({ total: 1, items: [{ name: "Other" }] })
+			expect(choices.body).toEqual([
+				{ id: tag.insertId, name: "Opener" },
+				expect.objectContaining({ name: "Other" }),
 			])
+			expect((await t.http(eventAdmin).get("/tags")).status).toBe(403)
 		})
 
 		it("creates and renames a tag, refusing duplicates", async () => {

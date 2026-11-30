@@ -32,6 +32,13 @@ export interface ClubDocumentCode {
 	location: string
 }
 
+/** A club document code with the document filling it, if any (the club documents list). */
+export interface ClubDocumentSlot extends ClubDocumentCode {
+	/** The static document record linking the code to its document. */
+	staticDocumentId: number | null
+	document: Document | null
+}
+
 export interface StaticDocument {
 	id: number
 	code: string

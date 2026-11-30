@@ -4,7 +4,7 @@ import { type FormEvent, useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 
-import type { Tag } from "@repo/domain/types"
+import type { Choice, Photo } from "@repo/domain/types"
 
 import { TagSelector } from "@/components/forms/tag-selector"
 import { Button } from "@/components/shadcn/button"
@@ -30,14 +30,12 @@ interface Errors {
 	form?: string
 }
 
-export function PhotoUploadForm({ tags }: { tags: Tag[] }) {
+export function PhotoUploadForm({ tags }: { tags: Choice[] }) {
 	const router = useRouter()
 	const [file, setFile] = useState<File | null>(null)
 	const [selected, setSelected] = useState<string[]>([])
 	const [errors, setErrors] = useState<Errors>({})
 	const [isPending, setPending] = useState(false)
-	// Remounts the form's uncontrolled fields after a successful upload.
-	const [formKey, setFormKey] = useState(0)
 
 	const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
 		e.preventDefault()
@@ -56,19 +54,16 @@ export function PhotoUploadForm({ tags }: { tags: Tag[] }) {
 		body.set("tags", selected.join("|"))
 		body.set("raw_image", file!)
 		setPending(true)
-		const result = await sendForm("/api/photos", "POST", body)
+		const result = await sendForm<Photo>("/api/photos", "POST", body)
 		setPending(false)
 		if (!result.ok) return setErrors({ form: result.message })
 
 		toast.success("Photo uploaded")
-		setFile(null)
-		setSelected([])
-		setFormKey((k) => k + 1)
-		router.refresh()
+		router.push(`/club/photos/${result.data.id}`)
 	}
 
 	return (
-		<form key={formKey} onSubmit={(e) => void onSubmit(e)} noValidate className="space-y-6">
+		<form onSubmit={(e) => void onSubmit(e)} noValidate className="space-y-6">
 			<Field data-invalid={!!errors.caption}>
 				<FieldLabel htmlFor="photo-caption">Caption</FieldLabel>
 				<Input

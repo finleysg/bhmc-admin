@@ -1,7 +1,9 @@
-import { and, asc, count, desc, eq, type SQL } from "drizzle-orm"
+import { and, asc, count, desc, eq, like, or, type SQL } from "drizzle-orm"
 import type { MySql2Database } from "drizzle-orm/mysql2"
 
 import { Inject, Injectable } from "@nestjs/common"
+
+import { containing, type Paging } from "../common"
 
 import {
 	DrizzleService,
@@ -19,6 +21,24 @@ import {
 
 export type Tx = MySql2Database
 
+export interface Rows<T> {
+	rows: T[]
+	total: number
+}
+
+function toSlotRow(row: {
+	code: ClubDocumentCodeRow
+	staticDocumentId: number | null
+	document: DocumentRow | null
+	eventType: string | null
+}) {
+	return {
+		code: row.code,
+		staticDocumentId: row.staticDocumentId,
+		document: row.document ? { document: row.document, eventType: row.eventType } : null,
+	}
+}
+
 /** A document with its event's type (null when it belongs to no event). */
 export interface DocumentWithEvent {
 	document: DocumentRow
@@ -26,6 +46,7 @@ export interface DocumentWithEvent {
 }
 
 export interface DocumentFilter {
+	q?: string
 	year?: number
 	eventId?: number
 	documentType?: string
@@ -42,15 +63,24 @@ export class DocumentsRepository {
 			.leftJoin(event, eq(event.id, document.eventId))
 	}
 
-	async list(filter: DocumentFilter): Promise<DocumentWithEvent[]> {
+	/** Documents, most recently changed first, matching a title. */
+	async list(filter: DocumentFilter, paging: Paging): Promise<Rows<DocumentWithEvent>> {
 		const where: SQL[] = []
+		if (filter.q) where.push(like(document.title, containing(filter.q)))
 		if (filter.year !== undefined) where.push(eq(document.year, filter.year))
 		if (filter.eventId !== undefined) where.push(eq(document.eventId, filter.eventId))
 		if (filter.documentType !== undefined)
 			where.push(eq(document.documentType, filter.documentType))
-		return this.selectWithEvent(this.drizzle.db)
+		const rows = await this.selectWithEvent(this.drizzle.db)
 			.where(and(...where))
-			.orderBy(desc(document.lastUpdate))
+			.orderBy(desc(document.lastUpdate), desc(document.id))
+			.limit(paging.pageSize)
+			.offset(paging.offset)
+		const [counted] = await this.drizzle.db
+			.select({ n: count() })
+			.from(document)
+			.where(and(...where))
+		return { rows, total: counted?.n ?? 0 }
 	}
 
 	async find(id: number, db: Tx = this.drizzle.db): Promise<DocumentWithEvent | undefined> {
@@ -97,6 +127,45 @@ export class DocumentsRepository {
 	}
 
 	// ── Club document codes and the documents filling them ──
+
+	/** The club document codes by name, matching a name or code, each with its document. */
+	async slots(filter: { q?: string }, paging: Paging) {
+		const where = filter.q
+			? or(
+					like(clubDocumentCode.displayName, containing(filter.q)),
+					like(clubDocumentCode.code, containing(filter.q)),
+				)
+			: undefined
+		const rows = await this.slotQuery()
+			.where(where)
+			.orderBy(asc(clubDocumentCode.displayName))
+			.limit(paging.pageSize)
+			.offset(paging.offset)
+		const [counted] = await this.drizzle.db
+			.select({ n: count() })
+			.from(clubDocumentCode)
+			.where(where)
+		return { rows: rows.map(toSlotRow), total: counted?.n ?? 0 }
+	}
+
+	async slot(code: string) {
+		const [row] = await this.slotQuery().where(eq(clubDocumentCode.code, code))
+		return row ? toSlotRow(row) : undefined
+	}
+
+	private slotQuery() {
+		return this.drizzle.db
+			.select({
+				code: clubDocumentCode,
+				staticDocumentId: staticDocument.id,
+				document,
+				eventType: event.eventType,
+			})
+			.from(clubDocumentCode)
+			.leftJoin(staticDocument, eq(staticDocument.code, clubDocumentCode.code))
+			.leftJoin(document, eq(document.id, staticDocument.documentId))
+			.leftJoin(event, eq(event.id, document.eventId))
+	}
 
 	async codes(): Promise<ClubDocumentCodeRow[]> {
 		return this.drizzle.db

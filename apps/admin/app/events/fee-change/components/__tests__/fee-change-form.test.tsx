@@ -53,7 +53,7 @@ describe("FeeChangeForm", () => {
 				message: "Greens Fee changed on 1 event",
 				change: { ...change, applied: true },
 			})
-		render(<FeeChangeForm season={2027} feeTypes={[{ id: 8, name: "Greens Fee" } as never]} />)
+		render(<FeeChangeForm season={2027} feeTypes={[{ id: 8, name: "Greens Fee" }]} />)
 
 		await user.click(screen.getByRole("button", { name: "Preview" }))
 

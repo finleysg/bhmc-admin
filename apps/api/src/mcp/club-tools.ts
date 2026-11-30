@@ -5,7 +5,18 @@ import { DOCUMENT_TYPES, type DocumentTypeCode } from "@repo/domain/types"
 import type { DocumentsService } from "../documents"
 import type { PhotosService } from "../photos"
 
-import { apply, APPLY_NOTE, id, READ, tool, ToolError, WRITE, type McpTool } from "./mcp-tool"
+import {
+	apply,
+	APPLY_NOTE,
+	id,
+	listInput,
+	pagingOf,
+	READ,
+	tool,
+	ToolError,
+	WRITE,
+	type McpTool,
+} from "./mcp-tool"
 
 const documentType = z
 	.enum(Object.keys(DOCUMENT_TYPES) as [DocumentTypeCode, ...DocumentTypeCode[]])
@@ -31,15 +42,17 @@ export function clubTools({ documents, photos }: ClubToolServices): McpTool[] {
 			name: "list_documents",
 			title: "Documents",
 			description:
-				"Documents (results, tee times, flights, club documents...), newest first, optionally for one event, season, or type. Each has a public file URL.",
+				"Documents (results, tee times, flights, club documents...), newest first, matching a title, optionally for one event, season, or type. Each has a public file URL. Returns one page.",
 			roles: ["event-admin", "club-admin"],
 			annotations: READ,
 			inputSchema: z.object({
+				...listInput,
 				eventId: id.optional(),
 				year: z.number().int().optional().describe("Season"),
 				type: documentType.optional(),
 			}),
-			run: ({ eventId, year, type }) => documents.list({ eventId, year, documentType: type }),
+			run: ({ search, eventId, year, type, ...paging }) =>
+				documents.list({ q: search, eventId, year, documentType: type }, pagingOf(paging)),
 		}),
 
 		tool({
@@ -79,16 +92,11 @@ export function clubTools({ documents, photos }: ClubToolServices): McpTool[] {
 			name: "list_club_documents",
 			title: "Club documents",
 			description:
-				"The fixed club document codes (spots on the public site) and the document filling each, if any.",
+				"The fixed club document codes (spots on the public site), matching a name or code, each with the document filling it, if any. Returns one page.",
 			roles: ["club-admin"],
 			annotations: READ,
-			run: async () => {
-				const [codes, filled] = await Promise.all([documents.codes(), documents.staticDocuments()])
-				return codes.map((c) => ({
-					...c,
-					staticDocument: filled.find((s) => s.code === c.code) ?? null,
-				}))
-			},
+			inputSchema: z.object(listInput),
+			run: ({ search, ...paging }) => documents.slots({ q: search }, pagingOf(paging)),
 		}),
 
 		tool({
@@ -101,26 +109,24 @@ export function clubTools({ documents, photos }: ClubToolServices): McpTool[] {
 			annotations: WRITE,
 			inputSchema: z.object({ code: z.string(), documentId: id, apply }),
 			run: async ({ code, documentId, apply }, ctx) => {
-				const codes = await documents.codes()
-				if (!codes.some((c) => c.code === code)) {
-					throw new ToolError(
-						`No club document code ${code}. Codes: ${codes.map((c) => c.code).join(", ")}`,
-					)
+				const slot = await documents.slot(code).catch(() => null)
+				if (!slot) {
+					const codes = (await documents.codes()).map((c) => c.code)
+					throw new ToolError(`No club document code ${code}. Codes: ${codes.join(", ")}`)
 				}
-				const current = (await documents.staticDocuments()).find((s) => s.code === code)
 				if (!apply) {
 					const doc = await documents.get(documentId)
 					return {
 						dryRun: true,
 						code,
-						before: current
-							? { documentId: current.document.id, title: current.document.title }
+						before: slot.document
+							? { documentId: slot.document.id, title: slot.document.title }
 							: null,
 						after: { documentId: doc.id, title: doc.title },
 					}
 				}
-				return current
-					? documents.updateStatic(current.id, { documentId }, ctx.audit)
+				return slot.staticDocumentId !== null
+					? documents.updateStatic(slot.staticDocumentId, { documentId }, ctx.audit)
 					: documents.createStatic({ code, documentId }, ctx.audit)
 			},
 		}),
@@ -128,15 +134,17 @@ export function clubTools({ documents, photos }: ClubToolServices): McpTool[] {
 		tool({
 			name: "list_photos",
 			title: "Photos",
-			description: "Club photos, newest first, optionally for one season or tag (at most 200).",
+			description:
+				"Club photos, newest first, matching a caption, optionally for one season or tag. Returns one page.",
 			roles: ["club-admin"],
 			annotations: READ,
 			inputSchema: z.object({
+				...listInput,
 				year: z.number().int().optional(),
 				tag: z.string().optional(),
-				limit: z.number().int().min(1).max(200).default(50),
 			}),
-			run: ({ year, tag, limit }) => photos.list({ year, tag, limit }),
+			run: ({ search, year, tag, ...paging }) =>
+				photos.list({ q: search, year, tag }, pagingOf(paging)),
 		}),
 
 		tool({
@@ -173,10 +181,12 @@ export function clubTools({ documents, photos }: ClubToolServices): McpTool[] {
 		tool({
 			name: "list_tags",
 			title: "Photo tags",
-			description: "Photo tags, with how many photos, documents, and events use each.",
-			roles: ["event-admin", "club-admin"],
+			description:
+				"Photo tags matching a name, with how many photos, documents, and events use each. Returns one page.",
+			roles: ["club-admin"],
 			annotations: READ,
-			run: () => photos.tags(),
+			inputSchema: z.object(listInput),
+			run: ({ search, ...paging }) => photos.tags({ q: search }, pagingOf(paging)),
 		}),
 
 		tool({
@@ -188,8 +198,7 @@ export function clubTools({ documents, photos }: ClubToolServices): McpTool[] {
 			inputSchema: z.object({ tagId: id, name: z.string(), apply }),
 			run: async ({ tagId, name, apply }, ctx) => {
 				if (!apply) {
-					const tag = (await photos.tags()).find((t) => t.id === tagId)
-					if (!tag) throw new ToolError(`No tag ${tagId}`)
+					const tag = await photos.tag(tagId)
 					return { dryRun: true, tagId, before: { name: tag.name }, after: { name } }
 				}
 				return photos.renameTag(tagId, { name }, ctx.audit)
@@ -205,8 +214,7 @@ export function clubTools({ documents, photos }: ClubToolServices): McpTool[] {
 			inputSchema: z.object({ tagId: id, apply }),
 			run: async ({ tagId, apply }, ctx) => {
 				if (!apply) {
-					const tag = (await photos.tags()).find((t) => t.id === tagId)
-					if (!tag) throw new ToolError(`No tag ${tagId}`)
+					const tag = await photos.tag(tagId)
 					const uses = tag.photos + tag.documents + tag.events
 					return { dryRun: true, wouldDelete: tag, refused: uses > 0 ? "The tag is in use" : null }
 				}

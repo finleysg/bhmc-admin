@@ -604,9 +604,9 @@ describe("event workspace", () => {
 
 			await testDb().insert(contentTag).values({ name: "Majors" })
 
-			const feeTypes = await t.http(eventAdmin).get("/fee-types")
+			const feeTypes = await t.http(eventAdmin).get("/fee-types/choices")
 			const courses = await t.http(eventAdmin).get("/courses")
-			const tags = await t.http(eventAdmin).get("/tags")
+			const tags = await t.http(eventAdmin).get("/tags/choices")
 
 			expect(feeTypes.body).toEqual([expect.objectContaining({ name: "Cart" })])
 			expect(courses.body).toEqual([expect.objectContaining({ name: "North" })])

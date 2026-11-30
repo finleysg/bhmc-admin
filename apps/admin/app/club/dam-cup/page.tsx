@@ -1,22 +1,57 @@
-import type { DamCupResult } from "@repo/domain/types"
+import type { DamCupResult, Page } from "@repo/domain/types"
 
+import { DataTable, ListFilters, ListPage } from "@/components/list"
+import {
+	apiListQuery,
+	detailHref,
+	listHref,
+	parseListParams,
+	type SearchParams,
+} from "@/lib/list-params"
 import { apiGet } from "@/lib/server-api"
 
-import { DamCupList } from "./components/dam-cup-list"
+const BASE = "/club/dam-cup"
 
 /** Dam Cup results, one per season, shown on the public Dam Cup page. */
-export default async function DamCupPage() {
-	const results = await apiGet<DamCupResult[]>("/dam-cup")
+export default async function DamCupPage({
+	searchParams,
+}: {
+	searchParams: Promise<SearchParams>
+}) {
+	const params = parseListParams(await searchParams)
+	const page = await apiGet<Page<DamCupResult>>(`/dam-cup${apiListQuery(params)}`)
+	const here = listHref(BASE, params)
 
 	return (
-		<div className="mx-auto max-w-4xl space-y-6 md:py-8">
-			<div className="space-y-1">
-				<h2 className="font-heading text-2xl font-bold">Dam Cup</h2>
-				<p className="text-muted-foreground">
-					One result per season. The standings document is a club document.
-				</p>
-			</div>
-			<DamCupList results={results} />
-		</div>
+		<ListPage
+			title="Dam Cup"
+			description="One result per season. The standings document is a club document."
+			newHref={`${BASE}/new`}
+			newLabel="Add result"
+			filters={
+				<ListFilters
+					q={params.q}
+					values={params.filters}
+					searchLabel="Search results"
+					searchPlaceholder="Season or site"
+				/>
+			}
+			page={page}
+			basePath={BASE}
+			params={params}
+			emptyMessage="No results match."
+		>
+			<DataTable
+				rows={page.items}
+				rowKey={(r) => r.id}
+				rowHref={(r) => detailHref(`${BASE}/${r.id}`, here)}
+				columns={[
+					{ header: "Season", cell: (r) => r.season },
+					{ header: "Good Guys", cell: (r) => r.goodGuys, className: "tabular-nums" },
+					{ header: "Bad Guys", cell: (r) => r.badGuys, className: "tabular-nums" },
+					{ header: "Site", cell: (r) => r.site, hideBelow: "sm" },
+				]}
+			/>
+		</ListPage>
 	)
 }

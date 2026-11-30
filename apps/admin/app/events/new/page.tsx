@@ -13,7 +13,7 @@ export default async function NewEventPage({
 	// The season chosen on the events list; the new event starts in it.
 	const requested = Number((await searchParams).season)
 	const season = Number.isInteger(requested) && requested > 0 ? requested : new Date().getFullYear()
-	const tags = await apiGet<ContentTag[]>("/tags")
+	const tags = await apiGet<ContentTag[]>("/tags/choices")
 
 	return (
 		<div className="mx-auto max-w-4xl space-y-6 md:py-8">

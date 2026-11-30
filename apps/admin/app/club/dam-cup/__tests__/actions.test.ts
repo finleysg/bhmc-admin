@@ -1,6 +1,6 @@
 import { revalidatePath } from "next/cache"
 
-import { deleteDamCup, saveDamCup } from "../actions"
+import { createDamCup, deleteDamCup, updateDamCup } from "../actions"
 
 jest.mock("next/headers", () => ({
 	cookies: () => Promise.resolve({ get: () => ({ value: "token-123" }) }),
@@ -35,12 +35,10 @@ describe("Dam Cup actions", () => {
 		jest.mocked(revalidatePath).mockClear()
 	})
 
-	it("adds a result with numbers and a trimmed site", async () => {
-		fetchMock.mockReturnValueOnce(respond(201, {}))
+	it("adds a result with numbers and a trimmed site, and opens its page", async () => {
+		fetchMock.mockReturnValueOnce(respond(201, { id: 7 }))
 
-		const result = await saveDamCup(null, idle, form(valid))
-
-		expect(result).toEqual({ status: "success", message: "Result added" })
+		await expect(createDamCup(idle, form(valid))).rejects.toThrow("redirect:/club/dam-cup/7")
 		expect(fetchMock).toHaveBeenCalledWith(
 			"http://api.test/dam-cup",
 			expect.objectContaining({
@@ -59,7 +57,7 @@ describe("Dam Cup actions", () => {
 	it("changes an existing result", async () => {
 		fetchMock.mockReturnValueOnce(respond(200, {}))
 
-		await saveDamCup(7, idle, form(valid))
+		await updateDamCup(7, idle, form(valid))
 
 		expect(fetchMock).toHaveBeenCalledWith(
 			"http://api.test/dam-cup/7",
@@ -68,8 +66,7 @@ describe("Dam Cup actions", () => {
 	})
 
 	it("treats blank points as missing, not zero, and names each bad field", async () => {
-		const result = await saveDamCup(
-			null,
+		const result = await createDamCup(
 			idle,
 			form({ season: "", goodGuys: "", badGuys: "30.25", site: "" }),
 		)
@@ -89,7 +86,7 @@ describe("Dam Cup actions", () => {
 	it("returns the API's message when it refuses the result", async () => {
 		fetchMock.mockReturnValueOnce(respond(409, { message: "2026 already has a Dam Cup result" }))
 
-		const result = await saveDamCup(null, idle, form(valid))
+		const result = await createDamCup(idle, form(valid))
 
 		expect(result).toEqual({ status: "error", message: "2026 already has a Dam Cup result" })
 		expect(revalidatePath).not.toHaveBeenCalled()
@@ -98,6 +95,6 @@ describe("Dam Cup actions", () => {
 	it("deletes a result", async () => {
 		fetchMock.mockReturnValueOnce(Promise.resolve({ ok: true, status: 204 } as Response))
 
-		expect(await deleteDamCup(7)).toEqual({ status: "success", message: "Result deleted" })
+		await expect(deleteDamCup(7, "/club/dam-cup")).rejects.toThrow("redirect:/club/dam-cup")
 	})
 })

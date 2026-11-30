@@ -1,4 +1,12 @@
-import { date, decimal, int, mysqlTable, primaryKey, varchar } from "drizzle-orm/mysql-core"
+import {
+	date,
+	decimal,
+	int,
+	longtext,
+	mysqlTable,
+	primaryKey,
+	varchar,
+} from "drizzle-orm/mysql-core"
 
 import { player } from "./registration.schema"
 
@@ -42,4 +50,16 @@ export const damCup = mysqlTable(
 		site: varchar({ length: 30 }).notNull(),
 	},
 	(table) => [primaryKey({ columns: [table.id], name: "damcup_damcup_id" })],
+)
+
+/** Policies, local rules, and FAQs on the public policies page (Django policies.Policy). */
+export const policy = mysqlTable(
+	"policies_policy",
+	{
+		id: int().autoincrement().notNull(),
+		policyType: varchar("policy_type", { length: 1 }).notNull(),
+		title: varchar({ length: 120 }).notNull(),
+		description: longtext().notNull(),
+	},
+	(table) => [primaryKey({ columns: [table.id], name: "policies_policy_id" })],
 )

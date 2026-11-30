@@ -16,10 +16,11 @@ import {
 	UseInterceptors,
 } from "@nestjs/common"
 import { FileInterceptor } from "@nestjs/platform-express"
-import type { ClubDocumentCode, Document, StaticDocument } from "@repo/domain/types"
+import type { ClubDocumentSlot, Document, Page, StaticDocument } from "@repo/domain/types"
 
 import { Audit, type AuditContext } from "../audit"
 import { ClubAdmin, Roles, type AuthenticatedRequest } from "../auth"
+import { parsePaging, searchTerm } from "../common"
 
 import type { DocumentFilter } from "./documents.repository"
 import { DocumentsService, type DocumentFile } from "./documents.service"
@@ -64,16 +65,23 @@ export class DocumentsController {
 
 	@Get()
 	list(
-		@Query("year") year?: string,
-		@Query("eventId") eventId?: string,
-		@Query("type") type?: string,
-	): Promise<Document[]> {
+		@Query()
+		query: {
+			q?: string
+			year?: string
+			eventId?: string
+			type?: string
+			page?: string
+			pageSize?: string
+		},
+	): Promise<Page<Document>> {
 		const filter: DocumentFilter = {
-			year: positiveInt(year),
-			eventId: positiveInt(eventId),
-			documentType: type || undefined,
+			q: searchTerm(query.q),
+			year: positiveInt(query.year),
+			eventId: positiveInt(query.eventId),
+			documentType: searchTerm(query.type),
 		}
-		return this.service.list(filter)
+		return this.service.list(filter, parsePaging(query))
 	}
 
 	@Get(":id")
@@ -116,9 +124,17 @@ export class DocumentsController {
 export class ClubDocumentsController {
 	constructor(@Inject(DocumentsService) private readonly service: DocumentsService) {}
 
+	/** The club document codes, each with the document filling it (paged, ADR 0008). */
 	@Get("club-document-codes")
-	codes(): Promise<ClubDocumentCode[]> {
-		return this.service.codes()
+	codes(
+		@Query() query: { q?: string; page?: string; pageSize?: string },
+	): Promise<Page<ClubDocumentSlot>> {
+		return this.service.slots({ q: searchTerm(query.q) }, parsePaging(query))
+	}
+
+	@Get("club-document-codes/:code")
+	code(@Param("code") code: string): Promise<ClubDocumentSlot> {
+		return this.service.slot(code)
 	}
 
 	@Get("static-documents")

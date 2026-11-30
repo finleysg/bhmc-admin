@@ -205,6 +205,9 @@ describe("MCP over OAuth", () => {
 			"list_dam_cup",
 			"save_dam_cup",
 			"delete_dam_cup",
+			"list_policies",
+			"save_policy",
+			"delete_policy",
 		])
 	})
 

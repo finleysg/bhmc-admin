@@ -42,6 +42,7 @@ const RESET_TABLES = [
 	"core_ace",
 	"core_boardmember",
 	"damcup_damcup",
+	"policies_policy",
 	"register_player",
 	"documents_phototag",
 	"documents_documenttag",

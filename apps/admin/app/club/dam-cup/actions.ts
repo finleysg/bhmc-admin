@@ -1,7 +1,10 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { redirect } from "next/navigation"
 import { z } from "zod"
+
+import type { DamCupResult } from "@repo/domain/types"
 
 import type { FormState } from "@/lib/form-state"
 import { formNumber, invalidForm } from "@/lib/form-validation"
@@ -26,34 +29,47 @@ const damCupSchema = z.object({
 
 export type DamCupField = keyof z.input<typeof damCupSchema>
 
-/** Records a season's result, or changes one (`damCupId`). */
-export async function saveDamCup(
-	damCupId: number | null,
-	_prev: FormState,
-	formData: FormData,
-): Promise<FormState> {
-	const parsed = damCupSchema.safeParse({
+function parse(formData: FormData) {
+	return damCupSchema.safeParse({
 		season: formData.get("season") ?? "",
 		goodGuys: formData.get("goodGuys") ?? "",
 		badGuys: formData.get("badGuys") ?? "",
 		site: formData.get("site") ?? "",
 	})
+}
+
+/** Records a season's result and opens its page. */
+export async function createDamCup(_prev: FormState, formData: FormData): Promise<FormState> {
+	const parsed = parse(formData)
 	if (!parsed.success) return invalidForm<DamCupField>(parsed.error)
 
-	const result =
-		damCupId === null
-			? await apiRequest("/dam-cup", "POST", parsed.data)
-			: await apiRequest(`/dam-cup/${damCupId}`, "PATCH", parsed.data)
+	const result = await apiRequest<DamCupResult>("/dam-cup", "POST", parsed.data)
 	if (!result.ok) return { status: "error", message: result.message }
 
 	revalidatePath("/club/dam-cup")
-	return { status: "success", message: damCupId === null ? "Result added" : "Result saved" }
+	redirect(`/club/dam-cup/${result.data.id}`)
 }
 
-export async function deleteDamCup(damCupId: number): Promise<FormState> {
+export async function updateDamCup(
+	damCupId: number,
+	_prev: FormState,
+	formData: FormData,
+): Promise<FormState> {
+	const parsed = parse(formData)
+	if (!parsed.success) return invalidForm<DamCupField>(parsed.error)
+
+	const result = await apiRequest(`/dam-cup/${damCupId}`, "PATCH", parsed.data)
+	if (!result.ok) return { status: "error", message: result.message }
+
+	revalidatePath("/club/dam-cup", "layout")
+	return { status: "success", message: "Result saved" }
+}
+
+/** Deletes a result and returns to the list it was opened from. */
+export async function deleteDamCup(damCupId: number, returnTo: string): Promise<FormState> {
 	const result = await apiRequest(`/dam-cup/${damCupId}`, "DELETE")
 	if (!result.ok) return { status: "error", message: result.message }
 
 	revalidatePath("/club/dam-cup")
-	return { status: "success", message: "Result deleted" }
+	redirect(returnTo)
 }

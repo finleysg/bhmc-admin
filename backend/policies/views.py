@@ -4,7 +4,9 @@ from .models import Policy
 from .serializers import PolicySerializer
 
 
-class PolicyViewSet(viewsets.ModelViewSet):
+class PolicyViewSet(viewsets.ReadOnlyModelViewSet):
+    """Read only: policies are maintained through the NestJS API."""
+
     serializer_class = PolicySerializer
 
     def get_queryset(self):

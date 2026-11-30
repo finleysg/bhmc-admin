@@ -6,9 +6,11 @@ This project defines the UX for player and club administration + reporting.
 
 ### Patterns
 
-New and touched screens follow [ADR 0005](../../docs/adr/0005-admin-server-components-and-actions.md); `app/club/players` is the reference implementation. Legacy screens still fetch in `useEffect` — don't copy them.
+New and touched screens follow [ADR 0005](../../docs/adr/0005-admin-server-components-and-actions.md) and [ADR 0008](../../docs/adr/0008-admin-lists-paged-records-addressable.md); `app/club/aces` is the reference implementation. Legacy screens still fetch in `useEffect` — don't copy them.
 
 - **Reads**: async Server Components calling the API through `lib/server-api.ts` (forwards the `access_token` cookie). Run independent requests in parallel. No fetching in `useEffect`.
+- **Lists** (ADR 0008): every listing page pages on the server and renders with the kit in `app/components/list` — `ListPage` (takes the API's `Page<T>`), `ListFilters` (search and selects in the URL), `DataTable` (rows link to their record). Parse the URL with `lib/list-params.ts`. ESLint blocks raw tables and client-side paging outside the kit.
+- **Records** (ADR 0008): every record has a detail page `/<things>/[id]` (edit, and delete behind `DeleteButton`) and lists have `/<things>/new`. No edit dialogs. `__tests__/routes.test.ts` enforces the routes.
 - **Filters/search**: in the URL (`searchParams`), updated by a small client component inside a transition.
 - **Writes**: Server Actions (`actions.ts`, `"use server"`) validating `FormData` with zod, then `revalidatePath`. Forms are uncontrolled and use `useActionState`, submitting via `onSubmit` → `startTransition(() => formAction(formData))` (not the `action` prop, which resets the form).
 - **Form layout**: shadcn `Field`, `FieldLabel`, `FieldError` (`data-invalid` on the Field, `aria-invalid` on the control); `orientation="horizontal"` for checkbox rows. Read-only record metadata uses `DetailList`/`DetailItem` from `@/components/detail-list`.

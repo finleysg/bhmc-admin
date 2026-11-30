@@ -1,7 +1,10 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { redirect } from "next/navigation"
 import { z } from "zod"
+
+import type { BoardMember } from "@repo/domain/types"
 
 import type { FormState } from "@/lib/form-state"
 import { formNumber, invalidForm } from "@/lib/form-validation"
@@ -17,36 +20,46 @@ const boardSchema = z.object({
 
 export type BoardField = keyof z.input<typeof boardSchema>
 
-/** Adds a board member, or changes one (`memberId`). */
-export async function saveBoardMember(
-	memberId: number | null,
-	_prev: FormState,
-	formData: FormData,
-): Promise<FormState> {
-	const parsed = boardSchema.safeParse({
+function parse(formData: FormData) {
+	return boardSchema.safeParse({
 		playerId: formData.get("playerId") || 0,
 		role: formData.get("role") ?? "",
 		termExpires: formData.get("termExpires") ?? "",
 	})
+}
+
+/** Adds a board member and opens their page. */
+export async function createBoardMember(_prev: FormState, formData: FormData): Promise<FormState> {
+	const parsed = parse(formData)
 	if (!parsed.success) return invalidForm<BoardField>(parsed.error)
 
-	const result =
-		memberId === null
-			? await apiRequest("/board-members", "POST", parsed.data)
-			: await apiRequest(`/board-members/${memberId}`, "PATCH", parsed.data)
+	const result = await apiRequest<BoardMember>("/board-members", "POST", parsed.data)
 	if (!result.ok) return { status: "error", message: result.message }
 
 	revalidatePath("/club/board")
-	return {
-		status: "success",
-		message: memberId === null ? "Board member added" : "Board member saved",
-	}
+	redirect(`/club/board/${result.data.id}`)
 }
 
-export async function deleteBoardMember(memberId: number): Promise<FormState> {
+export async function updateBoardMember(
+	memberId: number,
+	_prev: FormState,
+	formData: FormData,
+): Promise<FormState> {
+	const parsed = parse(formData)
+	if (!parsed.success) return invalidForm<BoardField>(parsed.error)
+
+	const result = await apiRequest(`/board-members/${memberId}`, "PATCH", parsed.data)
+	if (!result.ok) return { status: "error", message: result.message }
+
+	revalidatePath("/club/board", "layout")
+	return { status: "success", message: "Board member saved" }
+}
+
+/** Removes a board member and returns to the list it was opened from. */
+export async function deleteBoardMember(memberId: number, returnTo: string): Promise<FormState> {
 	const result = await apiRequest(`/board-members/${memberId}`, "DELETE")
 	if (!result.ok) return { status: "error", message: result.message }
 
 	revalidatePath("/club/board")
-	return { status: "success", message: "Board member removed" }
+	redirect(returnTo)
 }

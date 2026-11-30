@@ -1,48 +1,54 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { redirect } from "next/navigation"
 import { z } from "zod"
+
+import type { Tag } from "@repo/domain/types"
 
 import type { FormState } from "@/lib/form-state"
 import { apiRequest } from "@/lib/server-api"
 
 const tagName = z.string().trim().min(1, "Enter a name").max(40, "Use at most 40 characters")
 
-function revalidate() {
-	revalidatePath("/club/photos/tags")
-	revalidatePath("/club/photos")
+function parse(formData: FormData) {
+	return tagName.safeParse(formData.get("name") ?? "")
 }
 
+/** Adds a tag and opens its page. */
 export async function createTag(_prev: FormState, formData: FormData): Promise<FormState> {
-	const parsed = tagName.safeParse(formData.get("name") ?? "")
-	if (!parsed.success) return { status: "error", message: parsed.error.issues[0]?.message }
+	const parsed = parse(formData)
+	if (!parsed.success)
+		return { status: "error", fieldErrors: { name: parsed.error.issues[0]?.message } }
 
-	const result = await apiRequest("/tags", "POST", { name: parsed.data })
+	const result = await apiRequest<Tag>("/tags", "POST", { name: parsed.data })
 	if (!result.ok) return { status: "error", message: result.message }
 
-	revalidate()
-	return { status: "success", message: "Tag added" }
+	revalidatePath("/club/photos", "layout")
+	redirect(`/club/photos/tags/${result.data.id}`)
 }
 
 export async function renameTag(
-	id: number,
+	tagId: number,
 	_prev: FormState,
 	formData: FormData,
 ): Promise<FormState> {
-	const parsed = tagName.safeParse(formData.get("name") ?? "")
-	if (!parsed.success) return { status: "error", message: parsed.error.issues[0]?.message }
+	const parsed = parse(formData)
+	if (!parsed.success)
+		return { status: "error", fieldErrors: { name: parsed.error.issues[0]?.message } }
 
-	const result = await apiRequest(`/tags/${id}`, "PATCH", { name: parsed.data })
+	const result = await apiRequest(`/tags/${tagId}`, "PATCH", { name: parsed.data })
 	if (!result.ok) return { status: "error", message: result.message }
 
-	revalidate()
+	revalidatePath("/club/photos", "layout")
 	return { status: "success", message: "Tag renamed" }
 }
 
-export async function deleteTag(id: number): Promise<FormState> {
-	const result = await apiRequest(`/tags/${id}`, "DELETE")
+/** Deletes an unused tag and returns to the list it was opened from. */
+export async function deleteTag(tagId: number, returnTo: string): Promise<FormState> {
+	const result = await apiRequest(`/tags/${tagId}`, "DELETE")
 	if (!result.ok) return { status: "error", message: result.message }
 
-	revalidate()
-	return { status: "success", message: "Tag deleted" }
+	revalidatePath("/club/photos", "layout")
+	redirect(returnTo)
 }

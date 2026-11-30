@@ -5,17 +5,17 @@ import {
 	Injectable,
 	NotFoundException,
 } from "@nestjs/common"
-import type { DjangoUser, Photo, Tag, TagUsage } from "@repo/domain/types"
+import type { Choice, DjangoUser, Page, Photo, Tag, TagUsage } from "@repo/domain/types"
 import sharp from "sharp"
 import { z } from "zod"
 
 import { AuditService, cleared, type AuditContext } from "../audit"
-import { fromMysqlDatetime, parseBody } from "../common"
+import { fromMysqlDatetime, parseBody, toPage, type Paging } from "../common"
 import { DrizzleService, toDbString, type PhotoRow } from "../database"
 import { MediaStorageService } from "../media"
 import { PublicSiteService } from "../public-site"
 
-import { PhotosRepository, type PhotoFilter } from "./photos.repository"
+import { PhotosRepository, type PhotoFilter, type TagCounts } from "./photos.repository"
 
 export interface PhotoFile {
 	filename: string
@@ -67,6 +67,14 @@ function audited(
 	}
 }
 
+const toTagUsage = (r: TagCounts): TagUsage => ({
+	id: r.tag.id,
+	name: r.tag.name,
+	photos: r.photos,
+	documents: r.documents,
+	events: r.events,
+})
+
 function displayName(user: DjangoUser): string {
 	return `${user.firstName} ${user.lastName}`.trim()
 }
@@ -86,10 +94,14 @@ export class PhotosService {
 		@Inject(PublicSiteService) private readonly publicSite: PublicSiteService,
 	) {}
 
-	async list(filter: PhotoFilter): Promise<Photo[]> {
-		const rows = await this.repository.list(filter)
+	async list(filter: PhotoFilter, paging: Paging): Promise<Page<Photo>> {
+		const { rows, total } = await this.repository.list(filter, paging)
 		const tags = await this.repository.tagsFor(rows.map((r) => r.id))
-		return rows.map((row) => this.toPhoto(row, tags.get(row.id) ?? []))
+		return toPage(
+			rows.map((row) => this.toPhoto(row, tags.get(row.id) ?? [])),
+			total,
+			paging,
+		)
 	}
 
 	async get(id: number): Promise<Photo> {
@@ -230,14 +242,20 @@ export class PhotosService {
 
 	// ── Tags ──
 
-	async tags(): Promise<TagUsage[]> {
-		return (await this.repository.tagCounts()).map((r) => ({
-			id: r.tag.id,
-			name: r.tag.name,
-			photos: r.photos,
-			documents: r.documents,
-			events: r.events,
-		}))
+	async tags(filter: { q?: string }, paging: Paging): Promise<Page<TagUsage>> {
+		const { rows, total } = await this.repository.tagCounts(filter, paging)
+		return toPage(rows.map(toTagUsage), total, paging)
+	}
+
+	async tag(tagId: number): Promise<TagUsage> {
+		const { rows } = await this.repository.tagCounts({ id: tagId })
+		if (!rows[0]) throw new NotFoundException(`Tag ${tagId} not found`)
+		return toTagUsage(rows[0])
+	}
+
+	/** Every tag, for pickers. */
+	async tagChoices(): Promise<Choice[]> {
+		return this.repository.tagChoices()
 	}
 
 	async createTag(body: unknown, context: AuditContext): Promise<Tag> {
