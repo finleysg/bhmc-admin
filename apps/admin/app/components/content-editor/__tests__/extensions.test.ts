@@ -47,6 +47,16 @@ describe("content editor schema", () => {
 		expect(saved).toMatch(/^\| ?-+/m)
 	})
 
+	it("keeps links, registering the link extension once", () => {
+		const warn = jest.spyOn(console, "warn").mockImplementation(() => {})
+
+		expect(roundTrip("See the [rules](https://bhmc.org/policies).")).toBe(
+			"See the [rules](https://bhmc.org/policies).",
+		)
+		expect(warn).not.toHaveBeenCalledWith(expect.stringContaining("Duplicate extension names"))
+		warn.mockRestore()
+	})
+
 	it("keeps the text around the table", () => {
 		const saved = roundTrip(coursePage)
 
