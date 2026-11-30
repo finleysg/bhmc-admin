@@ -3,67 +3,72 @@ import {
 	Controller,
 	Delete,
 	Get,
+	HttpCode,
 	Inject,
 	Param,
 	ParseIntPipe,
+	Patch,
 	Post,
-	Put,
+	Query,
 } from "@nestjs/common"
+import {
+	ANNOUNCEMENT_STATUSES,
+	type Announcement,
+	type AnnouncementStatus,
+	type Page,
+} from "@repo/domain/types"
 
+import { Audit, type AuditContext } from "../audit"
 import { ClubAdmin } from "../auth"
-import { AnnouncementsService } from "./announcements.service"
-import type { AnnouncementResponse } from "./mappers"
+import { parsePaging, searchTerm } from "../common"
 
+import { AnnouncementsService } from "./announcements.service"
+
+function statusParam(value: string | undefined): AnnouncementStatus | undefined {
+	return value !== undefined && value in ANNOUNCEMENT_STATUSES
+		? (value as AnnouncementStatus)
+		: undefined
+}
+
+/** News items on the public home page (Club Admin). */
 @Controller("announcements")
 @ClubAdmin()
 export class AnnouncementsController {
 	constructor(@Inject(AnnouncementsService) private readonly service: AnnouncementsService) {}
 
+	/** Latest start first; `status` is current, upcoming, or expired (paged, ADR 0008). */
 	@Get()
-	async findAll(): Promise<AnnouncementResponse[]> {
-		return this.service.findAll()
+	list(
+		@Query() query: { q?: string; status?: string; page?: string; pageSize?: string },
+	): Promise<Page<Announcement>> {
+		return this.service.list(
+			{ q: searchTerm(query.q), status: statusParam(query.status) },
+			parsePaging(query),
+		)
 	}
 
 	@Get(":id")
-	async findById(@Param("id", ParseIntPipe) id: number): Promise<AnnouncementResponse> {
-		return this.service.findById(id)
+	get(@Param("id", ParseIntPipe) id: number): Promise<Announcement> {
+		return this.service.get(id)
 	}
 
 	@Post()
-	async create(
-		@Body()
-		body: {
-			title: string
-			text: string
-			starts: string
-			expires: string
-			visibility: string
-			eventId?: number | null
-			documentIds?: number[]
-		},
-	): Promise<AnnouncementResponse> {
-		return this.service.create(body)
+	create(@Body() body: unknown, @Audit() audit: AuditContext): Promise<Announcement> {
+		return this.service.create(body ?? {}, audit)
 	}
 
-	@Put(":id")
-	async update(
+	@Patch(":id")
+	update(
 		@Param("id", ParseIntPipe) id: number,
-		@Body()
-		body: {
-			title?: string
-			text?: string
-			starts?: string
-			expires?: string
-			visibility?: string
-			eventId?: number | null
-			documentIds?: number[]
-		},
-	): Promise<AnnouncementResponse> {
-		return this.service.update(id, body)
+		@Body() body: unknown,
+		@Audit() audit: AuditContext,
+	): Promise<Announcement> {
+		return this.service.update(id, body ?? {}, audit)
 	}
 
 	@Delete(":id")
-	async delete(@Param("id", ParseIntPipe) id: number): Promise<void> {
-		return this.service.delete(id)
+	@HttpCode(204)
+	delete(@Param("id", ParseIntPipe) id: number, @Audit() audit: AuditContext): Promise<void> {
+		return this.service.delete(id, audit)
 	}
 }

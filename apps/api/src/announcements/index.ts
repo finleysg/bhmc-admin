@@ -1,3 +1,2 @@
-export { AnnouncementsRepository } from "./announcements.repository"
+export { AnnouncementsModule } from "./announcements.module"
 export { AnnouncementsService } from "./announcements.service"
-export * from "./mappers"

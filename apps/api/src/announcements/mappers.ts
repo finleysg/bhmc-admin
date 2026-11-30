@@ -1,49 +1,28 @@
+import type { Announcement, AnnouncementDocument, AnnouncementVisibility } from "@repo/domain/types"
+
 import { fromMysqlDatetime } from "../common"
-import type { AnnouncementRow, DocumentRow } from "../database"
+import type { AnnouncementRow } from "../database"
 
-export interface AnnouncementDocument {
-	id: number
-	title: string
-	documentType: string
-	file: string | null
-	year: number | null
-	lastUpdate: string
-}
-
-export interface AnnouncementResponse {
-	id: number
-	title: string
-	text: string
-	visibility: string
-	starts: string
-	expires: string
-	eventId: number | null
-	documents: AnnouncementDocument[]
-}
-
-export function toAnnouncementDocument(row: DocumentRow): AnnouncementDocument {
-	return {
-		id: row.id,
-		title: row.title,
-		documentType: row.documentType,
-		file: row.file,
-		year: row.year,
-		lastUpdate: fromMysqlDatetime(row.lastUpdate),
-	}
-}
+import type { AnnouncementDocumentRow, AnnouncementEvent } from "./announcements.repository"
 
 export function toAnnouncement(
 	row: AnnouncementRow,
-	documents: AnnouncementDocument[],
-): AnnouncementResponse {
+	event: AnnouncementEvent | null,
+	documents: AnnouncementDocumentRow[],
+): Announcement {
 	return {
 		id: row.id,
 		title: row.title,
 		text: row.text,
-		visibility: row.visibility,
+		visibility: row.visibility as AnnouncementVisibility,
 		starts: fromMysqlDatetime(row.starts),
 		expires: fromMysqlDatetime(row.expires),
-		eventId: row.eventId,
-		documents,
+		event,
+		documents: documents.map((d): AnnouncementDocument => ({
+			id: d.id,
+			title: d.title,
+			documentType: d.documentType,
+			year: d.year,
+		})),
 	}
 }

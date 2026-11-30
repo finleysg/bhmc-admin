@@ -3,7 +3,7 @@ import type { ContactMessage, Page, PageContent } from "@repo/domain/types"
 import { z } from "zod"
 
 import { AuditService, type AuditContext } from "../audit"
-import { fromMysqlDatetime, parseBody, toPage, type Paging } from "../common"
+import { fromMysqlDatetime, keepLineEndings, parseBody, toPage, type Paging } from "../common"
 import { DrizzleService, type ContactMessageRow, type PageContentRow } from "../database"
 import { PublicSiteService } from "../public-site"
 
@@ -72,6 +72,7 @@ export class ContentService {
 			if (!row) throw new NotFoundException(`Page content ${id} not found`)
 			const before = { title: row.title, content: row.content }
 			const after = { ...before, ...changes }
+			after.content = keepLineEndings(before.content, after.content)
 			const wrote = await this.audit.record(tx, context, {
 				operation: "page-content.update",
 				entityType: "page_content",

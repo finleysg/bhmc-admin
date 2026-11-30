@@ -1,158 +1,147 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useState } from "react"
+import { useDebounceValue } from "usehooks-ts"
 
-import { DOCUMENT_TYPES, type DocumentTypeCode } from "@repo/domain/types"
-import { Badge } from "@/components/ui/badge"
+import { Plus, X } from "lucide-react"
 
-import type { AvailableDocument } from "../types"
+import {
+	type AnnouncementDocument,
+	type Document,
+	DOCUMENT_TYPES,
+	type DocumentTypeCode,
+	type Page,
+} from "@repo/domain/types"
+
+import { Badge } from "@/components/shadcn/badge"
+import { Button } from "@/components/shadcn/button"
+import {
+	Command,
+	CommandEmpty,
+	CommandGroup,
+	CommandInput,
+	CommandItem,
+	CommandList,
+} from "@/components/shadcn/command"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/shadcn/popover"
 
 interface DocumentPickerProps {
-	documents: AvailableDocument[]
-	selectedIds: number[]
-	onToggle: (docId: number) => void
+	/** The form field that carries each chosen document's id. */
+	name: string
+	defaultDocuments: AnnouncementDocument[]
 	disabled?: boolean
 }
 
-export function DocumentPicker({
-	documents,
-	selectedIds,
-	onToggle,
-	disabled,
-}: DocumentPickerProps) {
-	const [searchText, setSearchText] = useState("")
-	const [yearFilter, setYearFilter] = useState<number | "all">(new Date().getFullYear())
-	const [typeFilter, setTypeFilter] = useState<DocumentTypeCode | "all">("all")
+const MIN_CHARS = 2
 
-	const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds])
+const typeLabel = (code: string) => DOCUMENT_TYPES[code as DocumentTypeCode] ?? code
 
-	const availableYears = useMemo(() => {
-		const years = new Set<number>()
-		for (const doc of documents) {
-			if (doc.year != null) {
-				years.add(doc.year)
-			}
+/**
+ * Attached documents as badges: remove one, or search the document library by title and add
+ * one. The search runs on the server (ADR 0008), newest documents first.
+ */
+export function DocumentPicker({ name, defaultDocuments, disabled }: DocumentPickerProps) {
+	const [chosen, setChosen] = useState<AnnouncementDocument[]>(defaultDocuments)
+	const [open, setOpen] = useState(false)
+	const [search, setSearch] = useState("")
+	const [debounced] = useDebounceValue(search, 300)
+	const [results, setResults] = useState<Document[]>([])
+	const [loading, setLoading] = useState(false)
+
+	useEffect(() => {
+		if (debounced.trim().length < MIN_CHARS) {
+			setResults([])
+			return
 		}
-		return Array.from(years).sort((a, b) => b - a)
-	}, [documents])
+		const controller = new AbortController()
+		setLoading(true)
+		fetch(`/api/documents?${new URLSearchParams({ q: debounced.trim(), pageSize: "25" })}`, {
+			signal: controller.signal,
+		})
+			.then((res) => (res.ok ? (res.json() as Promise<Page<Document>>) : null))
+			.then((page) => setResults(page?.items ?? []))
+			.catch(() => {
+				if (!controller.signal.aborted) setResults([])
+			})
+			.finally(() => {
+				if (!controller.signal.aborted) setLoading(false)
+			})
+		return () => controller.abort()
+	}, [debounced])
 
-	const availableTypes = useMemo(() => {
-		const types = new Set<string>()
-		for (const doc of documents) {
-			types.add(doc.documentType)
-		}
-		return (Object.keys(DOCUMENT_TYPES) as DocumentTypeCode[]).filter((code) => types.has(code))
-	}, [documents])
+	const add = (doc: Document) => {
+		setChosen((prev) => [
+			...prev,
+			{ id: doc.id, title: doc.title, documentType: doc.documentType, year: doc.year },
+		])
+		setOpen(false)
+		setSearch("")
+	}
 
-	const filteredDocuments = useMemo(() => {
-		let result = documents
-
-		if (yearFilter !== "all") {
-			result = result.filter((doc) => doc.year === yearFilter)
-		}
-
-		if (typeFilter !== "all") {
-			result = result.filter((doc) => doc.documentType === typeFilter)
-		}
-
-		if (searchText.trim()) {
-			const search = searchText.trim().toLowerCase()
-			result = result.filter((doc) => doc.title.toLowerCase().includes(search))
-		}
-
-		return result.toSorted((a, b) => b.lastUpdate.localeCompare(a.lastUpdate))
-	}, [documents, yearFilter, typeFilter, searchText])
-
-	const selectedDocuments = useMemo(
-		() => documents.filter((doc) => selectedSet.has(doc.id)),
-		[documents, selectedIds],
-	)
+	const choices = results.filter((doc) => !chosen.some((c) => c.id === doc.id))
+	const empty =
+		search.trim().length < MIN_CHARS
+			? `Type at least ${MIN_CHARS} characters`
+			: loading
+				? "Searching..."
+				: "No documents found"
 
 	return (
-		<div className="space-y-2">
-			{selectedDocuments.length > 0 && (
-				<div className="flex flex-wrap gap-2">
-					{selectedDocuments.map((doc) => (
-						<Badge
-							key={doc.id}
-							variant="info"
-							onClose={disabled ? undefined : () => onToggle(doc.id)}
-						>
+		<ul className="flex flex-wrap items-center gap-2" aria-label="Attached documents">
+			{chosen.map((doc) => (
+				<li key={doc.id}>
+					<input type="hidden" name={name} value={doc.id} />
+					<Badge variant="secondary" className="gap-1 pr-1">
+						<span>
 							{doc.title}
-						</Badge>
-					))}
-				</div>
-			)}
-
-			<div className="flex flex-col gap-2 sm:flex-row">
-				<input
-					type="text"
-					className="input input-bordered input-sm flex-1"
-					placeholder="Search documents..."
-					value={searchText}
-					onChange={(e) => setSearchText(e.target.value)}
-					disabled={disabled}
-				/>
-				<select
-					className="select select-bordered select-sm"
-					value={yearFilter}
-					onChange={(e) => setYearFilter(e.target.value === "all" ? "all" : Number(e.target.value))}
-					disabled={disabled}
-				>
-					<option value="all">All years</option>
-					{availableYears.map((year) => (
-						<option key={year} value={year}>
-							{year}
-						</option>
-					))}
-				</select>
-				<select
-					className="select select-bordered select-sm"
-					value={typeFilter}
-					onChange={(e) =>
-						setTypeFilter(e.target.value === "all" ? "all" : (e.target.value as DocumentTypeCode))
-					}
-					disabled={disabled}
-				>
-					<option value="all">All types</option>
-					{availableTypes.map((code) => (
-						<option key={code} value={code}>
-							{DOCUMENT_TYPES[code]}
-						</option>
-					))}
-				</select>
-			</div>
-
-			<p className="text-sm text-base-content/60">
-				Showing {filteredDocuments.length} of {documents.length} documents
-			</p>
-
-			<div className="max-h-64 space-y-1 overflow-y-auto rounded-lg border border-base-300 p-3">
-				{filteredDocuments.length === 0 ? (
-					<p className="py-2 text-center text-sm text-base-content/60">
-						No documents match your filters
-					</p>
-				) : (
-					filteredDocuments.map((doc) => (
-						<label key={doc.id} className="flex cursor-pointer items-center gap-2">
-							<input
-								type="checkbox"
-								className="checkbox checkbox-sm"
-								checked={selectedSet.has(doc.id)}
-								onChange={() => onToggle(doc.id)}
-								disabled={disabled}
+							{doc.year ? ` (${doc.year})` : ""}
+						</span>
+						<button
+							type="button"
+							onClick={() => setChosen((prev) => prev.filter((c) => c.id !== doc.id))}
+							disabled={disabled}
+							aria-label={`Remove ${doc.title}`}
+							className="rounded-sm p-0.5 hover:bg-background"
+						>
+							<X className="size-3" />
+						</button>
+					</Badge>
+				</li>
+			))}
+			<li>
+				<Popover open={open} onOpenChange={setOpen}>
+					<PopoverTrigger asChild>
+						<Button type="button" variant="outline" size="sm" disabled={disabled}>
+							<Plus /> Attach document
+						</Button>
+					</PopoverTrigger>
+					<PopoverContent className="w-80 p-0" align="start">
+						<Command shouldFilter={false}>
+							<CommandInput
+								placeholder="Search by title"
+								value={search}
+								onValueChange={setSearch}
 							/>
-							<span className="text-sm">
-								{doc.title}
-								{doc.year ? ` (${doc.year})` : ""}
-							</span>
-							<span className="badge badge-ghost badge-sm">
-								{DOCUMENT_TYPES[doc.documentType as DocumentTypeCode] ?? doc.documentType}
-							</span>
-						</label>
-					))
-				)}
-			</div>
-		</div>
+							<CommandList>
+								<CommandEmpty>{empty}</CommandEmpty>
+								<CommandGroup>
+									{choices.map((doc) => (
+										<CommandItem key={doc.id} value={String(doc.id)} onSelect={() => add(doc)}>
+											<span className="truncate">
+												{doc.title}
+												{doc.year ? ` (${doc.year})` : ""}
+											</span>
+											<span className="ml-auto shrink-0 text-xs text-muted-foreground">
+												{typeLabel(doc.documentType)}
+											</span>
+										</CommandItem>
+									))}
+								</CommandGroup>
+							</CommandList>
+						</Command>
+					</PopoverContent>
+				</Popover>
+			</li>
+		</ul>
 	)
 }

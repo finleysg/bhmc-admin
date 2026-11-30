@@ -1,254 +1,173 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useState } from "react"
+
+import {
+	ANNOUNCEMENT_VISIBILITY,
+	type Announcement,
+	type AnnouncementVisibility,
+} from "@repo/domain/types"
 
 import { ContentEditor } from "@/components/content-editor"
+import { useFormAction } from "@/components/forms/use-form-action"
+import { Alert, AlertDescription } from "@/components/shadcn/alert"
+import { Button } from "@/components/shadcn/button"
+import { Card, CardContent } from "@/components/shadcn/card"
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/shadcn/field"
+import { Input } from "@/components/shadcn/input"
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/shadcn/select"
+import { toClubLocalInput } from "@/lib/club-time"
+import type { FormState } from "@/lib/form-state"
 
-import type { Announcement, AnnouncementFormData, AvailableDocument, ClubEvent } from "../types"
 import { DocumentPicker } from "./document-picker"
+
+export interface EventChoice {
+	id: number
+	name: string
+	startDate: string
+}
 
 interface AnnouncementFormProps {
 	announcement?: Announcement
-	events: ClubEvent[]
-	documents: AvailableDocument[]
-	onSubmit: (data: AnnouncementFormData) => void | Promise<void>
-	onCancel: () => void
-	isSubmitting: boolean
+	/** Events it can link to: this season's, plus its current event. */
+	events: EventChoice[]
+	action: (prev: FormState, formData: FormData) => Promise<FormState>
 }
 
-function toDatetimeLocalValue(dateStr: string): string {
-	const date = new Date(dateStr)
-	const offset = date.getTimezoneOffset()
-	const local = new Date(date.getTime() - offset * 60000)
-	return local.toISOString().slice(0, 16)
-}
+const NO_EVENT = "none"
 
-function fromDatetimeLocalValue(value: string): string {
-	return new Date(value).toISOString()
-}
-
-export function AnnouncementForm({
-	announcement,
-	events,
-	documents,
-	onSubmit,
-	onCancel,
-	isSubmitting,
-}: AnnouncementFormProps) {
-	const [title, setTitle] = useState(announcement?.title ?? "")
+/** An announcement's title, text (markdown), display window, audience, event, and documents. */
+export function AnnouncementForm({ announcement, events, action }: AnnouncementFormProps) {
 	const [text, setText] = useState(announcement?.text ?? "")
-	const [visibility, setVisibility] = useState(announcement?.visibility ?? "A")
-	const [starts, setStarts] = useState(
-		announcement ? toDatetimeLocalValue(announcement.starts) : "",
+	const [eventId, setEventId] = useState(
+		announcement?.event ? String(announcement.event.id) : NO_EVENT,
 	)
-	const [expires, setExpires] = useState(
-		announcement ? toDatetimeLocalValue(announcement.expires) : "",
-	)
-	const [eventId, setEventId] = useState<number | null>(announcement?.eventId ?? null)
-	const [documentIds, setDocumentIds] = useState<number[]>(
-		announcement?.documents.map((d) => d.id) ?? [],
-	)
-	const [validationError, setValidationError] = useState<string | null>(null)
-
-	const initialValues = useMemo(
-		() => ({
-			title: announcement?.title ?? "",
-			text: announcement?.text ?? "",
-			visibility: announcement?.visibility ?? "A",
-			starts: announcement ? toDatetimeLocalValue(announcement.starts) : "",
-			expires: announcement ? toDatetimeLocalValue(announcement.expires) : "",
-			eventId: announcement?.eventId ?? null,
-			documentIds: [...(announcement?.documents.map((d) => d.id) ?? [])].sort(),
-		}),
-		[announcement],
-	)
-
-	const isDirty =
-		title !== initialValues.title ||
-		text !== initialValues.text ||
-		visibility !== initialValues.visibility ||
-		starts !== initialValues.starts ||
-		expires !== initialValues.expires ||
-		eventId !== initialValues.eventId ||
-		JSON.stringify([...documentIds].sort()) !== JSON.stringify(initialValues.documentIds)
-
-	const handleSubmit = (e: React.FormEvent) => {
-		e.preventDefault()
-		setValidationError(null)
-
-		if (!title.trim()) {
-			setValidationError("Title is required")
-			return
-		}
-		if (!text.trim()) {
-			setValidationError("Text is required")
-			return
-		}
-		if (!starts) {
-			setValidationError("Start date is required")
-			return
-		}
-		if (!expires) {
-			setValidationError("Expiration date is required")
-			return
-		}
-
-		void onSubmit({
-			title: title.trim(),
-			text: text.trim(),
-			visibility,
-			starts: fromDatetimeLocalValue(starts),
-			expires: fromDatetimeLocalValue(expires),
-			eventId,
-			documentIds,
-		})
-	}
-
-	const toggleDocument = (docId: number) => {
-		setDocumentIds((prev) =>
-			prev.includes(docId) ? prev.filter((id) => id !== docId) : [...prev, docId],
-		)
-	}
+	const { state, isPending, onSubmit } = useFormAction(action)
+	const errors = state.fieldErrors ?? {}
+	const formError = state.status === "error" && !state.fieldErrors ? state.message : undefined
 
 	return (
-		<form onSubmit={handleSubmit} className="space-y-4">
-			{validationError && (
-				<div className="alert alert-error alert-sm">
-					<span>{validationError}</span>
-				</div>
-			)}
-
-			<div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-				<div className="form-control sm:col-span-2">
-					<label className="label" htmlFor="title">
-						<span className="label-text">Title</span>
-					</label>
-					<input
-						id="title"
-						type="text"
-						className="input input-bordered w-full"
-						value={title}
-						onChange={(e) => setTitle(e.target.value)}
-						disabled={isSubmitting}
-					/>
-				</div>
-
-				<div className="form-control">
-					<label className="label" htmlFor="eventId">
-						<span className="label-text">Event (optional)</span>
-					</label>
-					<select
-						id="eventId"
-						className="select select-bordered w-full"
-						value={eventId ?? ""}
-						onChange={(e) => setEventId(e.target.value ? Number(e.target.value) : null)}
-						disabled={isSubmitting}
-					>
-						<option value="">None</option>
-						{events.map((evt) => (
-							<option key={evt.id} value={evt.id}>
-								{evt.name} ({evt.startDate})
-							</option>
-						))}
-					</select>
-				</div>
-			</div>
-
-			<div className="form-control">
-				<label className="label">
-					<span className="label-text">Text</span>
-				</label>
-				<ContentEditor
-					value={text}
-					onChange={setText}
-					disabled={isSubmitting}
-					placeholder="Write your announcement..."
-					minHeight="200px"
-				/>
-			</div>
-
-			<div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-				<div className="form-control">
-					<label className="label" htmlFor="starts">
-						<span className="label-text">Starts</span>
-					</label>
-					<input
-						id="starts"
-						type="datetime-local"
-						className="input input-bordered w-full"
-						value={starts}
-						onChange={(e) => setStarts(e.target.value)}
-						disabled={isSubmitting}
-					/>
-				</div>
-
-				<div className="form-control">
-					<label className="label" htmlFor="expires">
-						<span className="label-text">Expires</span>
-					</label>
-					<input
-						id="expires"
-						type="datetime-local"
-						className="input input-bordered w-full"
-						value={expires}
-						onChange={(e) => setExpires(e.target.value)}
-						disabled={isSubmitting}
-					/>
-				</div>
-
-				<div className="form-control">
-					<label className="label">
-						<span className="label-text">Visibility</span>
-					</label>
-					<div className="join w-full">
-						{[
-							{ value: "A", label: "All" },
-							{ value: "M", label: "Members" },
-							{ value: "N", label: "Guests" },
-						].map((opt) => (
-							<button
-								key={opt.value}
-								type="button"
-								className={`btn join-item flex-1 ${visibility === opt.value ? "btn-primary" : "btn-ghost border-base-content/20"}`}
-								onClick={() => setVisibility(opt.value)}
-								disabled={isSubmitting}
+		<Card>
+			<CardContent>
+				<form onSubmit={onSubmit} noValidate className="space-y-6">
+					<Field data-invalid={!!errors.title}>
+						<FieldLabel htmlFor="announcement-title">Title</FieldLabel>
+						<Input
+							id="announcement-title"
+							name="title"
+							maxLength={200}
+							defaultValue={announcement?.title ?? ""}
+							aria-invalid={!!errors.title}
+							disabled={isPending}
+						/>
+						<FieldError>{errors.title}</FieldError>
+					</Field>
+					<Field data-invalid={!!errors.text}>
+						<FieldLabel>Text</FieldLabel>
+						<input type="hidden" name="text" value={text} />
+						<ContentEditor
+							value={text}
+							onChange={setText}
+							disabled={isPending}
+							placeholder="Write your announcement..."
+							minHeight="200px"
+						/>
+						<FieldError>{errors.text}</FieldError>
+					</Field>
+					<div className="grid gap-4 sm:grid-cols-3">
+						<Field data-invalid={!!errors.starts}>
+							<FieldLabel htmlFor="announcement-starts">Starts showing</FieldLabel>
+							<Input
+								id="announcement-starts"
+								name="starts"
+								type="datetime-local"
+								defaultValue={toClubLocalInput(announcement?.starts)}
+								aria-invalid={!!errors.starts}
+								disabled={isPending}
+							/>
+							<FieldError>{errors.starts}</FieldError>
+						</Field>
+						<Field data-invalid={!!errors.expires}>
+							<FieldLabel htmlFor="announcement-expires">Stops showing</FieldLabel>
+							<Input
+								id="announcement-expires"
+								name="expires"
+								type="datetime-local"
+								defaultValue={toClubLocalInput(announcement?.expires)}
+								aria-invalid={!!errors.expires}
+								disabled={isPending}
+							/>
+							<FieldError>{errors.expires}</FieldError>
+						</Field>
+						<Field data-invalid={!!errors.visibility}>
+							<FieldLabel htmlFor="announcement-visibility">Shown to</FieldLabel>
+							<Select
+								name="visibility"
+								defaultValue={announcement?.visibility ?? "A"}
+								disabled={isPending}
 							>
-								{opt.label}
-							</button>
-						))}
+								<SelectTrigger id="announcement-visibility" className="w-full">
+									<SelectValue />
+								</SelectTrigger>
+								<SelectContent>
+									{(
+										Object.entries(ANNOUNCEMENT_VISIBILITY) as [AnnouncementVisibility, string][]
+									).map(([code, label]) => (
+										<SelectItem key={code} value={code}>
+											{label}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+							<FieldError>{errors.visibility}</FieldError>
+						</Field>
 					</div>
-				</div>
-			</div>
-
-			{documents.length > 0 && (
-				<div className="form-control">
-					<label className="label">
-						<span className="label-text">Documents</span>
-					</label>
-					<DocumentPicker
-						documents={documents}
-						selectedIds={documentIds}
-						onToggle={toggleDocument}
-						disabled={isSubmitting}
-					/>
-				</div>
-			)}
-
-			<div className="flex justify-end gap-2">
-				<button type="button" className="btn btn-ghost" onClick={onCancel} disabled={isSubmitting}>
-					{isDirty ? "Cancel" : "Back"}
-				</button>
-				<button type="submit" className="btn btn-primary" disabled={isSubmitting}>
-					{isSubmitting ? (
-						<>
-							<span className="loading loading-spinner loading-sm"></span>
-							Saving...
-						</>
-					) : (
-						"Save"
+					<FieldDescription>Times are club time (Central).</FieldDescription>
+					<Field data-invalid={!!errors.eventId}>
+						<FieldLabel htmlFor="announcement-event">Event</FieldLabel>
+						<input type="hidden" name="eventId" value={eventId === NO_EVENT ? "" : eventId} />
+						<Select value={eventId} onValueChange={setEventId} disabled={isPending}>
+							<SelectTrigger id="announcement-event" className="w-full">
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value={NO_EVENT}>None</SelectItem>
+								{events.map((evt) => (
+									<SelectItem key={evt.id} value={String(evt.id)}>
+										{evt.name} ({evt.startDate})
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+						<FieldError>{errors.eventId}</FieldError>
+					</Field>
+					<Field data-invalid={!!errors.documentIds}>
+						<FieldLabel>Documents</FieldLabel>
+						<DocumentPicker
+							name="documentIds"
+							defaultDocuments={announcement?.documents ?? []}
+							disabled={isPending}
+						/>
+						<FieldError>{errors.documentIds}</FieldError>
+					</Field>
+					{formError && (
+						<Alert variant="destructive">
+							<AlertDescription>{formError}</AlertDescription>
+						</Alert>
 					)}
-				</button>
-			</div>
-		</form>
+					<div className="flex justify-end">
+						<Button type="submit" disabled={isPending}>
+							{isPending ? "Saving..." : announcement ? "Save" : "Add announcement"}
+						</Button>
+					</div>
+				</form>
+			</CardContent>
+		</Card>
 	)
 }

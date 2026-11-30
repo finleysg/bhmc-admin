@@ -3,7 +3,7 @@ import { type Page, POLICY_TYPES, type Policy, type PolicyTypeCode } from "@repo
 import { z } from "zod"
 
 import { AuditService, cleared, type AuditContext } from "../audit"
-import { parseBody, toPage, type Paging } from "../common"
+import { keepLineEndings, parseBody, toPage, type Paging } from "../common"
 import { DrizzleService, type PolicyRow } from "../database"
 import { PublicSiteService } from "../public-site"
 
@@ -83,6 +83,7 @@ export class PoliciesService {
 			if (!row) throw new NotFoundException(`Policy ${policyId} not found`)
 			const before = values(row)
 			const after = { ...before, ...changes }
+			after.description = keepLineEndings(before.description, after.description)
 			const wrote = await this.audit.record(tx, context, {
 				operation: "policy.update",
 				entityType: "policy",

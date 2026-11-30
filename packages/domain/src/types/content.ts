@@ -16,3 +16,44 @@ export interface ContactMessage {
 	/** ISO 8601, UTC. */
 	messageDate: string
 }
+
+/** Who sees an announcement on the public home page. */
+export const ANNOUNCEMENT_VISIBILITY = {
+	A: "Everyone",
+	M: "Members only",
+	N: "Non-members only",
+} as const
+
+export type AnnouncementVisibility = keyof typeof ANNOUNCEMENT_VISIBILITY
+
+/** Where an announcement is in its display window, as the list filters it. */
+export const ANNOUNCEMENT_STATUSES = {
+	current: "Showing now",
+	upcoming: "Upcoming",
+	expired: "Expired",
+} as const
+
+export type AnnouncementStatus = keyof typeof ANNOUNCEMENT_STATUSES
+
+/** A document attached to an announcement. */
+export interface AnnouncementDocument {
+	id: number
+	title: string
+	documentType: string
+	year: number | null
+}
+
+/** A news item on the public home page, shown between its start and expiry. */
+export interface Announcement {
+	id: number
+	title: string
+	/** Markdown. */
+	text: string
+	visibility: AnnouncementVisibility
+	/** ISO 8601, UTC. */
+	starts: string
+	/** ISO 8601, UTC. */
+	expires: string
+	event: { id: number; name: string; startDate: string } | null
+	documents: AnnouncementDocument[]
+}
