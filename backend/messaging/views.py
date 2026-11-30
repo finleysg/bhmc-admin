@@ -1,7 +1,6 @@
-from rest_framework import viewsets
 from django.core.mail import send_mail
 from django.utils import timezone
-from rest_framework import permissions
+from rest_framework import permissions, viewsets
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
@@ -9,7 +8,9 @@ from .models import Announcement, ContactMessage
 from .serializers import AnnouncementSerializer
 
 
-class AnnouncementViewSet(viewsets.ModelViewSet):
+class AnnouncementViewSet(viewsets.ReadOnlyModelViewSet):
+    """Read only: announcements are maintained through the NestJS API."""
+
     serializer_class = AnnouncementSerializer
 
     def get_queryset(self):
@@ -20,7 +21,11 @@ class AnnouncementViewSet(viewsets.ModelViewSet):
         return queryset
 
 
-@api_view(['POST', ])
+@api_view(
+    [
+        "POST",
+    ]
+)
 @permission_classes((permissions.AllowAny,))
 def contact_message(request):
     sender = request.data["full_name"]
@@ -33,8 +38,12 @@ def contact_message(request):
         "BHMC: Contact Us Message from " + sender,
         message_text,
         sender_email,
-        ["president@bhmc.org", "vice-president@bhmc.org", "secretary@bhmc.org", "treasurer@bhmc.org", ]
+        [
+            "president@bhmc.org",
+            "vice-president@bhmc.org",
+            "secretary@bhmc.org",
+            "treasurer@bhmc.org",
+        ],
     )
 
     return Response(data="message sent", status=201)
-

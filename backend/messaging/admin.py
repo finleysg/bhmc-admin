@@ -7,7 +7,7 @@ from core.admin_mixins import ReadOnlyAdminMixin
 from .models import Announcement, ContactMessage
 
 
-class AnnouncementAdmin(admin.ModelAdmin):
+class AnnouncementAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
     fields = [
         "title",
         "text",
