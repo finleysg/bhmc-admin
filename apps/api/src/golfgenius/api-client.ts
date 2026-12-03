@@ -41,6 +41,12 @@ interface RequestOptions {
 	params?: Record<string, string>
 	data?: unknown
 	json?: unknown
+	/**
+	 * Retry only when Golf Genius rate-limits the request (429), never after a timeout or other
+	 * failure. For writes that are not safe to repeat: a create that timed out may still have
+	 * happened, and retrying it would register the golfer twice.
+	 */
+	retryOnlyRateLimited?: boolean
 }
 
 @Injectable()
@@ -162,7 +168,7 @@ export class ApiClient {
 			} catch (err) {
 				lastError = err
 				// network or transient errors: retry
-				if (attempt < this.maxRetries) {
+				if (attempt < this.maxRetries && !options.retryOnlyRateLimited) {
 					const delay = Math.min(this.retryDelayBase * 2 ** attempt, this.retryDelayMax)
 					this.logger.warn("Network/error, retrying", {
 						error: String(err),
@@ -283,7 +289,7 @@ export class ApiClient {
 		member: GgRegistrationData,
 	): Promise<GgRegistration> {
 		const endpoint = `/api_v2/events/${eventId}/members`
-		const mem = await this.request("post", endpoint, { json: member })
+		const mem = await this.request("post", endpoint, { json: member, retryOnlyRateLimited: true })
 		return GgRegistrationSchema.parse(mem)
 	}
 
@@ -295,6 +301,21 @@ export class ApiClient {
 		const endpoint = `/api_v2/events/${eventId}/members/${memberId}`
 		const mem = await this.request("put", endpoint, { json: member })
 		return GgRegistrationSchema.parse(mem)
+	}
+
+	/**
+	 * Remove a golfer from an event roster. Golf Genius also takes them off the round's tee sheet.
+	 * Resolves false when Golf Genius no longer has the member (already removed).
+	 */
+	async deleteMemberRegistration(eventId: string, memberId: string): Promise<boolean> {
+		const endpoint = `/api_v2/events/${eventId}/members/${memberId}`
+		try {
+			await this.request("delete", endpoint, {})
+			return true
+		} catch (err: unknown) {
+			if (err instanceof ApiError && err.status === 404) return false
+			throw err
+		}
 	}
 
 	/**

@@ -12,6 +12,7 @@ import {
 	IntegrationActionName,
 	IntegrationLog,
 	PlayerProgressEvent,
+	RosterSyncPreview,
 	TournamentProgressEvent,
 } from "@repo/domain/types"
 
@@ -19,6 +20,7 @@ import { Alert } from "@/components/ui/alert"
 import { HelperText } from "@/components/ui/helper-text"
 import { Modal } from "@/components/ui/modal"
 import IntegrationProgress from "./integration-progress"
+import RosterSyncPreviewDialog from "./roster-sync-preview"
 
 interface ParsedResult {
 	errors?: unknown[]
@@ -76,6 +78,8 @@ export default function IntegrationActionCard({
 	const [error, setError] = useState<string | null>(null)
 	const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false)
 	const [runId, setRunId] = useState<string | null>(null)
+	// Roster sync is previewed and confirmed before anything is written to Golf Genius.
+	const [rosterPreview, setRosterPreview] = useState<RosterSyncPreview | null>(null)
 	// The parent passes a new callback every render; keep the latest without restarting the poll.
 	const onCompleteRef = useRef(onComplete)
 	useEffect(() => {
@@ -180,46 +184,75 @@ export default function IntegrationActionCard({
 		})
 	}
 
-	const handleStart = async () => {
+	const startJob = async (body?: { planId: string }) => {
 		setIsRunning(true)
 		setProgress(null)
 		setError(null)
+		try {
+			const response = await fetch(getJobApiPath(eventId, actionName), {
+				method: "POST",
+				...(body
+					? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
+					: {}),
+			})
+			if (!response.ok) {
+				throw new Error(await readError(response, `${actionName} could not start`))
+			}
+			const { runId: startedRunId } = (await response.json()) as { runId: string }
+			setRunId(startedRunId)
+		} catch (err: unknown) {
+			setError(err instanceof Error ? err.message : "Unknown error")
+			setIsRunning(false)
+		}
+	}
+
+	const previewRosterSync = async () => {
+		setIsRunning(true)
+		setError(null)
+		try {
+			const response = await fetch(`/api/golfgenius/events/${eventId}/roster/preview`, {
+				method: "POST",
+			})
+			if (!response.ok) {
+				throw new Error(await readError(response, "Could not preview the roster sync"))
+			}
+			setRosterPreview((await response.json()) as RosterSyncPreview)
+		} catch (err: unknown) {
+			setError(err instanceof Error ? err.message : "Unknown error")
+		} finally {
+			setIsRunning(false)
+		}
+	}
+
+	const handleStart = async () => {
+		if (actionName === "Export Roster") {
+			await previewRosterSync()
+			return
+		}
 
 		if (isBackgroundJob(actionName)) {
-			try {
-				const response = await fetch(getJobApiPath(eventId, actionName), { method: "POST" })
-				if (!response.ok) {
-					throw new Error(await readError(response, `${actionName} could not start`))
-				}
-				const { runId: startedRunId } = (await response.json()) as { runId: string }
-				setRunId(startedRunId)
-			} catch (err: unknown) {
-				setError(err instanceof Error ? err.message : "Unknown error")
-				setIsRunning(false)
-			}
-		} else {
-			// Original behavior for non-progress actions
-			try {
-				const apiPath = getActionApiPath(eventId, actionName)
-				const response = await fetch(apiPath, {
-					method: "POST",
-				})
+			await startJob()
+			return
+		}
 
-				if (!response.ok) {
-					throw new Error(await readError(response, "Action failed"))
-				}
-
-				// Success! Notify parent to refresh logs
-				if (onComplete) {
-					onComplete()
-				}
-			} catch (err: unknown) {
-				const errorMessage = err instanceof Error ? err.message : "Unknown error"
-				setError(errorMessage)
-				console.error(errorMessage)
-			} finally {
-				setIsRunning(false)
+		// One-step actions (sync event, close event, ...) finish within the request.
+		setIsRunning(true)
+		setProgress(null)
+		setError(null)
+		try {
+			const response = await fetch(getActionApiPath(eventId, actionName), { method: "POST" })
+			if (!response.ok) {
+				throw new Error(await readError(response, "Action failed"))
 			}
+			if (onComplete) {
+				onComplete()
+			}
+		} catch (err: unknown) {
+			const errorMessage = err instanceof Error ? err.message : "Unknown error"
+			setError(errorMessage)
+			console.error(errorMessage)
+		} finally {
+			setIsRunning(false)
 		}
 	}
 
@@ -295,6 +328,15 @@ export default function IntegrationActionCard({
 					</div>
 				</div>
 			</div>
+
+			<RosterSyncPreviewDialog
+				preview={rosterPreview}
+				onCancel={() => setRosterPreview(null)}
+				onConfirm={(planId) => {
+					setRosterPreview(null)
+					void startJob({ planId })
+				}}
+			/>
 
 			{/* Details Modal */}
 			<Modal

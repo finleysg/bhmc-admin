@@ -7,10 +7,15 @@ export async function POST(
 	{ params }: { params: Promise<{ id: string; job: string }> },
 ) {
 	const { id, job } = await params
+	// Roster sync sends the plan id it previewed.
+	const body: unknown = request.headers.get("content-type")?.includes("application/json")
+		? await request.json()
+		: undefined
 
 	return fetchWithAuth({
 		request,
 		backendPath: `/golfgenius/events/${id}/jobs/${job}`,
 		method: "POST",
+		body,
 	})
 }

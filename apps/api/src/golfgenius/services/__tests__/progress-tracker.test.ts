@@ -76,6 +76,7 @@ describe("ProgressTracker", () => {
 			totalPlayers: 10,
 			created: 10,
 			updated: 0,
+			removed: 0,
 			skipped: 0,
 			errors: [],
 		})

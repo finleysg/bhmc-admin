@@ -1,8 +1,10 @@
 import {
 	BadRequestException,
+	Body,
 	ConflictException,
 	Controller,
 	Get,
+	HttpException,
 	Inject,
 	Logger,
 	NotFoundException,
@@ -110,10 +112,17 @@ export class GolfgeniusController {
 	 * Poll `GET /golfgenius/runs/:runId` for progress. If the same job is already running for the
 	 * event, its run id is returned instead of starting another.
 	 */
+	/** What Sync Roster would add, update, and remove in Golf Genius; nothing is written. */
+	@Post("/events/:id/roster/preview")
+	async previewRosterSync(@Param("id", ParseIntPipe) eventId: number) {
+		return this.rosterExport.previewRosterSync(eventId)
+	}
+
 	@Post("/events/:id/jobs/:job")
 	async startJob(
 		@Param("id", ParseIntPipe) eventId: number,
 		@Param("job") job: string,
+		@Body() body: { planId?: string } = {},
 	): Promise<{ runId: string }> {
 		const start = this.jobStarters[job as GolfGeniusJob]
 		if (!start) {
@@ -129,8 +138,9 @@ export class GolfgeniusController {
 		}
 
 		try {
-			return { runId: await start(eventId) }
+			return { runId: await start(eventId, body) }
 		} catch (error) {
+			if (error instanceof HttpException) throw error
 			throw new BadRequestException(error instanceof Error ? error.message : String(error))
 		}
 	}
@@ -144,8 +154,12 @@ export class GolfgeniusController {
 		return run
 	}
 
-	private readonly jobStarters: Record<GolfGeniusJob, (eventId: number) => Promise<string>> = {
-		"export-roster": (eventId) => this.rosterExport.exportEventRoster(eventId),
+	private readonly jobStarters: Record<
+		GolfGeniusJob,
+		(eventId: number, body: { planId?: string }) => Promise<string>
+	> = {
+		// Applies the previewed plan; see POST /events/:id/roster/preview.
+		"export-roster": (eventId, body) => this.rosterExport.exportEventRoster(eventId, body.planId),
 		"import-teesheet": (eventId) => this.teesheetImport.importTeesheet(eventId),
 		"import-scores": (eventId) => this.scoresImport.importScoresForEventStream(eventId),
 		"import-points": (eventId) => this.pointsImport.importPointsResultsStream(eventId),

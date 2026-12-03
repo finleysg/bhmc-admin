@@ -19,6 +19,9 @@ export interface ExportResult {
 	totalPlayers: number
 	created: number
 	updated: number
+	/** Removed from the Golf Genius roster (no longer registered). */
+	removed: number
+	/** Already up to date in Golf Genius; no call made. */
 	skipped: number
 	errors: ExportError[]
 }

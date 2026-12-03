@@ -24,7 +24,8 @@ export const GgRegistrationSchema = z.object({
  * Uses catchall to allow additional unvalidated properties
  */
 export const GgHandicapSchema = z.object({
-	handicap_network_id: z.string(),
+	// Golfers added without a GHIN (guests, hand entries) have none.
+	handicap_network_id: z.string().nullable(),
 	handicap_index: z.string(),
 	nine_hole_handicap_index: z.string(),
 })
@@ -37,12 +38,14 @@ export const GgHandicapSchema = z.object({
 export const GgMemberSchema = z.object({
 	id: z.string(),
 	name: z.string(),
-	email: z.string(),
+	email: z.string().nullable(),
 	last_name: z.string(),
-	first_name: z.string(),
+	first_name: z.string().nullable(),
 	event_id: z.string(),
 	member_card_id: z.string(),
 	external_id: z.string().nullable(),
+	// Removed golfers can still be listed, flagged deleted.
+	deleted: z.boolean().optional(),
 	handicap: GgHandicapSchema,
 	custom_fields: z.record(z.string(), z.unknown()), // Catchall collection for dynamic custom fields
 })

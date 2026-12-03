@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull } from "drizzle-orm"
+import { and, eq, inArray, isNotNull, ne } from "drizzle-orm"
 
 import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common"
 import {
@@ -351,9 +351,33 @@ export class PlayerService {
 	}
 
 	/** Update slot's Golf Genius ID. */
-	async updateRegistrationSlotGgId(slotId: number, ggId: string): Promise<RegistrationSlot> {
-		const row = await this.repository.updateRegistrationSlot(slotId, { ggId })
-		return toRegistrationSlot(row)
+
+	/**
+	 * Record a slot's Golf Genius member id, and take that id off every other slot of the event.
+	 * After a move or swap the old slot still holds it, and results would map to the wrong player.
+	 */
+	async assignSlotGgId(eventId: number, slotId: number, ggId: string): Promise<void> {
+		await this.drizzle.db.transaction(async (tx) => {
+			await tx
+				.update(registrationSlot)
+				.set({ ggId: null })
+				.where(
+					and(
+						eq(registrationSlot.eventId, eventId),
+						eq(registrationSlot.ggId, ggId),
+						ne(registrationSlot.id, slotId),
+					),
+				)
+			await tx.update(registrationSlot).set({ ggId }).where(eq(registrationSlot.id, slotId))
+		})
+	}
+
+	/** Forget a Golf Genius member id removed from the event's roster. */
+	async clearSlotGgId(eventId: number, ggId: string): Promise<void> {
+		await this.drizzle.db
+			.update(registrationSlot)
+			.set({ ggId: null })
+			.where(and(eq(registrationSlot.eventId, eventId), eq(registrationSlot.ggId, ggId)))
 	}
 
 	/** Get ggId-to-player mapping for event. */

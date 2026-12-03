@@ -1,6 +1,7 @@
 export * from "./integration-log"
 export * from "./player-map"
 export * from "./progress-events"
+export * from "./roster-sync"
 export * from "./tournament-data"
 export * from "./tournament-points"
 export * from "./tournament-result"

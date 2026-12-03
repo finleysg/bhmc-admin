@@ -11,7 +11,6 @@ import {
 import { IntegrationActionName } from "@repo/domain/types"
 
 import { IntegrationLogRepository } from "../integration-log.repository"
-import { RosterExportService } from "../services/roster-export.service"
 
 interface RequestWithParams {
 	url: string
@@ -25,7 +24,6 @@ export class LogIntegrationInterceptor implements NestInterceptor {
 	constructor(
 		@Inject(IntegrationLogRepository)
 		private readonly integrationLogService: IntegrationLogRepository,
-		@Inject(RosterExportService) private readonly rosterExportService: RosterExportService,
 	) {}
 
 	intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
@@ -36,21 +34,11 @@ export class LogIntegrationInterceptor implements NestInterceptor {
 		return next.handle().pipe(
 			tap((result) => {
 				// Success case - log the result
-				let logResult: unknown = result
-
-				// For export roster, get the actual export result instead of SSE progress data
-				if (actionName === "Export Roster") {
-					const exportResult = this.rosterExportService.getExportResult(eventId)
-					if (exportResult) {
-						logResult = exportResult
-					}
-				}
-
 				void this.integrationLogService
 					.createLogEntry({
 						actionName,
 						actionDate: new Date(),
-						details: JSON.stringify(logResult, null, 2),
+						details: JSON.stringify(result, null, 2),
 						eventId,
 						isSuccessful: 1,
 					})
