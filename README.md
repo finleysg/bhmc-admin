@@ -58,6 +58,12 @@ docker compose up -d
 | Public site     | http://localhost:3200 |
 | Mailpit         | http://localhost:8025 |
 
+The `stripe` service forwards the Stripe sandbox's webhooks to the API, which confirms payments
+(a registration's slots stay "awaiting payment" until it does). The API checks them with
+`STRIPE_WEBHOOK_SECRET` in `apps/api/.env.development`, which must equal the signing secret the
+listener prints: `docker compose logs stripe | grep whsec_`. Recreate the API after changing it
+(`docker compose up -d api`).
+
 ## Development
 
 ```bash

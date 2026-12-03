@@ -16,8 +16,6 @@ services:
       STRIPE_API_KEY: ${STRIPE_API_KEY}
     command: listen --api-key ${STRIPE_API_KEY} --forward-to api:3333/stripe/webhook/clover/
     restart: unless-stopped
-    depends_on:
-      - api
 
   mail:
     image: axllent/mailpit
@@ -61,8 +59,12 @@ services:
       - ./apps/api/.env.development
     environment:
       - NODE_ENV=development
+    # Starting the API (e.g. `docker compose up -d --build api`) also starts the services it needs
+    # to work end to end locally: the Stripe webhook listener and Mailpit for email.
     depends_on:
       - mysql
+      - mail
+      - stripe
     restart: unless-stopped
 
   web-admin:

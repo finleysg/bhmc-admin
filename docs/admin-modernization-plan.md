@@ -31,6 +31,11 @@ The treasurer doubts the accuracy of the finance report.
 - Collect two or three events with concrete discrepancies, and the treasurer's expected numbers for each.
 - Deliverable: a written comparison of expected and actual numbers for each event, concluding whether the cause is a calculation bug or a presentation problem.
 - If it is a bug, fix it ahead of slice 6. The full finance workspace waits for slice 6.
+- **Backlog:** the registration review page shows a total 2–3¢ more than the amount then charged. Found locally on 2026-12-03 with the Stripe sandbox:
+  - Review $26.06 vs charged $26.03 for $25.00 of fees.
+  - $15.76 vs $15.74 for $15.00.
+  - $10.61 vs $10.59 for $10.00.
+  - The stored `transaction_fee` matches the charge, so the review page appears to compute the fee differently from the payment step.
 
 ## Release 1 — Season Setup and Registration Diagnostics (by mid-January)
 
