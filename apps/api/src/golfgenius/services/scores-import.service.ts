@@ -1,7 +1,4 @@
-import { Observable, Subject } from "rxjs"
-
 import { Inject, Injectable, Logger } from "@nestjs/common"
-import { PlayerProgressEvent } from "@repo/domain/types"
 
 import { CoursesService } from "../../courses"
 import { ScoreInsert } from "../../database"
@@ -356,13 +353,8 @@ export class ScoresImportService {
 		return result
 	}
 
-	getProgressObservable(eventId: number): Subject<PlayerProgressEvent> | null {
-		return this.progressTracker.getProgressObservable(
-			eventId,
-		) as Subject<PlayerProgressEvent> | null
-	}
-
-	async importScoresForEventStream(eventId: number): Promise<Observable<PlayerProgressEvent>> {
+	/** Starts the import in the background and returns its run id. */
+	async importScoresForEventStream(eventId: number): Promise<string> {
 		const event = await this.events.getCompleteClubEventById(eventId)
 		if (!event) {
 			throw new Error("No event found with an id of " + eventId.toString())
@@ -382,7 +374,7 @@ export class ScoresImportService {
 		}
 
 		// Start tracking progress
-		const progressObservable = this.progressTracker.startTracking(eventId, totalPlayers)
+		const runId = this.progressTracker.startTracking(eventId, totalPlayers, "Import Scores")
 
 		void (async () => {
 			const result: ImportResult = {
@@ -451,6 +443,6 @@ export class ScoresImportService {
 			}
 		})()
 
-		return progressObservable as Observable<PlayerProgressEvent>
+		return runId
 	}
 }

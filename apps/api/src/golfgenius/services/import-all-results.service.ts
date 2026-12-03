@@ -1,12 +1,8 @@
-import { Observable, Subject } from "rxjs"
-
 import { Inject, Injectable, Logger } from "@nestjs/common"
 import {
 	PlayerMap,
 	PlayerRecord,
 	PreparedTournamentResult,
-	PlayerProgressEvent,
-	TournamentProgressEvent,
 	TournamentData,
 } from "@repo/domain/types"
 
@@ -49,7 +45,8 @@ export class ImportAllResultsService {
 
 	// ============= PUBLIC METHODS =============
 
-	async importAllResultsStream(eventId: number): Promise<Observable<TournamentProgressEvent>> {
+	/** Starts the import in the background and returns its run id. */
+	async importAllResultsStream(eventId: number): Promise<string> {
 		const clubEvent = await this.eventsService.getCompleteClubEventById(eventId)
 		// By club convention, "overall" tournaments (e.g. "Overall", "Saturday Overall")
 		// exist for scoring only and never have results/payouts.
@@ -63,10 +60,11 @@ export class ImportAllResultsService {
 
 		// Start tracking progress with tournament count
 		const totalTournaments = tournaments.length
-		const progressObservable = this.progressTracker.startTournamentTracking(
+		const runId = this.progressTracker.startTournamentTracking(
 			eventId,
 			totalTournaments,
-		) as Observable<TournamentProgressEvent>
+			"Import Results",
+		)
 
 		void (async () => {
 			const result: ImportResult = {
@@ -156,13 +154,7 @@ export class ImportAllResultsService {
 			}
 		})()
 
-		return progressObservable
-	}
-
-	getProgressObservable(
-		eventId: number,
-	): Subject<PlayerProgressEvent | TournamentProgressEvent> | null {
-		return this.progressTracker.getProgressObservable(eventId)
+		return runId
 	}
 
 	private selectProcessor(

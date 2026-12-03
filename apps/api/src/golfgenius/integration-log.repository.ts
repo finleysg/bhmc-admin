@@ -1,9 +1,11 @@
-import { and, eq } from "drizzle-orm"
+import { and, desc, eq } from "drizzle-orm"
 
 import { Inject, Injectable } from "@nestjs/common"
 
 import { DrizzleService } from "../database/drizzle.service"
 import { integrationLog } from "../database/schema/golf-genius.schema"
+import { IntegrationActionName } from "@repo/domain/types"
+
 import { IntegrationLogInsert, IntegrationLogRow } from "../database"
 
 @Injectable()
@@ -48,6 +50,79 @@ export class IntegrationLogRepository {
 			.orderBy(integrationLog.actionDate)
 
 		return logs
+	}
+
+	/** Insert a background job's row as running. */
+	async createRun(
+		eventId: number,
+		actionName: IntegrationActionName,
+		runId: string,
+		progress: unknown,
+	): Promise<void> {
+		await this.drizzle.db.insert(integrationLog).values({
+			actionName,
+			actionDate: new Date(),
+			eventId,
+			isSuccessful: 0,
+			runId,
+			status: "running",
+			progress,
+		})
+	}
+
+	async updateRunProgress(runId: string, progress: unknown): Promise<void> {
+		await this.drizzle.db
+			.update(integrationLog)
+			.set({ progress })
+			.where(and(eq(integrationLog.runId, runId), eq(integrationLog.status, "running")))
+	}
+
+	async finishRun(
+		runId: string,
+		outcome: { successful: boolean; details: string; progress: unknown },
+	): Promise<void> {
+		await this.drizzle.db
+			.update(integrationLog)
+			.set({
+				status: outcome.successful ? "complete" : "error",
+				isSuccessful: outcome.successful ? 1 : 0,
+				details: outcome.details,
+				progress: outcome.progress,
+				finishedAt: new Date(),
+			})
+			.where(eq(integrationLog.runId, runId))
+	}
+
+	async findRun(runId: string): Promise<IntegrationLogRow | null> {
+		const [row] = await this.drizzle.db
+			.select()
+			.from(integrationLog)
+			.where(eq(integrationLog.runId, runId))
+		return row ?? null
+	}
+
+	async findRunningForEvent(eventId: number): Promise<IntegrationLogRow | null> {
+		const [row] = await this.drizzle.db
+			.select()
+			.from(integrationLog)
+			.where(and(eq(integrationLog.eventId, eventId), eq(integrationLog.status, "running")))
+			.orderBy(desc(integrationLog.actionDate))
+			.limit(1)
+		return row ?? null
+	}
+
+	/** Jobs live in this process, so any row still running at startup was cut off by a restart. */
+	async interruptRunning(): Promise<number> {
+		const [result] = await this.drizzle.db
+			.update(integrationLog)
+			.set({
+				status: "error",
+				isSuccessful: 0,
+				details: JSON.stringify({ error: "Interrupted by an API restart" }),
+				finishedAt: new Date(),
+			})
+			.where(eq(integrationLog.status, "running"))
+		return result.affectedRows
 	}
 
 	private async findLogById(id: number): Promise<IntegrationLogRow> {

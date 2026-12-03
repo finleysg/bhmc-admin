@@ -1,7 +1,4 @@
-import { Subject } from "rxjs"
-
 import { Inject, Injectable, Logger } from "@nestjs/common"
-import { PlayerProgressEvent } from "@repo/domain/types"
 
 import { CoursesService } from "../../courses/courses.service"
 import { EventsRepository } from "../../events/events.repository"
@@ -23,14 +20,9 @@ export class TeesheetImportService {
 		@Inject(PairingRepository) private readonly pairings: PairingRepository,
 	) {}
 
-	getProgressObservable(eventId: number): Subject<PlayerProgressEvent> | null {
-		return this.progressTracker.getProgressObservable(
-			eventId,
-		) as Subject<PlayerProgressEvent> | null
-	}
-
-	importTeesheet(eventId: number): Subject<PlayerProgressEvent> {
-		const subject = this.progressTracker.startTracking(eventId, 0) as Subject<PlayerProgressEvent>
+	/** Starts the import in the background and returns its run id. */
+	importTeesheet(eventId: number): string {
+		const runId = this.progressTracker.startTracking(eventId, 0, "Import Teesheet")
 
 		this.processImportAsync(eventId).catch((error: unknown) => {
 			const errorMessage = error instanceof Error ? error.message : String(error)
@@ -38,7 +30,7 @@ export class TeesheetImportService {
 			void this.progressTracker.errorOperation(eventId, "Import Teesheet", errorMessage)
 		})
 
-		return subject
+		return runId
 	}
 
 	private async processImportAsync(eventId: number): Promise<void> {

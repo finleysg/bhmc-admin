@@ -1,6 +1,7 @@
 import {
 	datetime,
 	int,
+	json,
 	longtext,
 	mysqlTable,
 	primaryKey,
@@ -22,6 +23,10 @@ export const integrationLog = mysqlTable(
 			.references(() => event.id)
 			.notNull(),
 		isSuccessful: tinyint("is_successful").notNull(),
+		runId: varchar("run_id", { length: 36 }),
+		status: varchar({ length: 10 }).notNull().default("complete"),
+		progress: json(),
+		finishedAt: datetime("finished_at", { mode: "date", fsp: 6 }),
 	},
 	(table) => [primaryKey({ columns: [table.id], name: "core_golfgeniusintegrationlog_id" })],
 )

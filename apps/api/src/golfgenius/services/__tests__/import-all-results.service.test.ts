@@ -93,7 +93,7 @@ function createMocks(tournaments: unknown[]) {
 	let completeResolve: (value: unknown) => void
 	const completed = new Promise((resolve) => (completeResolve = resolve))
 	const progressTracker = {
-		startTournamentTracking: jest.fn().mockReturnValue({ subscribe: jest.fn() }),
+		startTournamentTracking: jest.fn().mockReturnValue("run-1"),
 		emitTournamentProgress: jest.fn(),
 		completeOperation: jest.fn().mockImplementation((_eventId, result) => {
 			completeResolve(result)
@@ -145,7 +145,7 @@ describe("ImportAllResultsService", () => {
 			await service.importAllResultsStream(10)
 			await completed
 
-			expect(progressTracker.startTournamentTracking).toHaveBeenCalledWith(10, 1)
+			expect(progressTracker.startTournamentTracking).toHaveBeenCalledWith(10, 1, "Import Results")
 		})
 
 		it("continues with remaining tournaments when one cannot be mapped", async () => {

@@ -1,19 +1,18 @@
-import { Observable } from "rxjs"
-import { map } from "rxjs/operators"
-
 import {
+	BadRequestException,
+	ConflictException,
 	Controller,
 	Get,
-	Header,
 	Inject,
 	Logger,
+	NotFoundException,
 	Param,
 	ParseIntPipe,
 	Post,
 	Query,
-	Sse,
 	UseInterceptors,
 } from "@nestjs/common"
+import { IntegrationActionName } from "@repo/domain/types"
 
 import { EventAdmin } from "../auth"
 
@@ -26,9 +25,21 @@ import { IntegrationLogRepository } from "./integration-log.repository"
 import { LowScoresImportService } from "./services/low-scores-import.service"
 import { MemberSyncService } from "./services/member-sync.service"
 import { PointsImportService } from "./services/points-import.service"
+import { ProgressTracker } from "./services/progress-tracker"
 import { RosterExportService } from "./services/roster-export.service"
 import { ScoresImportService } from "./services/scores-import.service"
 import { TeesheetImportService } from "./services/teesheet-import.service"
+
+/** Background jobs, by the path segment that starts them. */
+const JOB_ACTIONS = {
+	"export-roster": "Export Roster",
+	"import-teesheet": "Import Teesheet",
+	"import-scores": "Import Scores",
+	"import-points": "Import Points",
+	"import-results": "Import Results",
+} as const satisfies Record<string, IntegrationActionName>
+
+type GolfGeniusJob = keyof typeof JOB_ACTIONS
 
 @Controller("golfgenius")
 @EventAdmin()
@@ -47,6 +58,7 @@ export class GolfgeniusController {
 		@Inject(IntegrationLogRepository) private readonly integrationLog: IntegrationLogRepository,
 		@Inject(TeesheetImportService) private readonly teesheetImport: TeesheetImportService,
 		@Inject(EventsService) private readonly events: EventsService,
+		@Inject(ProgressTracker) private readonly progressTracker: ProgressTracker,
 	) {}
 
 	@Post("/roster/sync")
@@ -93,161 +105,50 @@ export class GolfgeniusController {
 		return this.integrationLog.getLogsByEventId(eid, actionName)
 	}
 
-	@Sse("/events/:id/export-roster")
-	@Header("Cache-Control", "no-cache")
-	@Header("X-Accel-Buffering", "no")
-	exportRoster(@Param("id") id: string): Observable<{ data: string }> {
-		const eid = parseInt(id, 10)
-
-		// Check if export is already running
-		const existingSubject = this.rosterExport.getProgressObservable(eid)
-		if (existingSubject) {
-			return existingSubject.pipe(
-				map((progress) => ({
-					data: JSON.stringify(progress),
-				})),
-			)
+	/**
+	 * Start a background job (roster export or an import) and return its run id straight away.
+	 * Poll `GET /golfgenius/runs/:runId` for progress. If the same job is already running for the
+	 * event, its run id is returned instead of starting another.
+	 */
+	@Post("/events/:id/jobs/:job")
+	async startJob(
+		@Param("id", ParseIntPipe) eventId: number,
+		@Param("job") job: string,
+	): Promise<{ runId: string }> {
+		const start = this.jobStarters[job as GolfGeniusJob]
+		if (!start) {
+			throw new NotFoundException(`Unknown Golf Genius job "${job}"`)
 		}
 
-		// Start new export and return progress stream
-		try {
-			const subject = this.rosterExport.exportEventRoster(eid)
+		const active = this.progressTracker.getActiveRun(eventId)
+		if (active) {
+			if (active.actionName === JOB_ACTIONS[job as GolfGeniusJob]) {
+				return { runId: active.runId }
+			}
+			throw new ConflictException(`${active.actionName} is already running for this event`)
+		}
 
-			return subject.pipe(
-				map((progress) => ({
-					data: JSON.stringify(progress),
-				})),
-			)
+		try {
+			return { runId: await start(eventId) }
 		} catch (error) {
-			return new Observable<{ data: string }>((subscriber) => {
-				subscriber.error(error)
-			})
+			throw new BadRequestException(error instanceof Error ? error.message : String(error))
 		}
 	}
 
-	@Sse("/events/:id/import-teesheet")
-	@Header("Cache-Control", "no-cache")
-	@Header("X-Accel-Buffering", "no")
-	importTeesheet(@Param("id") id: string): Observable<{ data: string }> {
-		const eid = parseInt(id, 10)
-
-		const existingSubject = this.teesheetImport.getProgressObservable(eid)
-		if (existingSubject) {
-			return existingSubject.pipe(
-				map((progress) => ({
-					data: JSON.stringify(progress),
-				})),
-			)
+	@Get("/runs/:runId")
+	async getRun(@Param("runId") runId: string) {
+		const run = await this.integrationLog.findRun(runId)
+		if (!run) {
+			throw new NotFoundException(`No Golf Genius run ${runId}`)
 		}
-
-		try {
-			const subject = this.teesheetImport.importTeesheet(eid)
-
-			return subject.pipe(
-				map((progress) => ({
-					data: JSON.stringify(progress),
-				})),
-			)
-		} catch (error) {
-			return new Observable<{ data: string }>((subscriber) => {
-				subscriber.error(error)
-			})
-		}
+		return run
 	}
 
-	@Sse("/events/:id/import-scores")
-	@Header("Cache-Control", "no-cache")
-	@Header("X-Accel-Buffering", "no")
-	async importScoresStream(@Param("id") id: string): Promise<Observable<{ data: string }>> {
-		const eid = parseInt(id, 10)
-
-		// Check if import is already running
-		const existingSubject = this.scoresImport.getProgressObservable(eid)
-		if (existingSubject) {
-			return existingSubject.pipe(
-				map((progress) => ({
-					data: JSON.stringify(progress),
-				})),
-			)
-		}
-
-		// Start new import and return progress stream
-		try {
-			const subject = await this.scoresImport.importScoresForEventStream(eid)
-
-			return subject.pipe(
-				map((progress) => ({
-					data: JSON.stringify(progress),
-				})),
-			)
-		} catch (error) {
-			return new Observable<{ data: string }>((subscriber) => {
-				subscriber.error(error)
-			})
-		}
-	}
-
-	@Sse("/events/:id/import-points")
-	@Header("Cache-Control", "no-cache")
-	@Header("X-Accel-Buffering", "no")
-	async importPointsStream(@Param("id") id: string): Promise<Observable<{ data: string }>> {
-		const eid = parseInt(id, 10)
-
-		// Check if import is already running
-		const existingSubject = this.pointsImport.getProgressObservable(eid)
-		if (existingSubject) {
-			return existingSubject.pipe(
-				map((progress) => ({
-					data: JSON.stringify(progress),
-				})),
-			)
-		}
-
-		// Start new import and return progress stream
-		try {
-			const subject = await this.pointsImport.importPointsResultsStream(eid)
-
-			return subject.pipe(
-				map((progress) => ({
-					data: JSON.stringify(progress),
-				})),
-			)
-		} catch (error) {
-			return new Observable<{ data: string }>((subscriber) => {
-				subscriber.error(error)
-			})
-		}
-	}
-
-	@Sse("/events/:id/import-results")
-	@Header("Cache-Control", "no-cache")
-	@Header("X-Accel-Buffering", "no")
-	async importAllResultsStream(@Param("id") id: string): Promise<Observable<{ data: string }>> {
-		const eid = parseInt(id, 10)
-
-		// Check if import is already running
-		const existingSubject = this.importAllResults.getProgressObservable(eid)
-		if (existingSubject) {
-			return existingSubject.pipe(
-				map((progress) => ({
-					data: JSON.stringify(progress),
-				})),
-			)
-		}
-
-		// Start new import and return progress stream
-		try {
-			const subject = await this.importAllResults.importAllResultsStream(eid)
-
-			return subject.pipe(
-				map((progress) => ({
-					data: JSON.stringify(progress),
-				})),
-			)
-		} catch (error) {
-			return new Observable<{ data: string }>((subscriber) => {
-				subscriber.error(error)
-			})
-		}
+	private readonly jobStarters: Record<GolfGeniusJob, (eventId: number) => Promise<string>> = {
+		"export-roster": (eventId) => Promise.resolve(this.rosterExport.exportEventRoster(eventId)),
+		"import-teesheet": (eventId) => Promise.resolve(this.teesheetImport.importTeesheet(eventId)),
+		"import-scores": (eventId) => this.scoresImport.importScoresForEventStream(eventId),
+		"import-points": (eventId) => this.pointsImport.importPointsResultsStream(eventId),
+		"import-results": (eventId) => this.importAllResults.importAllResultsStream(eventId),
 	}
 }

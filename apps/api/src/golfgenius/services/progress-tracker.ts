@@ -1,6 +1,6 @@
-import { Subject } from "rxjs"
+import { randomUUID } from "node:crypto"
 
-import { Inject, Injectable, Logger, Optional } from "@nestjs/common"
+import { Inject, Injectable, Logger, OnApplicationBootstrap, Optional } from "@nestjs/common"
 import {
 	IntegrationActionName,
 	PlayerProgressEvent,
@@ -16,14 +16,31 @@ import {
 	TrackerConfig,
 } from "../dto"
 
+type ProgressEvent = PlayerProgressEvent | TournamentProgressEvent
+
+interface ActiveRun {
+	runId: string
+	actionName: IntegrationActionName
+	/** Every write for the run goes through this chain, so they land in order. */
+	writes: Promise<void>
+	lastProgress: ProgressEvent
+	lastWriteAt: number
+	pendingWrite: NodeJS.Timeout | null
+}
+
+/**
+ * Tracks a background Golf Genius job in its integration log row.
+ *
+ * The row is written as "running" when the job starts, its `progress` is kept current while it
+ * works (at most once per `progressWriteMs`), and it is finished as "complete" or "error". Clients
+ * poll the row by run id, so progress survives a dropped connection or a page reload.
+ * One job runs per event at a time.
+ */
 @Injectable()
-export class ProgressTracker {
+export class ProgressTracker implements OnApplicationBootstrap {
 	private readonly logger = new Logger(ProgressTracker.name)
 
-	private readonly activeOperations = new Map<
-		number,
-		Subject<PlayerProgressEvent | TournamentProgressEvent>
-	>()
+	private readonly activeRuns = new Map<number, ActiveRun>()
 	private readonly operationResults = new Map<number, OperationResult>()
 	private readonly config: TrackerConfig
 
@@ -34,268 +51,149 @@ export class ProgressTracker {
 		this.config = { ...DEFAULT_TRACKER_CONFIG, ...config }
 	}
 
-	/**
-	 * Start tracking a new export and return the progress observable
-	 */
-	startTracking(
-		eventId: number,
-		totalPlayers: number,
-	): Subject<PlayerProgressEvent | TournamentProgressEvent> {
-		// Check if operation is already running
-		if (this.activeOperations.has(eventId)) {
-			throw new Error(`Operation already in progress for event ${eventId}`)
+	async onApplicationBootstrap(): Promise<void> {
+		const interrupted = await this.integrationLog.interruptRunning()
+		if (interrupted > 0) {
+			this.logger.warn(`Marked ${interrupted} Golf Genius run(s) interrupted by a restart`)
 		}
+	}
 
-		const subject = new Subject<PlayerProgressEvent | TournamentProgressEvent>()
-		this.activeOperations.set(eventId, subject)
-
-		// Auto-cleanup after configured timeout
-		setTimeout(() => {
-			this.cleanupOperation(eventId)
-		}, this.config.progressCleanupMs)
-
-		this.emitProgress(eventId, {
+	/**
+	 * Start tracking a player-based job. Returns its run id.
+	 */
+	startTracking(eventId: number, totalPlayers: number, actionName: IntegrationActionName): string {
+		return this.start(eventId, actionName, {
 			totalPlayers,
 			processedPlayers: 0,
 			status: "processing",
-			message: "Starting export...",
+			message: "Starting...",
 		})
-
-		return subject
 	}
 
+	/**
+	 * Start tracking a tournament-based job. Returns its run id.
+	 */
 	startTournamentTracking(
 		eventId: number,
 		totalTournaments: number,
-	): Subject<PlayerProgressEvent | TournamentProgressEvent> {
-		// Check if operation is already running
-		if (this.activeOperations.has(eventId)) {
-			throw new Error(`Operation already in progress for event ${eventId}`)
-		}
-
-		const subject = new Subject<PlayerProgressEvent | TournamentProgressEvent>()
-		this.activeOperations.set(eventId, subject)
-
-		// Auto-cleanup after configured timeout
-		setTimeout(() => {
-			this.cleanupOperation(eventId)
-		}, this.config.progressCleanupMs)
-
-		// Emit initial tournament-based progress
-		this.emitTournamentProgress(eventId, {
+		actionName: IntegrationActionName,
+	): string {
+		return this.start(eventId, actionName, {
 			totalTournaments,
 			processedTournaments: 0,
 			status: "processing",
 			message: "Starting import...",
 		})
-
-		return subject
 	}
 
-	/**
-	 * Get the progress observable for an active operation
-	 */
-	getProgressObservable(
-		eventId: number,
-	): Subject<PlayerProgressEvent | TournamentProgressEvent> | null {
-		return this.activeOperations.get(eventId) ?? null
+	/** The job running for an event, if any. */
+	getActiveRun(eventId: number): { runId: string; actionName: IntegrationActionName } | null {
+		const run = this.activeRuns.get(eventId)
+		return run ? { runId: run.runId, actionName: run.actionName } : null
 	}
 
-	/**
-	 * Emit a progress update for an active operation
-	 */
-	emitProgress(eventId: number, progress: PlayerProgressEvent | TournamentProgressEvent): void {
-		const subject = this.activeOperations.get(eventId)
-		if (subject) {
-			subject.next(progress)
+	emitProgress(eventId: number, progress: ProgressEvent): void {
+		const run = this.activeRuns.get(eventId)
+		if (!run) return
+		run.lastProgress = progress
+		if (run.pendingWrite) return
+
+		const wait = run.lastWriteAt + this.config.progressWriteMs - Date.now()
+		if (wait <= 0) {
+			this.writeProgress(run)
+		} else {
+			run.pendingWrite = setTimeout(() => {
+				run.pendingWrite = null
+				this.writeProgress(run)
+			}, wait)
 		}
 	}
 
-	/**
-	 * Emit a tournament progress update for an active operation
-	 */
 	emitTournamentProgress(eventId: number, progress: TournamentProgressEvent): void {
 		this.emitProgress(eventId, progress)
 	}
 
 	/**
-	 * Mark an export as complete and log success
+	 * Mark a roster export as complete
 	 */
 	async completeExport(eventId: number, result: ExportResult): Promise<void> {
 		this.setResult(eventId, result)
-
-		this.emitProgress(eventId, {
-			totalPlayers: result.totalPlayers,
-			processedPlayers: result.totalPlayers,
-			status: "complete",
-			message: "Export complete",
+		await this.finish(eventId, {
+			successful: true,
+			details: JSON.stringify(result, null, 2),
+			progress: {
+				totalPlayers: result.totalPlayers,
+				processedPlayers: result.totalPlayers,
+				status: "complete",
+				message: "Export complete",
+			},
 		})
-
-		// Log successful export completion
-		await this.integrationLog
-			.createLogEntry({
-				actionName: "Export Roster",
-				actionDate: new Date(),
-				details: JSON.stringify(result, null, 2),
-				eventId,
-				isSuccessful: 1,
-			})
-			.catch((error: unknown) => {
-				this.logger.error("Failed to log successful roster export", {
-					eventId,
-					error: String(error),
-				})
-			})
-
-		// Cleanup after a short delay to allow final event to be sent
-		setTimeout(() => {
-			this.cleanupOperation(eventId)
-		}, 1000)
 	}
 
 	/**
-	 * Mark an export as failed and log error
+	 * Mark a roster export as failed
 	 */
 	async errorExport(eventId: number, error: string, result?: Partial<ExportResult>): Promise<void> {
-		const totalPlayers = result?.totalPlayers ?? 0
-
-		this.emitProgress(eventId, {
-			totalPlayers,
-			processedPlayers: 0,
-			status: "error",
-			message: error,
-		})
-
-		// Store error result if provided
 		if (result) {
 			this.setResult(eventId, result as ExportResult)
 		}
-
-		// Log failed export
-		const exportResult = this.getResult(eventId)
-		await this.integrationLog
-			.createLogEntry({
-				actionName: "Export Roster",
-				actionDate: new Date(),
-				details: JSON.stringify(
-					{
-						error,
-						result: exportResult,
-					},
-					null,
-					2,
-				),
-				eventId,
-				isSuccessful: 0,
-			})
-			.catch((logError: unknown) => {
-				this.logger.error("Failed to log failed roster export", {
-					eventId,
-					logError: String(logError),
-				})
-			})
-
-		// Cleanup after a short delay
-		setTimeout(() => {
-			this.cleanupOperation(eventId)
-		}, 1000)
+		await this.finish(eventId, {
+			successful: false,
+			details: JSON.stringify({ error, result: this.getResult(eventId) }, null, 2),
+			progress: {
+				totalPlayers: result?.totalPlayers ?? 0,
+				processedPlayers: 0,
+				status: "error",
+				message: error,
+			},
+		})
 	}
 
 	/**
-	 * Mark an operation as complete and log success
+	 * Mark an operation as complete
 	 */
 	async completeOperation(eventId: number, result: OperationResult): Promise<void> {
 		this.setResult(eventId, result)
 
-		// Determine progress values based on result type
 		const isImport = "actionName" in result && "totalProcessed" in result
 		const totalPlayers = isImport ? result.totalProcessed : result.totalPlayers
 		const actionName = isImport ? result.actionName : "Export Roster"
 
-		this.emitProgress(eventId, {
-			totalPlayers,
-			processedPlayers: totalPlayers,
-			status: "complete",
-			message: `${actionName} complete`,
+		await this.finish(eventId, {
+			successful: true,
+			details: JSON.stringify(result, null, 2),
+			progress: {
+				totalPlayers,
+				processedPlayers: totalPlayers,
+				status: "complete",
+				message: `${actionName} complete`,
+			},
 		})
-
-		// Log successful operation completion
-		await this.integrationLog
-			.createLogEntry({
-				actionName: actionName,
-				actionDate: new Date(),
-				details: JSON.stringify(result, null, 2),
-				eventId,
-				isSuccessful: 1,
-			})
-			.catch((error: unknown) => {
-				this.logger.error(`Failed to log successful ${actionName}`, {
-					eventId,
-					error: String(error),
-				})
-			})
-
-		// Cleanup after a short delay to allow final event to be sent
-		setTimeout(() => {
-			this.cleanupOperation(eventId)
-		}, 1000)
 	}
 
 	/**
-	 * Mark an operation as failed and log error
+	 * Mark an operation as failed
 	 */
 	async errorOperation(
 		eventId: number,
-		actionName: IntegrationActionName,
+		_actionName: IntegrationActionName,
 		error: string,
 		result?: Partial<OperationResult>,
 	): Promise<void> {
-		// Determine total players based on result type
 		const isImportResult = result && "totalProcessed" in result
 		const totalPlayers = isImportResult
 			? ((result as ImportResult).totalProcessed ?? 0)
 			: ((result as ExportResult)?.totalPlayers ?? 0)
 
-		this.emitProgress(eventId, {
-			totalPlayers,
-			processedPlayers: 0,
-			status: "error",
-			message: error,
-		})
-
-		// Store error result if provided
 		if (result) {
 			this.setResult(eventId, result as OperationResult)
 		}
 
-		// Log failed operation
-		const operationResult = this.getResult(eventId)
-		await this.integrationLog
-			.createLogEntry({
-				actionName,
-				actionDate: new Date(),
-				details: JSON.stringify(
-					{
-						error,
-						result: operationResult,
-					},
-					null,
-					2,
-				),
-				eventId,
-				isSuccessful: 0,
-			})
-			.catch((logError: unknown) => {
-				this.logger.error(`Failed to log failed ${actionName}`, {
-					eventId,
-					logError: String(logError),
-				})
-			})
-
-		// Cleanup after a short delay
-		setTimeout(() => {
-			this.cleanupOperation(eventId)
-		}, 1000)
+		await this.finish(eventId, {
+			successful: false,
+			details: JSON.stringify({ error, result: this.getResult(eventId) }, null, 2),
+			progress: { totalPlayers, processedPlayers: 0, status: "error", message: error },
+		})
 	}
 
 	/**
@@ -304,10 +202,9 @@ export class ProgressTracker {
 	setResult(eventId: number, result: OperationResult): void {
 		this.operationResults.set(eventId, result)
 
-		// Auto-cleanup result after configured timeout
 		setTimeout(() => {
 			this.operationResults.delete(eventId)
-		}, this.config.resultCleanupMs)
+		}, this.config.resultCleanupMs).unref()
 	}
 
 	/**
@@ -317,38 +214,64 @@ export class ProgressTracker {
 		return this.operationResults.get(eventId) ?? null
 	}
 
-	/**
-	 * Check if an operation is currently active
-	 */
 	isOperationActive(eventId: number): boolean {
-		return this.activeOperations.has(eventId)
+		return this.activeRuns.has(eventId)
 	}
 
-	/**
-	 * Clean up resources for an operation
-	 */
-	private cleanupOperation(eventId: number): void {
-		const subject = this.activeOperations.get(eventId)
-		if (subject) {
-			subject.complete()
-			this.activeOperations.delete(eventId)
-		}
-	}
-
-	/**
-	 * Get current status of all active operations (for debugging/monitoring)
-	 */
 	getActiveOperations(): number[] {
-		return Array.from(this.activeOperations.keys())
+		return Array.from(this.activeRuns.keys())
 	}
 
-	/**
-	 * Force cleanup of all operations (for testing/shutdown)
-	 */
-	cleanupAll(): void {
-		for (const eventId of this.activeOperations.keys()) {
-			this.cleanupOperation(eventId)
+	private start(
+		eventId: number,
+		actionName: IntegrationActionName,
+		progress: ProgressEvent,
+	): string {
+		if (this.activeRuns.has(eventId)) {
+			throw new Error(`Operation already in progress for event ${eventId}`)
 		}
-		this.operationResults.clear()
+
+		const runId = randomUUID()
+		const run: ActiveRun = {
+			runId,
+			actionName,
+			writes: Promise.resolve(),
+			lastProgress: progress,
+			lastWriteAt: Date.now(),
+			pendingWrite: null,
+		}
+		this.activeRuns.set(eventId, run)
+		this.enqueue(run, () => this.integrationLog.createRun(eventId, actionName, runId, progress))
+		return runId
+	}
+
+	private writeProgress(run: ActiveRun): void {
+		run.lastWriteAt = Date.now()
+		const progress = run.lastProgress
+		this.enqueue(run, () => this.integrationLog.updateRunProgress(run.runId, progress))
+	}
+
+	private async finish(
+		eventId: number,
+		outcome: { successful: boolean; details: string; progress: ProgressEvent },
+	): Promise<void> {
+		const run = this.activeRuns.get(eventId)
+		if (!run) {
+			this.logger.warn(`No active run to finish for event ${eventId}`)
+			return
+		}
+		if (run.pendingWrite) {
+			clearTimeout(run.pendingWrite)
+			run.pendingWrite = null
+		}
+		this.activeRuns.delete(eventId)
+		this.enqueue(run, () => this.integrationLog.finishRun(run.runId, outcome))
+		await run.writes
+	}
+
+	private enqueue(run: ActiveRun, write: () => Promise<void>): void {
+		run.writes = run.writes.then(write).catch((error: unknown) => {
+			this.logger.error(`Failed to write ${run.actionName} run ${run.runId}`, String(error))
+		})
 	}
 }

@@ -1,8 +1,13 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
-import { getActionApiPath, supportsStreaming } from "@/lib/integration-actions"
+import {
+	getActionApiPath,
+	getJobApiPath,
+	getRunApiPath,
+	isBackgroundJob,
+} from "@/lib/integration-actions"
 import {
 	IntegrationActionName,
 	IntegrationLog,
@@ -20,6 +25,32 @@ interface ParsedResult {
 	roundResults?: Array<{
 		errors?: unknown[]
 	}>
+}
+
+const POLL_INTERVAL_MS = 1500
+
+interface ErrorBody {
+	message?: string | string[]
+	error?: string
+}
+
+async function readError(response: Response, fallback: string): Promise<string> {
+	try {
+		const body = (await response.json()) as ErrorBody
+		const message = Array.isArray(body.message) ? body.message.join(", ") : body.message
+		return message || body.error || fallback
+	} catch {
+		return fallback
+	}
+}
+
+function runErrorMessage(run: IntegrationLog): string {
+	try {
+		const details = JSON.parse(run.details ?? "{}") as { error?: string }
+		return details.error || `${run.actionName} failed`
+	} catch {
+		return `${run.actionName} failed`
+	}
 }
 
 interface Props {
@@ -44,6 +75,12 @@ export default function IntegrationActionCard({
 	)
 	const [error, setError] = useState<string | null>(null)
 	const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false)
+	const [runId, setRunId] = useState<string | null>(null)
+	// The parent passes a new callback every render; keep the latest without restarting the poll.
+	const onCompleteRef = useRef(onComplete)
+	useEffect(() => {
+		onCompleteRef.current = onComplete
+	}, [onComplete])
 
 	useEffect(() => {
 		const mostRecentLog = logs.sort(
@@ -51,7 +88,59 @@ export default function IntegrationActionCard({
 		)[0]
 
 		setLastRun(mostRecentLog || null)
+
+		// Pick a job that is still running back up (after a reload or from another tab).
+		if (mostRecentLog?.status === "running" && mostRecentLog.runId) {
+			setRunId(mostRecentLog.runId)
+			setIsRunning(true)
+		}
 	}, [logs])
+
+	// Poll the running job's log row until it finishes.
+	useEffect(() => {
+		if (!runId) return
+
+		let cancelled = false
+		let timer: ReturnType<typeof setTimeout> | undefined
+
+		const poll = async () => {
+			try {
+				const response = await fetch(getRunApiPath(runId))
+				if (!response.ok) {
+					throw new Error(await readError(response, "Could not read job progress"))
+				}
+				const run = (await response.json()) as IntegrationLog
+				if (cancelled) return
+
+				if (run.progress) {
+					setProgress(run.progress as PlayerProgressEvent | TournamentProgressEvent)
+				}
+				if (run.status === "running") {
+					timer = setTimeout(() => void poll(), POLL_INTERVAL_MS)
+					return
+				}
+
+				setRunId(null)
+				setIsRunning(false)
+				if (run.status === "error") {
+					setError(runErrorMessage(run))
+				}
+				onCompleteRef.current?.()
+			} catch (err: unknown) {
+				if (cancelled) return
+				// A failed poll doesn't stop the job; keep trying.
+				console.error(err instanceof Error ? err.message : err)
+				timer = setTimeout(() => void poll(), POLL_INTERVAL_MS * 2)
+			}
+		}
+
+		void poll()
+
+		return () => {
+			cancelled = true
+			if (timer) clearTimeout(timer)
+		}
+	}, [runId])
 
 	const getErrorCount = (detailsJson?: string | null): number => {
 		if (!detailsJson) return 0
@@ -96,43 +185,17 @@ export default function IntegrationActionCard({
 		setProgress(null)
 		setError(null)
 
-		const supportsProgress = supportsStreaming(actionName)
-
-		if (supportsProgress) {
-			// Connect to SSE endpoint which will auto-start the import/export
-			const eventSource = new EventSource(getActionApiPath(eventId, actionName))
-
-			eventSource.onmessage = (event) => {
-				try {
-					const progressData = JSON.parse(event.data as string) as
-						PlayerProgressEvent | TournamentProgressEvent
-					setProgress(progressData)
-
-					if (progressData.status === "complete") {
-						setIsRunning(false)
-						eventSource.close()
-						// Refresh logs after completion
-						setTimeout(() => {
-							if (onComplete) onComplete()
-						}, 1000)
-					} else if (progressData.status === "error") {
-						setError(progressData.message || "Export failed")
-						setIsRunning(false)
-						eventSource.close()
-					}
-				} catch (err: unknown) {
-					const errorMessage = err instanceof Error ? err.message : "Failed to parse progress data"
-					console.error(errorMessage)
-					setError(errorMessage)
-					setIsRunning(false)
-					eventSource.close()
+		if (isBackgroundJob(actionName)) {
+			try {
+				const response = await fetch(getJobApiPath(eventId, actionName), { method: "POST" })
+				if (!response.ok) {
+					throw new Error(await readError(response, `${actionName} could not start`))
 				}
-			}
-
-			eventSource.onerror = () => {
-				setError("Connection lost")
+				const { runId: startedRunId } = (await response.json()) as { runId: string }
+				setRunId(startedRunId)
+			} catch (err: unknown) {
+				setError(err instanceof Error ? err.message : "Unknown error")
 				setIsRunning(false)
-				eventSource.close()
 			}
 		} else {
 			// Original behavior for non-progress actions
@@ -143,8 +206,7 @@ export default function IntegrationActionCard({
 				})
 
 				if (!response.ok) {
-					const errorData = (await response.json()) as { error?: string }
-					throw new Error(errorData.error || "Action failed")
+					throw new Error(await readError(response, "Action failed"))
 				}
 
 				// Success! Notify parent to refresh logs

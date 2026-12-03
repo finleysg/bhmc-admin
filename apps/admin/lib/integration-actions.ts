@@ -17,9 +17,10 @@ export const INTEGRATION_ACTION_ENDPOINTS: Record<IntegrationActionName, string>
 }
 
 /**
- * Actions that support real-time streaming progress updates
+ * Actions that run as background jobs: starting one returns a run id, and its progress is
+ * polled from the integration log, so it survives a page reload.
  */
-export const STREAMING_ACTIONS: Set<IntegrationActionName> = new Set([
+export const BACKGROUND_JOBS: Set<IntegrationActionName> = new Set([
 	"Export Roster",
 	"Import Teesheet",
 	"Import Scores",
@@ -27,11 +28,18 @@ export const STREAMING_ACTIONS: Set<IntegrationActionName> = new Set([
 	"Import Results",
 ])
 
-/**
- * Checks if an integration action supports streaming progress updates
- */
-export function supportsStreaming(actionName: IntegrationActionName): boolean {
-	return STREAMING_ACTIONS.has(actionName)
+export function isBackgroundJob(actionName: IntegrationActionName): boolean {
+	return BACKGROUND_JOBS.has(actionName)
+}
+
+/** Proxy path that starts a background job and returns `{ runId }`. */
+export function getJobApiPath(eventId: number, actionName: IntegrationActionName): string {
+	return `/api/golfgenius/events/${eventId}/jobs/${INTEGRATION_ACTION_ENDPOINTS[actionName]}`
+}
+
+/** Proxy path that returns a run's integration log row. */
+export function getRunApiPath(runId: string): string {
+	return `/api/golfgenius/runs/${runId}`
 }
 
 /**

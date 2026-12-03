@@ -83,6 +83,15 @@ class GolfGeniusIntegrationLog(models.Model):
     action_date = models.DateTimeField(verbose_name="Date", auto_now_add=True)
     is_successful = models.BooleanField(verbose_name="Action Completed Successfully")
     details = models.TextField(verbose_name="Serialized Details", null=True, blank=True)
+    # Background jobs (roster export, imports) write their row as "running" when they start,
+    # keep `progress` current while they work, and finish it as "complete" or "error".
+    # Rows written in one step (sync event, close event) are created finished.
+    run_id = models.CharField(
+        verbose_name="Run ID", max_length=36, null=True, blank=True, unique=True
+    )
+    status = models.CharField(verbose_name="Status", max_length=10, default="complete")
+    progress = models.JSONField(verbose_name="Progress", null=True, blank=True)
+    finished_at = models.DateTimeField(verbose_name="Finished", null=True, blank=True)
 
     def __str__(self):
         """

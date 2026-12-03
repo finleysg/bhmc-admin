@@ -1,8 +1,6 @@
-import { Subject } from "rxjs"
-
 import { Inject, Injectable, Logger } from "@nestjs/common"
 import { ConfigService } from "@nestjs/config"
-import { PlayerProgressEvent, CompleteClubEvent, RegisteredPlayer } from "@repo/domain/types"
+import { CompleteClubEvent, RegisteredPlayer } from "@repo/domain/types"
 
 import { EventsService } from "../../events/events.service"
 import { PlayerService } from "../../registration/services/player.service"
@@ -29,12 +27,6 @@ export class RosterExportService {
 		@Inject(RosterPlayerTransformer) private readonly playerTransformer: RosterPlayerTransformer,
 		@Inject(ConfigService) private readonly configService: ConfigService,
 	) {}
-
-	getProgressObservable(eventId: number): Subject<PlayerProgressEvent> | null {
-		return this.progressTracker.getProgressObservable(
-			eventId,
-		) as Subject<PlayerProgressEvent> | null
-	}
 
 	getExportResult(eventId: number): ExportResult | null {
 		const result = this.progressTracker.getResult(eventId)
@@ -148,9 +140,9 @@ export class RosterExportService {
 
 	/**
 	 * Export roster for an event to Golf Genius.
-	 * Returns the progress Subject immediately, then processes export asynchronously.
+	 * Returns the run id immediately, then processes the export in the background.
 	 */
-	exportEventRoster(eventId: number): Subject<PlayerProgressEvent> {
+	exportEventRoster(eventId: number): string {
 		const result: ExportResult = {
 			eventId,
 			totalPlayers: 0,
@@ -161,7 +153,7 @@ export class RosterExportService {
 		}
 
 		// Start progress tracking and return subject immediately
-		const subject = this.progressTracker.startTracking(eventId, 0) // We'll update totalPlayers later
+		const runId = this.progressTracker.startTracking(eventId, 0, "Export Roster") // totalPlayers comes later
 
 		// Process export asynchronously
 		this.processExportAsync(eventId, result).catch((error) => {
@@ -170,7 +162,7 @@ export class RosterExportService {
 			this.progressTracker.errorExport(eventId, errorMessage, result).catch(() => {})
 		})
 
-		return subject as Subject<PlayerProgressEvent>
+		return runId
 	}
 
 	/**

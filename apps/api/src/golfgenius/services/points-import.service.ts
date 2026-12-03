@@ -1,13 +1,9 @@
-import { Observable, Subject } from "rxjs"
-
 import { Inject, Injectable, Logger } from "@nestjs/common"
 import {
 	IntegrationActionName,
 	PlayerMap,
 	PlayerRecord,
 	PreparedTournamentPoints,
-	PlayerProgressEvent,
-	TournamentProgressEvent,
 	TournamentData,
 } from "@repo/domain/types"
 
@@ -47,7 +43,8 @@ export class PointsImportService {
 
 	// ============= STREAMING METHODS =============
 
-	async importPointsResultsStream(eventId: number): Promise<Observable<TournamentProgressEvent>> {
+	/** Starts the import in the background and returns its run id. */
+	async importPointsResultsStream(eventId: number): Promise<string> {
 		return this.importPointsByFormatStream(
 			eventId,
 			"points",
@@ -56,18 +53,12 @@ export class PointsImportService {
 		)
 	}
 
-	getProgressObservable(
-		eventId: number,
-	): Subject<PlayerProgressEvent | TournamentProgressEvent> | null {
-		return this.progressTracker.getProgressObservable(eventId)
-	}
-
 	// ============= STREAMING HELPER METHODS =============
 
 	private async importPointsByFormatStream(
 		eventId: number,
 		format: string,
-		actionName: string,
+		actionName: IntegrationActionName,
 		processor: (
 			tournamentData: TournamentData,
 			result: PointsImportSummary,
@@ -75,7 +66,7 @@ export class PointsImportService {
 			playerMap: PlayerMap,
 			onPlayerProcessed?: (success: boolean, playerName?: string) => void,
 		) => Promise<void>,
-	): Promise<Observable<TournamentProgressEvent>> {
+	): Promise<string> {
 		// Query tournaments for the specified format
 		const clubEvent = await this.eventsService.getCompleteClubEventById(eventId)
 		const tournaments = clubEvent.tournaments.filter((t) => t.format === format)
@@ -86,10 +77,11 @@ export class PointsImportService {
 
 		// Start tracking progress with tournament count
 		const totalTournaments = tournaments.length
-		const progressObservable = this.progressTracker.startTournamentTracking(
+		const runId = this.progressTracker.startTournamentTracking(
 			eventId,
 			totalTournaments,
-		) as Observable<TournamentProgressEvent>
+			actionName,
+		)
 
 		void (async () => {
 			const result: ImportResult = {
@@ -153,15 +145,11 @@ export class PointsImportService {
 				// Complete the operation
 				await this.progressTracker.completeOperation(eventId, result)
 			} catch (error) {
-				await this.progressTracker.errorOperation(
-					eventId,
-					actionName as IntegrationActionName,
-					(error as Error).message,
-				)
+				await this.progressTracker.errorOperation(eventId, actionName, (error as Error).message)
 			}
 		})()
 
-		return progressObservable
+		return runId
 	}
 
 	// ============= PRIVATE HELPER METHODS =============

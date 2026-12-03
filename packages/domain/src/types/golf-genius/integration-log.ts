@@ -17,6 +17,11 @@ export type IntegrationActionName =
 	| "Close Event"
 
 /**
+ * A background job's row is "running" until it finishes as "complete" or "error".
+ */
+export type IntegrationRunStatus = "running" | "complete" | "error"
+
+/**
  * DTO for integration log entries (shared between API and web app)
  */
 export interface IntegrationLog {
@@ -26,4 +31,10 @@ export interface IntegrationLog {
 	details: string | null
 	eventId: number
 	isSuccessful: boolean
+	/** Set for background jobs; poll `GET /golfgenius/runs/:runId` for progress. */
+	runId: string | null
+	status: IntegrationRunStatus
+	/** The job's latest progress event while it runs (and its last one after). */
+	progress: unknown
+	finishedAt: string | null
 }

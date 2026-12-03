@@ -58,11 +58,11 @@ export interface MemberSyncResult {
 }
 
 export interface TrackerConfig {
-	progressCleanupMs: number // How long to keep progress subjects alive (default: 5 minutes)
+	progressWriteMs: number // Least time between progress writes to the run's log row
 	resultCleanupMs: number // How long to keep results in memory (default: 10 minutes)
 }
 
 export const DEFAULT_TRACKER_CONFIG: TrackerConfig = {
-	progressCleanupMs: 5 * 60 * 1000, // 5 minutes
+	progressWriteMs: 1000,
 	resultCleanupMs: 10 * 60 * 1000, // 10 minutes
 }
