@@ -137,6 +137,17 @@ export class ReadinessRepository {
 		}
 	}
 
+	async findDismissalsForEvent(eventId: number): Promise<Dismissal[]> {
+		return this.drizzle.db
+			.select({
+				eventId: readinessDismissal.eventId,
+				code: readinessDismissal.code,
+				subject: readinessDismissal.subject,
+			})
+			.from(readinessDismissal)
+			.where(eq(readinessDismissal.eventId, eventId))
+	}
+
 	async findDismissal(tx: Db, d: Dismissal): Promise<{ id: number } | undefined> {
 		const [row] = await tx
 			.select({ id: readinessDismissal.id })

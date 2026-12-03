@@ -23,6 +23,16 @@ export const SETTING_DEFINITIONS = {
 		unit: "days",
 		default: 7,
 	},
+	"readiness.playAlertLeadDays": {
+		label: "Ready to Play alert lead time",
+		description:
+			"How many days before an event is played to start emailing Event Admins about blocking Ready to Play findings (roster not synced, tee sheet not imported or posted).",
+		type: "integer",
+		min: 0,
+		max: 14,
+		unit: "days",
+		default: 1,
+	},
 } as const satisfies Record<string, IntegerSetting>
 
 export type SettingKey = keyof typeof SETTING_DEFINITIONS

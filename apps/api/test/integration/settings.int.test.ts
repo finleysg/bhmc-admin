@@ -36,6 +36,12 @@ describe("/settings", () => {
 				updatedAt: null,
 				updatedBy: null,
 			}),
+			expect.objectContaining({
+				key: "readiness.playAlertLeadDays",
+				type: "integer",
+				value: 1,
+				defaultValue: 1,
+			}),
 		])
 	})
 

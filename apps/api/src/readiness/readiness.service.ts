@@ -14,6 +14,7 @@ import { fromMysqlDatetime } from "../common"
 import { DrizzleService, toDbString, type EventRow } from "../database"
 
 import { type EventSnapshot, type ReadinessEvent, type ReadinessFee, runChecks } from "./checks"
+import { PreparationService } from "./preparation.service"
 import { ReadinessRepository, type Dismissal, type SeasonData } from "./readiness.repository"
 
 const iso = (mysql: string | null) => (mysql ? fromMysqlDatetime(mysql) : null)
@@ -139,6 +140,7 @@ export class ReadinessService {
 		@Inject(DrizzleService) private readonly drizzle: DrizzleService,
 		@Inject(ReadinessRepository) private readonly repository: ReadinessRepository,
 		@Inject(AuditService) private readonly audit: AuditService,
+		@Inject(PreparationService) private readonly preparation: PreparationService,
 	) {}
 
 	async forSeason(season: number, now = new Date()): Promise<EventReadiness[]> {
@@ -164,6 +166,14 @@ export class ReadinessService {
 		return judge(snapshots(data).get(eventId)!, data.dismissals, now)
 	}
 
+	/** The readiness of the milestone a finding code belongs to (Ready to Play codes start "play-"). */
+	private async milestoneOf(eventId: number, code: string): Promise<EventReadiness> {
+		if (!code.startsWith("play-")) return this.forEvent(eventId)
+		// The tee sheet comparison is only found by reading Golf Genius.
+		const live = code === "play-teesheet-differs"
+		return (await this.preparation.forEvent(eventId, { live })).readiness
+	}
+
 	/** Accepts a current warning for this event, and audits it. */
 	async dismiss(
 		eventId: number,
@@ -171,7 +181,7 @@ export class ReadinessService {
 		subject: string,
 		context: AuditContext,
 	): Promise<EventReadiness> {
-		const current = await this.forEvent(eventId)
+		const current = await this.milestoneOf(eventId, code)
 		const finding = current.findings.find((f) => f.code === code && f.subject === subject)
 		if (!finding || finding.severity !== "warning") {
 			throw new BadRequestException("Only a current warning can be dismissed")
@@ -194,7 +204,7 @@ export class ReadinessService {
 				after: { code, subject },
 			})
 		})
-		return this.forEvent(eventId)
+		return this.milestoneOf(eventId, code)
 	}
 
 	/** Brings a dismissed warning back, and audits it. */
@@ -218,6 +228,6 @@ export class ReadinessService {
 				after: { code: null, subject: null },
 			})
 		})
-		return this.forEvent(eventId)
+		return this.milestoneOf(eventId, code)
 	}
 }

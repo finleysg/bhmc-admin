@@ -1,5 +1,5 @@
-/** A readiness milestone. Ready to Play arrives with pre-event preparation. */
-export type ReadinessMilestone = "open-registration"
+/** A readiness milestone: Ready to Open Registration, then Ready to Play (pre-event preparation). */
+export type ReadinessMilestone = "open-registration" | "play"
 
 export type FindingSeverity = "blocking" | "warning"
 
@@ -8,7 +8,7 @@ export type ReadinessLevel = "red" | "yellow" | "green"
 
 /** The workspace tab where a finding is fixed. */
 export type ReadinessTab =
-	"event" | "registration" | "dates" | "courses" | "slots" | "fees" | "sessions"
+	"event" | "registration" | "dates" | "courses" | "slots" | "fees" | "sessions" | "preparation"
 
 /** One readiness problem: what is wrong, why it matters, and how to fix it. */
 export interface ReadinessFinding {
@@ -41,4 +41,32 @@ export interface ReadinessSummary {
 	blocking: number
 	/** Warnings not dismissed. */
 	warnings: number
+}
+
+/** A step of an event's pre-event preparation, in the order it is done. */
+export type PreparationStepKey =
+	"link" | "sync-roster" | "golf-genius-setup" | "import-teesheet" | "documents"
+
+/** Done; done but out of date (rerun it); or not done yet. */
+export type PreparationStepState = "done" | "stale" | "todo"
+
+export interface PreparationStep {
+	key: PreparationStepKey
+	title: string
+	/** Manual steps happen in Golf Genius; system steps run here. */
+	kind: "manual" | "system"
+	state: PreparationStepState
+	/** When it was last done (ISO), if it has been. */
+	doneAt: string | null
+	/** What the state means right now, e.g. "8 players, 2 changes since". */
+	detail: string
+}
+
+/** An event's pre-event preparation: its checklist and its Ready to Play findings. */
+export interface EventPreparation {
+	eventId: number
+	/** From registration opening until the event's day has passed, for events played in Golf Genius. */
+	applies: boolean
+	steps: PreparationStep[]
+	readiness: EventReadiness
 }

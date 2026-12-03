@@ -56,5 +56,6 @@ import { TeesheetImportService } from "./services/teesheet-import.service"
 		PairingRepository,
 		TeesheetImportService,
 	],
+	exports: [ApiClient],
 })
 export class GolfgeniusModule {}
