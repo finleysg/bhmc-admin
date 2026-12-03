@@ -66,6 +66,9 @@ describe("SlotsPanel", () => {
 	it("offers Create slots when the event has none", () => {
 		render(<SlotsPanel event={teeTimes} groups={[]} />)
 		expect(screen.getByRole("button", { name: "Create slots" })).toBeEnabled()
+		expect(
+			screen.getByText(/Set the group size, start type, and courses first/),
+		).toBeInTheDocument()
 	})
 
 	it("offers adding a tee time, disabling, and deleting an empty group", () => {
@@ -121,6 +124,12 @@ describe("SlotsPanel", () => {
 
 		const { rerender } = render(<SlotsPanel event={opened} groups={[]} />)
 		expect(screen.getByRole("button", { name: "Create slots" })).toBeDisabled()
+		// Says why, rather than pointing at settings that are already fine.
+		expect(screen.getByText(/slots can no longer be created/)).toBeInTheDocument()
+		expect(
+			screen.getByText(/move priority signup and signup start into the future/),
+		).toBeInTheDocument()
+		expect(screen.queryByText(/Set the group size/)).not.toBeInTheDocument()
 
 		rerender(<SlotsPanel event={opened} groups={[group(0)]} />)
 		expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument()

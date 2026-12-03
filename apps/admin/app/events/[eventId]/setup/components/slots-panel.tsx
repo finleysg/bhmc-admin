@@ -67,9 +67,11 @@ export function SlotsPanel({ event, groups }: { event: ClubEvent; groups: SlotGr
 			<div className="flex items-start justify-between gap-4">
 				<p className="text-sm text-muted-foreground">
 					Players choose these slots when they register.{" "}
-					{started
-						? "Registration has opened: tee times can still be added and groups disabled, but slots can no longer be created or deleted."
-						: "Disable a group to hold it back; delete it to remove it."}
+					{!started
+						? "Disable a group to hold it back; delete it to remove it."
+						: groups.length > 0
+							? "Registration has opened: tee times can still be added and groups disabled, but slots can no longer be created or deleted."
+							: "Registration has opened, so slots can no longer be created."}
 				</p>
 				<div className="flex shrink-0 gap-2">
 					{groups.length === 0 ? (
@@ -96,7 +98,9 @@ export function SlotsPanel({ event, groups }: { event: ClubEvent; groups: SlotGr
 
 			{groups.length === 0 ? (
 				<p className="py-4 text-center text-muted-foreground">
-					No slots yet. Set the group size, start type, and courses first.
+					{started
+						? "No slots. To create them, move priority signup and signup start into the future on the Dates tab (Save anyway), then return here."
+						: "No slots yet. Set the group size, start type, and courses first."}
 				</p>
 			) : (
 				<TeeSheet event={event} groups={groups} started={started} />
