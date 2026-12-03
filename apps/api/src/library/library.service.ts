@@ -37,9 +37,12 @@ import {
 	type LibraryUploadConflictChoice,
 } from "@repo/domain/types"
 
+import { eq, inArray } from "drizzle-orm"
+
 import { AuditService, type AuditContext } from "../audit"
-import { DrizzleService, toDbString } from "../database"
+import { DrizzleService, libraryFile, libraryPublication, toDbString } from "../database"
 import { isDuplicateEntryError } from "../database/database-exception.filter"
+import { PublicSiteService } from "../public-site"
 import { extractText } from "./extract"
 import { checkFileType } from "./file-types"
 import { FolderTree, type TreeFolder } from "./folder-tree"
@@ -105,7 +108,23 @@ export class LibraryService {
 		@Inject(LibraryRepository) private readonly repository: LibraryRepository,
 		@Inject(LibraryStorageService) private readonly storage: LibraryStorageService,
 		@Inject(AuditService) private readonly audit: AuditService,
+		@Inject(PublicSiteService) private readonly publicSite: PublicSiteService,
 	) {}
+
+	/**
+	 * Clears the public site's cached document listings when a write touched a published file
+	 * (trashed, restored, or given a new version), so it neither links to a trashed file nor
+	 * misses a restored one.
+	 */
+	private async refreshPublished(fileIds: number[]): Promise<void> {
+		if (fileIds.length === 0) return
+		const [published] = await this.drizzle.db
+			.select({ fileId: libraryPublication.fileId })
+			.from(libraryPublication)
+			.where(inArray(libraryPublication.fileId, fileIds))
+			.limit(1)
+		if (published) await this.publicSite.revalidate(["documents"])
+	}
 
 	private async tree(user: DjangoUser, db?: MySql2Database): Promise<FolderTree> {
 		const roles = (Object.keys(ADMIN_ROLE_GROUPS) as AdminRole[]).filter((role) =>
@@ -364,7 +383,7 @@ export class LibraryService {
 	/** Sends the folder and its whole live subtree to Trash as one batch. */
 	async deleteFolder({ user, audit }: LibraryActor, folderId: number): Promise<void> {
 		this.requireAdmin(user)
-		await this.transaction(async (tx) => {
+		const trashed = await this.transaction(async (tx) => {
 			const folder = await this.repository.lockFolder(tx, folderId)
 			if (!folder || folder.deletedAt) throw notFound("Folder")
 			const tree = await this.tree(user, tx)
@@ -384,7 +403,9 @@ export class LibraryService {
 				before: { deletedAt: null },
 				after: { deletedAt, deletedBatchId, folderIds, fileIds },
 			})
+			return fileIds
 		})
+		await this.refreshPublished(trashed)
 	}
 
 	/**
@@ -516,6 +537,7 @@ export class LibraryService {
 
 		const extraction = this.indexText(versionId, input.data, type.ext)
 		if (options.waitForText) await extraction
+		await this.refreshPublished([fileId])
 		return this.item(fileId)
 	}
 
@@ -542,6 +564,7 @@ export class LibraryService {
 			return this.insertVersion(tx, audit, locked, filename, stored, now(), user.id)
 		})
 		void this.indexText(versionId, input.data, type.ext)
+		await this.refreshPublished([fileId])
 		return this.item(fileId)
 	}
 
@@ -604,6 +627,7 @@ export class LibraryService {
 				after: { deletedAt, deletedBatchId },
 			})
 		})
+		await this.refreshPublished([fileId])
 	}
 
 	/** Makes an earlier version current again by adding a new version with its contents. */
@@ -650,6 +674,7 @@ export class LibraryService {
 			return text === undefined ? { from: source.id, to: versionId } : null
 		})
 		if (pendingText) void this.copyTextWhenIndexed(pendingText.from, pendingText.to)
+		await this.refreshPublished([fileId])
 		return this.item(fileId)
 	}
 
@@ -759,7 +784,7 @@ export class LibraryService {
 		this.requireAdmin(user)
 		const fileIds = bulkFileIds(input.fileIds)
 		const dryRun = input.dryRun === true
-		return this.transaction(async (tx) => {
+		const result = await this.transaction(async (tx) => {
 			const files = await this.lockLiveFiles(tx, fileIds, await this.tree(user, tx))
 			const changes = files.map((f) => ({
 				fileId: f.id,
@@ -786,6 +811,8 @@ export class LibraryService {
 			}
 			return { dryRun, count: changes.length, changes }
 		})
+		if (!dryRun) await this.refreshPublished(result.changes.map((c) => c.fileId))
+		return result
 	}
 
 	/** Adds and removes tags on files, keeping their other tags. Counts the files that changed. */
@@ -957,7 +984,7 @@ export class LibraryService {
 		this.requireAdmin(user)
 		if (type !== "folder" && type !== "file") throw notFound("Trash item")
 		const chosen = optionalId(input.folderId, "folderId")
-		await this.transaction(async (tx) => {
+		const restoredFileIds = await this.transaction(async (tx) => {
 			const item =
 				type === "folder"
 					? await this.repository.lockFolder(tx, id)
@@ -972,6 +999,11 @@ export class LibraryService {
 					`${item.name} was deleted with its folder ${parent.name}. Restore that folder instead.`,
 				)
 			}
+			// The files coming back with it, to refresh public listings if any is published.
+			const batchFiles = await tx
+				.select({ id: libraryFile.id })
+				.from(libraryFile)
+				.where(eq(libraryFile.deletedBatchId, item.deletedBatchId))
 			const tree = await this.tree(user, tx)
 			const parentLive = formerParent === null || tree.byId.has(formerParent)
 			const destination = parentLive ? formerParent : (chosen ?? null)
@@ -1018,7 +1050,9 @@ export class LibraryService {
 				before: { deletedAt: item.deletedAt, [parentKey]: formerParent },
 				after: { deletedAt: null, [parentKey]: destination },
 			})
+			return batchFiles.map((f) => f.id)
 		})
+		await this.refreshPublished(restoredFileIds)
 	}
 
 	// ── Helpers ──────────────────────────────────────────────────────────

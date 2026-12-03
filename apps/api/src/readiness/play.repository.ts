@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gt, gte, inArray, isNotNull, lte, sql } from "drizzle-orm"
+import { and, count, desc, eq, gt, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm"
 
 import { Inject, Injectable, NotFoundException } from "@nestjs/common"
 import { type DocumentTypeCode, RegistrationStatusChoices } from "@repo/domain/types"
@@ -10,6 +10,9 @@ import {
 	event,
 	eventPairing,
 	integrationLog,
+	libraryFile,
+	libraryFileVersion,
+	libraryPublication,
 	payment,
 	player,
 	registration,
@@ -74,7 +77,7 @@ export class PlayRepository {
 				),
 			)
 
-		const [pairingRows, docs] = await Promise.all([
+		const [pairingRows, legacyDocs, libraryDocs] = await Promise.all([
 			db
 				.select({ teeTime: eventPairing.teeTime })
 				.from(eventPairing)
@@ -85,7 +88,25 @@ export class PlayRepository {
 				.where(
 					and(eq(document.eventId, eventId), inArray(document.documentType, [TEE_TIMES, FLIGHTS])),
 				),
+			// Documents published from the library (ADR 0007, amended), dated by the current
+			// version's upload: renaming or moving a file doesn't make an old tee sheet current.
+			db
+				.select({
+					documentType: libraryPublication.documentType,
+					lastUpdate: libraryFileVersion.uploadedAt,
+				})
+				.from(libraryPublication)
+				.innerJoin(libraryFile, eq(libraryFile.id, libraryPublication.fileId))
+				.innerJoin(libraryFileVersion, eq(libraryFileVersion.id, libraryFile.currentVersionId))
+				.where(
+					and(
+						eq(libraryPublication.eventId, eventId),
+						isNull(libraryFile.deletedAt),
+						inArray(libraryPublication.documentType, [TEE_TIMES, FLIGHTS]),
+					),
+				),
 		])
+		const docs = [...legacyDocs, ...libraryDocs]
 		const teeSheets = docs
 			.filter((d) => d.documentType === TEE_TIMES)
 			.map((d) => fromMysqlDatetime(d.lastUpdate))

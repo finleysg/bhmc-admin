@@ -26,7 +26,8 @@ export function DocumentCard({
 
 	return (
 		<a
-			href={resolvePhotoUrl(file)}
+			// This site's own routes (published library documents) need no media host.
+			href={file.startsWith("/api/") ? file : resolvePhotoUrl(file)}
 			target="_blank"
 			rel="noopener noreferrer"
 			className={`flex items-center gap-2 rounded p-2 text-sm transition-colors ${variantStyles[variant]}`}

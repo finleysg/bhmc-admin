@@ -25,3 +25,13 @@ The board needs a private place for minutes, bylaws, budgets, financial statemen
 - Removing the Board role ends access on the next request. Signed links already handed out stay valid for up to 5 minutes.
 - Existing documents are brought in with a script (`pnpm --filter api library:import`), not an admin page.
 - Agents reach the library through MCP (read tools and light writes: tags, rename, move, create folders) and the `bhmc library` CLI, which adds uploads. MCP can't carry file bytes, so uploads stay in the CLI and the admin. Both call `LibraryService` as the acting user, with the same visibility and document-admin checks.
+
+## Amendment (2026-12-03): published files
+
+The library becomes the home for event documents too: one place for every document, where board members find tee sheets, flights and results alongside their own. So "nothing is ever public" becomes **nothing is public unless it is published**.
+
+- **Publishing:** a published file has a `core.LibraryPublication` row: the file, its event, its public document type (`T`, `L`, `R` and the rest, as for `documents_document`), a public title, and who published it and when. Publishing and unpublishing are audited.
+- **Serving:** the bucket stays private. A public API route, `GET /public/library/:fileId`, checks the file is published and not in Trash (otherwise 404). It then answers with a redirect to a 5-minute signed link to the current version: PDFs and images open inline, and `?download=1` downloads. The API never streams file bytes. The public site links through its own `/api/library/:id` route, so links stay on bhmc.org and never expire. A new version is public at once, and unpublishing takes effect on the next request. Public documents depend on the API being up.
+- **Event documents:** Event Admins post them from the event's preparation checklist (`POST /events/:id/documents/files`) without the Board role. The API files each file under **Events / &lt;season&gt; / &lt;MM-DD event name&gt;**. It creates those folders unrestricted, so every board member sees them. A file with the same name gets a new version. The document type and title come from the file name ("2026-12-10 East Flights.pdf" is a Flights document titled "East Flights"). The public event page lists published files next to the older `documents_document` rows.
+- **Scope:** event documents now. Club and static documents follow later. Photos stay in the public media bucket.
+- **Caveat:** restricting the Events folder would stop Event Admins from posting. A published file stays public wherever it is moved, until it is unpublished or trashed.

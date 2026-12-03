@@ -18,6 +18,8 @@ const TAB_LABELS: Record<ReadinessTab, string> = {
 	slots: "Slots",
 	fees: "Fees",
 	sessions: "Sessions",
+	// Ready to Play findings; shown on the event's preparation page, not here.
+	preparation: "Preparation",
 }
 
 /** Ready to Open Registration: what is wrong, why it matters, and how to fix it. */

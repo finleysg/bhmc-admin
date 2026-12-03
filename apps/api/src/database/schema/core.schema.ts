@@ -338,3 +338,29 @@ export const libraryFileTag = mysqlTable(
 		unique("library_file_tag_unique").on(table.fileId, table.tagId),
 	],
 )
+
+/**
+ * A library file published to the public site (ADR 0007, amended). The bucket stays private:
+ * the API's public route redirects to a short-lived signed link to the current version.
+ */
+export const libraryPublication = mysqlTable(
+	"core_librarypublication",
+	{
+		id: int().autoincrement().notNull(),
+		fileId: int("file_id")
+			.notNull()
+			.references(() => libraryFile.id),
+		eventId: int("event_id").references(() => event.id),
+		/** The public document types: T tee times, L flights, R results, ... */
+		documentType: varchar("document_type", { length: 1 }).notNull(),
+		title: varchar({ length: 120 }).notNull(),
+		publishedById: int("published_by_id")
+			.notNull()
+			.references(() => authUser.id),
+		publishedAt: datetime("published_at", { mode: "string", fsp: 6 }).notNull(),
+	},
+	(table) => [
+		primaryKey({ columns: [table.id], name: "core_librarypublication_id" }),
+		unique("core_librarypublication_file_id_key").on(table.fileId),
+	],
+)

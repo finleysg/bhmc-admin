@@ -1,3 +1,5 @@
+import type { DocumentTypeCode } from "../documents"
+
 /**
  * Document Library: private board documents in the admin (ADR 0007).
  * Ids are numbers; a folder id of null means the library root.
@@ -200,4 +202,17 @@ export interface LibraryBulkResult {
 	/** Files changed: files already in the target folder, or whose tags already match, are left out. */
 	count: number
 	changes: LibraryBulkChange[]
+}
+
+/**
+ * A library file published to the public site (ADR 0007, amended). Open it through the public
+ * route `GET /public/library/:id` (inline for PDFs and images; `?download=1` to download).
+ */
+export interface PublishedDocument {
+	/** The library file id. */
+	id: number
+	title: string
+	documentType: DocumentTypeCode
+	/** When the current version was uploaded (ISO). */
+	updatedAt: string
 }

@@ -398,3 +398,30 @@ class LibraryFileTag(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["file", "tag"], name="library_file_tag_unique")
         ]
+
+
+class LibraryPublication(models.Model):
+    """
+    A library file published to the public site. The bucket stays private: the API's public route
+    redirects to a short-lived signed link to the file's current version (ADR 0007, amended).
+    """
+
+    file = models.OneToOneField(
+        verbose_name="File", to=LibraryFile, on_delete=CASCADE, related_name="publication"
+    )
+    event = models.ForeignKey(
+        verbose_name="Event", to=Event, null=True, blank=True, on_delete=DO_NOTHING
+    )
+    # The public document types (documents.Document): T tee times, L flights, R results, ...
+    document_type = models.CharField(verbose_name="Document type", max_length=1)
+    title = models.CharField(verbose_name="Title", max_length=120)
+    published_by = models.ForeignKey(
+        verbose_name="Published by",
+        to=settings.AUTH_USER_MODEL,
+        on_delete=DO_NOTHING,
+        related_name="+",
+    )
+    published_at = models.DateTimeField(verbose_name="Published at")
+
+    def __str__(self):
+        return self.title

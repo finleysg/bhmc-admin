@@ -39,7 +39,7 @@ import { Roles, type AuthenticatedRequest } from "../auth"
 import { LibraryService, type LibraryActor, type UploadInput } from "./library.service"
 
 /** The signed-in user and their audit context. */
-const Actor = createParamDecorator((_: unknown, ctx: ExecutionContext): LibraryActor => {
+export const Actor = createParamDecorator((_: unknown, ctx: ExecutionContext): LibraryActor => {
 	const req = ctx.switchToHttp().getRequest<AuthenticatedRequest>()
 	return {
 		user: req.user,
@@ -59,7 +59,7 @@ function folderParam(id: string): number | null {
 }
 
 /** The fields of multer's file that the library reads. */
-interface UploadedLibraryFile {
+export interface UploadedLibraryFile {
 	originalname: string
 	buffer: Buffer
 }
@@ -68,7 +68,7 @@ interface UploadedLibraryFile {
 const uploadInterceptor = () =>
 	FileInterceptor("file", { limits: { fileSize: LIBRARY_MAX_FILE_BYTES, files: 1 } })
 
-function uploadInput(file: UploadedLibraryFile | undefined): UploadInput {
+export function uploadInput(file: UploadedLibraryFile | undefined): UploadInput {
 	if (!file) return { filename: "", data: Buffer.alloc(0) }
 	// Multer decodes the multipart filename as latin1; browsers send UTF-8.
 	return { filename: Buffer.from(file.originalname, "latin1").toString("utf8"), data: file.buffer }

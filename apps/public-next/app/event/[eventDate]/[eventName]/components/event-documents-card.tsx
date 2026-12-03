@@ -1,21 +1,43 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { DocumentCard } from "@/components/document-card"
-import { fetchDjango } from "@/lib/fetchers"
+import { fetchApi, fetchDjango } from "@/lib/fetchers"
 import type { Document } from "@/lib/types"
+
+/** A document published from the club's document library (see /api/library/[id]). */
+interface PublishedDocument {
+	id: number
+	title: string
+	documentType: string
+	updatedAt: string
+}
 
 interface EventDocumentsCardProps {
 	eventId: number
 }
 
 export async function EventDocumentsCard({ eventId }: EventDocumentsCardProps) {
-	let documents: Document[] = []
-	try {
-		documents = await fetchDjango<Document[]>(`/documents/?event_id=${eventId}`, {
+	const [legacy, published] = await Promise.all([
+		fetchDjango<Document[]>(`/documents/?event_id=${eventId}`, { tags: ["documents"] }).catch(
+			() => [] as Document[],
+		),
+		fetchApi<PublishedDocument[]>(`/public/events/${eventId}/documents`, {
 			tags: ["documents"],
-		})
-	} catch {
-		return null
-	}
+		}).catch(() => [] as PublishedDocument[]),
+	])
+	const documents = [
+		...published.map((doc) => ({
+			key: `library-${doc.id}`,
+			title: doc.title,
+			file: `/api/library/${doc.id}`,
+			lastUpdate: doc.updatedAt,
+		})),
+		...legacy.map((doc) => ({
+			key: `document-${doc.id}`,
+			title: doc.title,
+			file: doc.file,
+			lastUpdate: doc.last_update,
+		})),
+	]
 
 	if (documents.length === 0) {
 		return null
@@ -30,10 +52,10 @@ export async function EventDocumentsCard({ eventId }: EventDocumentsCardProps) {
 				<div className="space-y-1">
 					{documents.map((doc) => (
 						<DocumentCard
-							key={doc.id}
+							key={doc.key}
 							title={doc.title}
 							file={doc.file}
-							lastUpdate={doc.last_update}
+							lastUpdate={doc.lastUpdate}
 						/>
 					))}
 				</div>

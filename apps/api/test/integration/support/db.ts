@@ -69,6 +69,7 @@ const RESET_TABLES = [
 	"courses_tee",
 	"courses_hole",
 	"courses_course",
+	"core_librarypublication",
 	"core_libraryfiletag",
 	"core_librarytag",
 	"core_libraryfiletext",
