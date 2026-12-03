@@ -24,7 +24,7 @@ export const integrationLog = mysqlTable(
 			.notNull(),
 		isSuccessful: tinyint("is_successful").notNull(),
 		runId: varchar("run_id", { length: 36 }),
-		status: varchar({ length: 10 }).notNull().default("complete"),
+		status: varchar({ length: 10 }).notNull(),
 		progress: json(),
 		finishedAt: datetime("finished_at", { mode: "date", fsp: 6 }),
 	},

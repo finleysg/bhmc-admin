@@ -224,6 +224,9 @@ export default function IntegrationActionCard({
 	}
 
 	const errorCount = getErrorCount(lastRun?.details)
+	// Read failure from the stored row, so it still shows after the logs refresh remounts the card.
+	const lastRunFailed = lastRun?.status === "error"
+	const lastRunOk = !lastRunFailed && errorCount === 0
 
 	return (
 		<>
@@ -250,10 +253,15 @@ export default function IntegrationActionCard({
 									Last run: {lastRun ? formatTimestamp(lastRun.actionDate) : "Never"}
 								</HelperText>
 								<HelperText>
-									Last result: {lastRun ? errorCount + " errors" : "N/A"}
+									Last result:{" "}
+									{!lastRun
+										? "N/A"
+										: lastRunFailed
+											? `failed: ${runErrorMessage(lastRun)}`
+											: errorCount + " errors"}
 									{lastRun && (
-										<span className={errorCount === 0 ? "text-success ml-2" : "text-error ml-2"}>
-											{errorCount === 0 ? "✓" : "✗"}
+										<span className={lastRunOk ? "text-success ml-2" : "text-error ml-2"}>
+											{lastRunOk ? "✓" : "✗"}
 										</span>
 									)}
 								</HelperText>

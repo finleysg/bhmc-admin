@@ -59,9 +59,14 @@ export class ProgressTracker implements OnApplicationBootstrap {
 	}
 
 	/**
-	 * Start tracking a player-based job. Returns its run id.
+	 * Start tracking a player-based job: its log row is written before this resolves, so call it
+	 * before doing any work. Resolves to the run id.
 	 */
-	startTracking(eventId: number, totalPlayers: number, actionName: IntegrationActionName): string {
+	startTracking(
+		eventId: number,
+		totalPlayers: number,
+		actionName: IntegrationActionName,
+	): Promise<string> {
 		return this.start(eventId, actionName, {
 			totalPlayers,
 			processedPlayers: 0,
@@ -71,13 +76,13 @@ export class ProgressTracker implements OnApplicationBootstrap {
 	}
 
 	/**
-	 * Start tracking a tournament-based job. Returns its run id.
+	 * Start tracking a tournament-based job (see `startTracking`). Resolves to the run id.
 	 */
 	startTournamentTracking(
 		eventId: number,
 		totalTournaments: number,
 		actionName: IntegrationActionName,
-	): string {
+	): Promise<string> {
 		return this.start(eventId, actionName, {
 			totalTournaments,
 			processedTournaments: 0,
@@ -222,11 +227,11 @@ export class ProgressTracker implements OnApplicationBootstrap {
 		return Array.from(this.activeRuns.keys())
 	}
 
-	private start(
+	private async start(
 		eventId: number,
 		actionName: IntegrationActionName,
 		progress: ProgressEvent,
-	): string {
+	): Promise<string> {
 		if (this.activeRuns.has(eventId)) {
 			throw new Error(`Operation already in progress for event ${eventId}`)
 		}
@@ -240,8 +245,15 @@ export class ProgressTracker implements OnApplicationBootstrap {
 			lastWriteAt: Date.now(),
 			pendingWrite: null,
 		}
+		// Claim the event before the insert, so a second start can't slip in while it runs.
 		this.activeRuns.set(eventId, run)
-		this.enqueue(run, () => this.integrationLog.createRun(eventId, actionName, runId, progress))
+		try {
+			await this.integrationLog.createRun(eventId, actionName, runId, progress)
+		} catch (error) {
+			// No row means nobody could follow the job, so it must not start.
+			this.activeRuns.delete(eventId)
+			throw error
+		}
 		return runId
 	}
 

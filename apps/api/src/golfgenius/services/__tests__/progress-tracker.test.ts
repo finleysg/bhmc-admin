@@ -29,7 +29,7 @@ describe("ProgressTracker", () => {
 	it("writes a running row when a job starts and returns its run id", async () => {
 		const { tracker, repo } = createTracker()
 
-		const runId = tracker.startTracking(7, 0, "Export Roster")
+		const runId = await tracker.startTracking(7, 0, "Export Roster")
 		await Promise.resolve()
 
 		expect(runId).toMatch(/^[0-9a-f-]{36}$/)
@@ -42,16 +42,18 @@ describe("ProgressTracker", () => {
 		expect(tracker.getActiveRun(7)).toEqual({ runId, actionName: "Export Roster" })
 	})
 
-	it("refuses a second job for the same event while one runs", () => {
+	it("refuses a second job for the same event while one runs", async () => {
 		const { tracker } = createTracker()
-		tracker.startTracking(7, 0, "Export Roster")
+		await tracker.startTracking(7, 0, "Export Roster")
 
-		expect(() => tracker.startTracking(7, 0, "Import Teesheet")).toThrow(/already in progress/)
+		await expect(tracker.startTracking(7, 0, "Import Teesheet")).rejects.toThrow(
+			/already in progress/,
+		)
 	})
 
 	it("writes progress at most once per interval, keeping the latest", async () => {
 		const { tracker, repo } = createTracker()
-		const runId = tracker.startTracking(7, 10, "Export Roster")
+		const runId = await tracker.startTracking(7, 10, "Export Roster")
 
 		tracker.emitProgress(7, progress(1))
 		tracker.emitProgress(7, progress(2))
@@ -66,7 +68,7 @@ describe("ProgressTracker", () => {
 
 	it("finishes the row and frees the event, with no progress write after it", async () => {
 		const { tracker, repo } = createTracker()
-		const runId = tracker.startTracking(7, 10, "Export Roster")
+		const runId = await tracker.startTracking(7, 10, "Export Roster")
 		tracker.emitProgress(7, progress(1))
 
 		await tracker.completeExport(7, {
@@ -85,31 +87,33 @@ describe("ProgressTracker", () => {
 		)
 		expect(repo.updateRunProgress).not.toHaveBeenCalled()
 		expect(tracker.getActiveRun(7)).toBeNull()
-		expect(() => tracker.startTracking(7, 0, "Import Teesheet")).not.toThrow()
+		await expect(tracker.startTracking(7, 0, "Import Teesheet")).resolves.toEqual(
+			expect.any(String),
+		)
 	})
 
-	it("keeps writes in order: the row exists before it is finished", async () => {
+	it("does not start a job whose row can't be written, and frees the event", async () => {
 		const { tracker, repo } = createTracker()
-		const order: string[] = []
-		repo.createRun.mockImplementation(async () => {
-			await new Promise((resolve) => setTimeout(resolve, 50))
-			order.push("create")
-		})
-		repo.finishRun.mockImplementation(() => {
-			order.push("finish")
-			return Promise.resolve()
-		})
+		repo.createRun.mockRejectedValueOnce(new Error("Cannot add or update a child row"))
 
-		tracker.startTracking(7, 0, "Import Teesheet")
-		const finished = tracker.errorOperation(7, "Import Teesheet", "boom")
-		await jest.advanceTimersByTimeAsync(50)
-		await finished
+		await expect(tracker.startTracking(7, 0, "Export Roster")).rejects.toThrow(/child row/)
 
-		expect(order).toEqual(["create", "finish"])
-		expect(repo.finishRun).toHaveBeenCalledWith(
-			expect.any(String),
-			expect.objectContaining({ successful: false }),
+		expect(tracker.getActiveRun(7)).toBeNull()
+		await expect(tracker.startTracking(7, 0, "Export Roster")).resolves.toEqual(expect.any(String))
+	})
+
+	it("claims the event while the row is being written", async () => {
+		const { tracker, repo } = createTracker()
+		let finishInsert: () => void = () => {}
+		repo.createRun.mockReturnValueOnce(new Promise<void>((resolve) => (finishInsert = resolve)))
+
+		const first = tracker.startTracking(7, 0, "Export Roster")
+		await expect(tracker.startTracking(7, 0, "Import Teesheet")).rejects.toThrow(
+			/already in progress/,
 		)
+
+		finishInsert()
+		await expect(first).resolves.toEqual(expect.any(String))
 	})
 
 	it("marks runs left over from a restart as interrupted on startup", async () => {

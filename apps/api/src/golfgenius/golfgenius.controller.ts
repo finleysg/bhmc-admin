@@ -145,8 +145,8 @@ export class GolfgeniusController {
 	}
 
 	private readonly jobStarters: Record<GolfGeniusJob, (eventId: number) => Promise<string>> = {
-		"export-roster": (eventId) => Promise.resolve(this.rosterExport.exportEventRoster(eventId)),
-		"import-teesheet": (eventId) => Promise.resolve(this.teesheetImport.importTeesheet(eventId)),
+		"export-roster": (eventId) => this.rosterExport.exportEventRoster(eventId),
+		"import-teesheet": (eventId) => this.teesheetImport.importTeesheet(eventId),
 		"import-scores": (eventId) => this.scoresImport.importScoresForEventStream(eventId),
 		"import-points": (eventId) => this.pointsImport.importPointsResultsStream(eventId),
 		"import-results": (eventId) => this.importAllResults.importAllResultsStream(eventId),

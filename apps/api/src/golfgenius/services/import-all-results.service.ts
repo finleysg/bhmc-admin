@@ -60,7 +60,7 @@ export class ImportAllResultsService {
 
 		// Start tracking progress with tournament count
 		const totalTournaments = tournaments.length
-		const runId = this.progressTracker.startTournamentTracking(
+		const runId = await this.progressTracker.startTournamentTracking(
 			eventId,
 			totalTournaments,
 			"Import Results",

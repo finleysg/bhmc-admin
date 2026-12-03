@@ -12,7 +12,8 @@ import { IntegrationLogInsert, IntegrationLogRow } from "../database"
 export class IntegrationLogRepository {
 	constructor(@Inject(DrizzleService) private readonly drizzle: DrizzleService) {}
 
-	async createLogEntry(dto: IntegrationLogInsert): Promise<IntegrationLogRow> {
+	/** Log an action that finished in one step; its status comes from `isSuccessful`. */
+	async createLogEntry(dto: Omit<IntegrationLogInsert, "status">): Promise<IntegrationLogRow> {
 		const detailText = dto.details
 			? typeof dto.details === "string"
 				? dto.details
@@ -26,6 +27,9 @@ export class IntegrationLogRepository {
 				details: detailText,
 				eventId: dto.eventId,
 				isSuccessful: dto.isSuccessful ? 1 : 0,
+				// The column has no database default (Django drops it), so always send it.
+				status: dto.isSuccessful ? "complete" : "error",
+				finishedAt: new Date(dto.actionDate),
 			})
 
 			return this.findLogById(Number(result.insertId))

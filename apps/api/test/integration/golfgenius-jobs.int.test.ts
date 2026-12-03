@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm"
 
 import { integrationLog, round } from "../../src/database"
 import { ApiClient } from "../../src/golfgenius/api-client"
+import { IntegrationLogRepository } from "../../src/golfgenius/integration-log.repository"
 import { ProgressTracker } from "../../src/golfgenius/services/progress-tracker"
 import { createTestApp, TestApp } from "./support/app"
 import { closeTestDb, resetDb, testDb } from "./support/db"
@@ -107,6 +108,40 @@ describe("Golf Genius background jobs", () => {
 
 		const member = await createUser()
 		await t.http(member).post(`/golfgenius/events/${evt.id}/jobs/import-teesheet`).expect(403)
+	})
+
+	it("logs one-step actions (sync event, close event) as finished", async () => {
+		const evt = await linkedEvent()
+		const logs = t.app.get(IntegrationLogRepository)
+
+		const ok = await logs.createLogEntry({
+			actionName: "Sync Event",
+			actionDate: new Date(),
+			eventId: evt.id,
+			isSuccessful: 1,
+		})
+		const failed = await logs.createLogEntry({
+			actionName: "Close Event",
+			actionDate: new Date(),
+			eventId: evt.id,
+			isSuccessful: 0,
+		})
+
+		expect(ok).toMatchObject({ status: "complete", runId: null })
+		expect(ok.finishedAt).not.toBeNull()
+		expect(failed).toMatchObject({ status: "error" })
+	})
+
+	it("refuses a job whose run can't be recorded, without claiming the event", async () => {
+		const missingEventId = 999_999
+
+		await t
+			.http(admin)
+			.post(`/golfgenius/events/${missingEventId}/jobs/import-teesheet`)
+			.expect(400)
+
+		expect(t.app.get(ProgressTracker).getActiveRun(missingEventId)).toBeNull()
+		expect(apiClient.getRoundTeeSheet).not.toHaveBeenCalled()
 	})
 
 	it("marks runs left running by a restart as interrupted", async () => {

@@ -374,7 +374,7 @@ export class ScoresImportService {
 		}
 
 		// Start tracking progress
-		const runId = this.progressTracker.startTracking(eventId, totalPlayers, "Import Scores")
+		const runId = await this.progressTracker.startTracking(eventId, totalPlayers, "Import Scores")
 
 		void (async () => {
 			const result: ImportResult = {

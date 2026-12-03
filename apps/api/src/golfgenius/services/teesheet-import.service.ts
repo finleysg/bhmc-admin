@@ -21,8 +21,8 @@ export class TeesheetImportService {
 	) {}
 
 	/** Starts the import in the background and returns its run id. */
-	importTeesheet(eventId: number): string {
-		const runId = this.progressTracker.startTracking(eventId, 0, "Import Teesheet")
+	async importTeesheet(eventId: number): Promise<string> {
+		const runId = await this.progressTracker.startTracking(eventId, 0, "Import Teesheet")
 
 		this.processImportAsync(eventId).catch((error: unknown) => {
 			const errorMessage = error instanceof Error ? error.message : String(error)

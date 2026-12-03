@@ -142,7 +142,7 @@ export class RosterExportService {
 	 * Export roster for an event to Golf Genius.
 	 * Returns the run id immediately, then processes the export in the background.
 	 */
-	exportEventRoster(eventId: number): string {
+	async exportEventRoster(eventId: number): Promise<string> {
 		const result: ExportResult = {
 			eventId,
 			totalPlayers: 0,
@@ -153,7 +153,7 @@ export class RosterExportService {
 		}
 
 		// Start progress tracking and return subject immediately
-		const runId = this.progressTracker.startTracking(eventId, 0, "Export Roster") // totalPlayers comes later
+		const runId = await this.progressTracker.startTracking(eventId, 0, "Export Roster") // totalPlayers comes later
 
 		// Process export asynchronously
 		this.processExportAsync(eventId, result).catch((error) => {
