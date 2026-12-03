@@ -86,23 +86,29 @@ function changedFields(payload: GgRegistrationData, member: GgMember): string[] 
 /**
  * Decide what Golf Genius needs so its roster matches the registered players.
  *
- * Each player matches at most one Golf Genius member: by slot id (`external_id`), then by our
- * player id (`bhmc_player_id`), then by GHIN. Matching by player keeps a player who moved slots
- * on Golf Genius's tee sheet: removing and re-adding him would lose the group, course, tee, and
- * flight assigned there. A member no player matches is removed. Members Golf Genius already
- * flags deleted are ignored.
+ * Each player matches at most one Golf Genius member, by who the player is: the member carrying
+ * his player id (`bhmc_player_id`, sent on every export). Only members without a player id (hand
+ * entries, older exports) fall back to slot id (`external_id`), then GHIN. A member carrying a
+ * different player's id is never matched to someone else, even on the same slot: after a drop the
+ * slot may hold another player, and taking the old member would delete the newcomer's own member
+ * along with the group, course, tee, and flight Golf Genius assigned it. A member no player
+ * matches is removed. Members Golf Genius already flags deleted are ignored.
  */
 export function planRosterSync(entries: RosterEntry[], roster: GgMember[]): RosterPlan {
 	const live = roster.filter((m) => !m.deleted)
 	const unmatched = new Set(live)
 
-	const bySlotId = new Map<string, GgMember>()
 	const byPlayerId = new Map<string, GgMember>()
+	// Fallbacks, only for members that don't say which player they are.
+	const bySlotId = new Map<string, GgMember>()
 	const byGhin = new Map<string, GgMember>()
 	for (const member of live) {
-		if (member.external_id) bySlotId.set(member.external_id.trim(), member)
 		const playerId = text(member.custom_fields.bhmc_player_id)
-		if (playerId) byPlayerId.set(playerId, member)
+		if (playerId) {
+			byPlayerId.set(playerId, member)
+			continue
+		}
+		if (member.external_id) bySlotId.set(member.external_id.trim(), member)
 		const ghin = normalizeGhin(member.handicap.handicap_network_id)
 		if (ghin) byGhin.set(ghin, member)
 	}
@@ -115,18 +121,21 @@ export function planRosterSync(entries: RosterEntry[], roster: GgMember[]): Rost
 
 	const plan: RosterPlan = { add: [], update: [], unchanged: [], remove: [] }
 
-	// Slot ids first for everyone, so a player matched by GHIN can't take another slot's member.
+	// Identity first for everyone; then slot ids, so a GHIN match can't take another slot's member.
 	const matches = new Map<RosterEntry, GgMember>()
-	for (const entry of entries) {
-		const member = take(bySlotId.get(String(entry.slotId)))
-		if (member) matches.set(entry, member)
-	}
-	for (const entry of entries) {
-		if (matches.has(entry)) continue
-		const ghin = normalizeGhin(entry.ghin)
-		const member =
-			take(byPlayerId.get(String(entry.playerId))) ?? (ghin ? take(byGhin.get(ghin)) : undefined)
-		if (member) matches.set(entry, member)
+	for (const pass of [
+		(e: RosterEntry) => byPlayerId.get(String(e.playerId)),
+		(e: RosterEntry) => bySlotId.get(String(e.slotId)),
+		(e: RosterEntry) => {
+			const ghin = normalizeGhin(e.ghin)
+			return ghin ? byGhin.get(ghin) : undefined
+		},
+	]) {
+		for (const entry of entries) {
+			if (matches.has(entry)) continue
+			const member = take(pass(entry))
+			if (member) matches.set(entry, member)
+		}
 	}
 
 	for (const entry of entries) {
@@ -166,13 +175,14 @@ export function planRosterSync(entries: RosterEntry[], roster: GgMember[]): Rost
 }
 
 /**
- * Identifies the Golf Genius writes a plan makes, so an apply can refuse to run a plan that
- * differs from the one the admin previewed.
+ * Identifies the Golf Genius writes a plan makes, down to who and what each write sends, so an
+ * apply refuses a plan that differs in any way from the one the admin previewed (a different
+ * player in the same slot, a different value for the same field).
  */
 export function rosterPlanId(plan: RosterPlan): string {
 	const writes = {
-		add: plan.add.map((a) => a.slotId),
-		update: plan.update.map((u) => [u.memberId, u.slotId, u.changes]),
+		add: plan.add.map((a) => [a.slotId, a.playerId, a.payload]),
+		update: plan.update.map((u) => [u.memberId, u.slotId, u.playerId, u.changes, u.payload]),
 		remove: plan.remove.map((r) => r.memberId).sort(),
 	}
 	return createHash("sha256").update(JSON.stringify(writes)).digest("hex").slice(0, 16)

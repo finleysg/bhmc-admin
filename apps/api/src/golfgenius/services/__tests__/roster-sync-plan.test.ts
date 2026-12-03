@@ -159,6 +159,33 @@ describe("planRosterSync", () => {
 		)
 	})
 
+	it("keeps a player's own member when he moves into a dropped player's slot", () => {
+		// B was exported at slot 2 and dropped; A (exported at slot 1) then moved into slot 2.
+		const a = entry(1, 100)
+		const b = entry(2, 200)
+		const memberA = memberFor(a, "mA")
+		const memberB = memberFor(b, "mB")
+		const aMoved = entry(2, 100)
+
+		const plan = planRosterSync([aMoved], [memberA, memberB])
+
+		expect(plan.update).toEqual([
+			expect.objectContaining({ memberId: "mA", slotId: 2, changes: ["external_id"] }),
+		])
+		expect(plan.remove).toEqual([expect.objectContaining({ memberId: "mB" })])
+	})
+
+	it("never gives a player another player's member, even on his slot or GHIN", () => {
+		const b = entry(2, 200, { ghin: "555" })
+		const memberB = memberFor(b, "mB")
+		const newcomer = entry(2, 300, { ghin: "555" })
+
+		const plan = planRosterSync([newcomer], [memberB])
+
+		expect(plan.add).toEqual([expect.objectContaining({ playerId: 300 })])
+		expect(plan.remove).toEqual([expect.objectContaining({ memberId: "mB" })])
+	})
+
 	it("handles members without an email or GHIN (hand entries)", () => {
 		const stray = memberFor(entry(5, 500), "m5", {
 			email: null,
@@ -186,5 +213,25 @@ describe("rosterPlanId", () => {
 
 		expect(again).toBe(first)
 		expect(withNewPlayer).not.toBe(first)
+	})
+
+	it("changes when a different player is added in the same slot", () => {
+		const pat = rosterPlanId(planRosterSync([entry(5, 500)], []))
+		const lee = rosterPlanId(planRosterSync([entry(5, 600)], []))
+
+		expect(lee).not.toBe(pat)
+	})
+
+	it("changes when an update writes a different value to the same field", () => {
+		const e = entry(1, 100)
+		const member = memberFor(e, "m1")
+		member.custom_fields.bhmc_skins = "0"
+		const skins10 = rosterPlanId(planRosterSync([e], [member]))
+
+		const e20 = entry(1, 100)
+		e20.payload.custom_fields.bhmc_skins = "20"
+		const skins20 = rosterPlanId(planRosterSync([e20], [member]))
+
+		expect(skins20).not.toBe(skins10)
 	})
 })
