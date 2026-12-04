@@ -9,6 +9,7 @@ import {
 
 import { DetailItem, DetailList } from "@/components/detail-list"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/shadcn/card"
+import { publicSiteUrl } from "@/lib/public-site"
 import { apiGet } from "@/lib/server-api"
 
 import { FileActions } from "../../components/file-actions"
@@ -28,8 +29,7 @@ export default async function LibraryFilePage({ params }: { params: Promise<{ fi
 	])
 	const current = file.versions.find((v) => v.version === file.version)
 	const inline = versionHref(file.id, file.version, "inline")
-	// The public site as a browser reaches it, for the published file's public link.
-	const publicSite = process.env.PUBLIC_SITE_URL
+	const publicSite = publicSiteUrl()
 
 	return (
 		<div className="mx-auto max-w-5xl space-y-6 md:py-8">

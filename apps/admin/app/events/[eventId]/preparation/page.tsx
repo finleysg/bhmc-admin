@@ -13,6 +13,7 @@ import type {
 
 import { Badge } from "@/components/shadcn/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/shadcn/card"
+import { publicSiteUrl } from "@/lib/public-site"
 import { apiGet, apiRequest } from "@/lib/server-api"
 
 import { countFindings, ReadinessDot, readinessLabel } from "../../components/readiness-indicator"
@@ -68,8 +69,7 @@ export default async function PreparationPage({
 	const blocking = readiness.findings.filter((f) => f.severity === "blocking")
 	const warnings = readiness.findings.filter((f) => f.severity === "warning" && !f.dismissed)
 	const dismissed = readiness.findings.filter((f) => f.dismissed)
-	// The public site's address as a browser reaches it (PUBLIC_NEXT_URL is the internal one).
-	const publicSite = process.env.PUBLIC_SITE_URL
+	const publicSite = publicSiteUrl()
 
 	const actionFor = (step: PreparationStep) => {
 		switch (step.key) {

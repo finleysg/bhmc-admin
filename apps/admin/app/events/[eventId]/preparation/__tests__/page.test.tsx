@@ -115,7 +115,7 @@ describe("PreparationPage", () => {
 	})
 
 	it("lists posted documents with their public and library links", async () => {
-		process.env.PUBLIC_SITE_URL = "https://bhmc.test"
+		process.env.PUBLIC_NEXT_URL = "https://bhmc.test"
 		await renderPage(
 			{},
 			{
@@ -137,7 +137,8 @@ describe("PreparationPage", () => {
 	})
 
 	it("leaves out the public link when the public site's address isn't configured", async () => {
-		delete process.env.PUBLIC_SITE_URL
+		delete process.env.PUBLIC_NEXT_URL
+		delete process.env.NEXT_PUBLIC_SITE_URL
 		await renderPage(
 			{},
 			{

@@ -203,7 +203,7 @@ The official Golf Genius v2 API reference (`docs/Golf Genius API v2.json`) was c
 **Deployment:**
 
 - Run migrations `0023` and `0024` before the API.
-- Set `PUBLIC_SITE_URL` (the public site as a browser reaches it) on the admin.
+- Public links on the admin use `PUBLIC_NEXT_URL` (already the public address in production); locally `NEXT_PUBLIC_SITE_URL` overrides the Docker-internal one.
 - `GOLF_GENIUS_CONCURRENCY_LIMIT` is no longer read.
 
 **Left for slice 6:** the Golf Genius page's "Setup Tasks" phase duplicates the checklist, so it is removed when that page is rebuilt for closeout.
