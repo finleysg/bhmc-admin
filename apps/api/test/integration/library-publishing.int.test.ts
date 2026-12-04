@@ -85,6 +85,13 @@ describe("event documents in the library, published", () => {
 			"2027-05-05 East Flights.pdf",
 			"2027-05-05 Teesheet.pdf",
 		])
+		// The library shows each file is public, and how.
+		expect(
+			contents.files.map((f) => f.published).sort((a, b) => a!.title.localeCompare(b!.title)),
+		).toEqual([
+			{ title: "East Flights", documentType: "L", eventId: evt.id },
+			{ title: "Teesheet", documentType: "T", eventId: evt.id },
+		])
 
 		const audited = await testDb()
 			.select({ operation: adminAuditEntry.operation })
@@ -239,6 +246,7 @@ describe("published documents follow library changes", () => {
 			.attach("file", PDF("minutes"), "Minutes.pdf")
 			.expect(201)
 		const fileId = (res.body as { id: number }).id
+		expect((res.body as { published: unknown }).published).toBeNull()
 		revalidate.mockClear()
 
 		await t.http(docAdmin).delete(`/library/files/${fileId}`).expect(204)

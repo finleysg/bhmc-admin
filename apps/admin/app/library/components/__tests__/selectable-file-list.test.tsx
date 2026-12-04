@@ -24,6 +24,7 @@ const file = (id: number, name: string, tags: string[] = []): LibraryFileItem =>
 	tags: tags.map((t, i) => ({ id: id * 10 + i, name: t })),
 	updatedAt: "2026-11-02 15:00:00",
 	updatedBy: "Pat",
+	published: null,
 })
 
 const files = [

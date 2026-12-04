@@ -78,6 +78,11 @@ export function folderMoveTargets(folders: LibraryFolderNode[], id: number): (nu
 	return targets
 }
 
+/** True when the folder, or one above it, is restricted. */
+export function isRestricted(folders: LibraryFolderNode[], id: number | null): boolean {
+	return folderChain(folders, id).some((f) => f.restricted)
+}
+
 /**
  * True when moving from one folder to another may show the item to more people: the
  * destination is not limited by every restricted folder that limits the source.

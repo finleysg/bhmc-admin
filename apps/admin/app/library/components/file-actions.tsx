@@ -74,6 +74,7 @@ export function FileActions({ file, folders, isDocumentAdmin }: FileActionsProps
 						name={file.name}
 						folders={folders}
 						action={(prev, formData) => moveFile(file.id, prev, formData)}
+						published={file.published ? [file.name] : []}
 					/>
 					<ConfirmDialog
 						open={dialog === "delete"}

@@ -16,6 +16,7 @@ import {
 	libraryFileVersion,
 	libraryFolder,
 	libraryFolderRole,
+	libraryPublication,
 	libraryTag,
 } from "../database"
 import type { TreeFolder } from "./folder-tree"
@@ -37,6 +38,8 @@ export interface FileItemRow {
 	versionCount: number
 	createdBy: string
 	updatedBy: string
+	/** Set when the file is published (ADR 0007, amended). */
+	published: { title: string; documentType: string; eventId: number | null } | null
 }
 
 export interface VersionItemRow {
@@ -245,19 +248,38 @@ export class LibraryRepository {
 				createdByLast: createdByUser.lastName,
 				updatedByFirst: updatedByUser.firstName,
 				updatedByLast: updatedByUser.lastName,
+				publishedTitle: libraryPublication.title,
+				publishedType: libraryPublication.documentType,
+				publishedEventId: libraryPublication.eventId,
 			})
 			.from(libraryFile)
 			.innerJoin(libraryFileVersion, eq(libraryFileVersion.id, libraryFile.currentVersionId))
+			.leftJoin(libraryPublication, eq(libraryPublication.fileId, libraryFile.id))
 			.innerJoin(createdByUser, eq(createdByUser.id, libraryFile.createdById))
 			.innerJoin(updatedByUser, eq(updatedByUser.id, libraryFile.updatedById))
 			.where(and(isNull(libraryFile.deletedAt), where))
 			.orderBy(asc(libraryFile.name))
-		return rows.map(({ createdByFirst, createdByLast, updatedByFirst, updatedByLast, ...row }) => ({
-			...row,
-			versionCount: Number(row.versionCount),
-			createdBy: fullName(createdByFirst, createdByLast),
-			updatedBy: fullName(updatedByFirst, updatedByLast),
-		}))
+		return rows.map(
+			({
+				createdByFirst,
+				createdByLast,
+				updatedByFirst,
+				updatedByLast,
+				publishedTitle,
+				publishedType,
+				publishedEventId,
+				...row
+			}) => ({
+				...row,
+				versionCount: Number(row.versionCount),
+				createdBy: fullName(createdByFirst, createdByLast),
+				updatedBy: fullName(updatedByFirst, updatedByLast),
+				published:
+					publishedTitle !== null && publishedType !== null
+						? { title: publishedTitle, documentType: publishedType, eventId: publishedEventId }
+						: null,
+			}),
+		)
 	}
 
 	async filesInFolder(folderId: number | null): Promise<FileItemRow[]> {

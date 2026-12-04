@@ -21,6 +21,7 @@ import {
 	LIBRARY_RESTRICTABLE_ROLES,
 	type AdminRole,
 	type DjangoUser,
+	type DocumentTypeCode,
 	type LibraryBulkChange,
 	type LibraryBulkResult,
 	type LibraryDisposition,
@@ -1209,6 +1210,9 @@ export class LibraryService {
 			tags: tags.get(r.id) ?? [],
 			updatedAt: r.updatedAt,
 			updatedBy: r.updatedBy,
+			published: r.published
+				? { ...r.published, documentType: r.published.documentType as DocumentTypeCode }
+				: null,
 		}))
 	}
 }

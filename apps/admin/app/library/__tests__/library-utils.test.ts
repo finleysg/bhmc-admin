@@ -1,6 +1,6 @@
 import type { LibraryFolderNode } from "@repo/domain/types"
 
-import { folderLabel, folderMoveTargets, widensAccess } from "../library-utils"
+import { folderLabel, folderMoveTargets, isRestricted, widensAccess } from "../library-utils"
 
 const folder = (id: number, parentId: number | null, restricted = false): LibraryFolderNode => ({
 	id,
@@ -21,6 +21,13 @@ const folders = [
 ]
 
 describe("library-utils", () => {
+	it("knows a folder is restricted when it or a folder above it is", () => {
+		expect(isRestricted(folders, 5)).toBe(true)
+		expect(isRestricted(folders, 6)).toBe(true)
+		expect(isRestricted(folders, 7)).toBe(false)
+		expect(isRestricted(folders, null)).toBe(false)
+	})
+
 	it("labels a folder by its path", () => {
 		expect(folderLabel(folders, 3)).toBe("F1 / F2 / F3")
 		expect(folderLabel(folders, null)).toBe("Library")

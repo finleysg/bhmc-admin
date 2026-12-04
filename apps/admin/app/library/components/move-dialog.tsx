@@ -16,7 +16,7 @@ import {
 import { Field, FieldError, FieldLabel } from "@/components/shadcn/field"
 import type { FormState } from "@/lib/form-state"
 
-import { folderMoveTargets, widensAccess } from "../library-utils"
+import { folderMoveTargets, isRestricted, widensAccess } from "../library-utils"
 import { FolderSelect } from "./folder-select"
 import { useFormAction } from "@/components/forms/use-form-action"
 
@@ -32,6 +32,8 @@ interface MoveDialogProps {
 	name: string
 	folders: LibraryFolderNode[]
 	action: (prev: FormState, formData: FormData) => Promise<FormState>
+	/** Names of moving files that are published: they stay public wherever they go. */
+	published?: string[]
 }
 
 /** Moves a file, folder, or several files, warning when the move may show them to more people. */
@@ -50,6 +52,7 @@ function MoveForm({
 	name,
 	folders,
 	action,
+	published = [],
 	onDone,
 }: Omit<MoveDialogProps, "open" | "onOpenChange"> & { onDone: () => void }) {
 	const froms =
@@ -82,6 +85,15 @@ function MoveForm({
 				/>
 				<FieldError>{error}</FieldError>
 			</Field>
+			{published.length > 0 && isRestricted(folders, to) && (
+				<Alert>
+					<AlertDescription>
+						{published.length === 1
+							? `${published[0]} is published on the public site and stays public after the move, even in a restricted folder.`
+							: `${published.length} of these files are published on the public site and stay public after the move, even in a restricted folder.`}
+					</AlertDescription>
+				</Alert>
+			)}
 			{froms.some((from) => widensAccess(folders, from, to)) && (
 				<Alert>
 					<AlertDescription>

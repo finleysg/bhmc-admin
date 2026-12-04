@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils"
 
 import { formatSize, formatWhen } from "../library-utils"
 import { FileIcon } from "./file-icon"
+import { PublicBadge } from "./public-badge"
 
 interface FileListProps {
 	folders?: LibraryFolderNode[]
@@ -56,12 +57,15 @@ export function FileList({ folders = [], files, selection }: FileListProps) {
 						)}
 						<FileIcon contentType={file.contentType} className="mt-1" />
 						<div className="min-w-0 space-y-1">
-							<Link
-								href={`/library/files/${file.id}`}
-								className="block py-1 font-medium break-words text-primary hover:underline"
-							>
-								{file.name}
-							</Link>
+							<div className="flex flex-wrap items-center gap-2">
+								<Link
+									href={`/library/files/${file.id}`}
+									className="block py-1 font-medium break-words text-primary hover:underline"
+								>
+									{file.name}
+								</Link>
+								{file.published && <PublicBadge published={file.published} />}
+							</div>
 							{path && (
 								<p className="text-xs text-muted-foreground">
 									{path.length === 0 ? "Library" : path.map((p) => p.name).join(" / ")}

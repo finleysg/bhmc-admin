@@ -85,6 +85,16 @@ export interface LibraryFileItem {
 	tags: LibraryTagRef[]
 	updatedAt: string
 	updatedBy: string
+	/** Set when the file is published to the public site (it stays public wherever it's moved). */
+	published: LibraryPublicationRef | null
+}
+
+/** How a library file appears on the public site (ADR 0007, amended). */
+export interface LibraryPublicationRef {
+	title: string
+	documentType: DocumentTypeCode
+	/** The event whose page lists it, if any. */
+	eventId: number | null
 }
 
 /** GET /library/folders/:id (or /library/folders/root) */

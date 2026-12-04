@@ -139,6 +139,7 @@ export function SelectableFileList({
 						name={count}
 						folders={tree}
 						action={(prev, formData) => moveFiles(fileIds, prev, formData)}
+						published={selectedFiles.filter((f) => f.published).map((f) => f.name)}
 					/>
 					<ConfirmDialog
 						open={dialog === "delete"}
