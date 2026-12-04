@@ -13,6 +13,16 @@ pnpm -s bhmc readiness --event 742          # Ready to Open Registration finding
 pnpm -s bhmc readiness --season 2027        # red/yellow/green summary of every event in a season
 pnpm -s bhmc readiness dismiss 742 fee-differs 3 [--apply]   # accept a warning (dry run without --apply)
 pnpm -s bhmc readiness restore 742 fee-differs 3 [--apply]   # bring a dismissed warning back
+
+# Pre-event preparation (Event Admin). Golf Genius jobs run in the background and print a run id;
+# --wait follows them to the end.
+pnpm -s bhmc prep 721 [--live]                  # the checklist and Ready to Play findings (--live: compare Golf Genius's tee sheet)
+pnpm -s bhmc gg sync-event 721 [--apply]        # link the event to Golf Genius and sync its rounds and tournaments
+pnpm -s bhmc gg roster 721                      # dry run: who would be added, updated, removed, and the planId
+pnpm -s bhmc gg roster 721 --apply --plan <planId> [--wait]   # apply exactly that plan
+pnpm -s bhmc gg teesheet 721 [--apply] [--wait] # import the tee sheet from Golf Genius
+pnpm -s bhmc gg run <runId> [--wait]            # a job's status, progress, and result
+pnpm -s bhmc documents post 721 ~/Documents/bhmc/Testing [--apply]   # post the tee sheet and flights PDFs: filed in the library, published
 pnpm -s bhmc season roll-forward --from 2026 [--to 2027] [--drop 720,715] [--date 667=2027-01-16] [--name 667="2027 Season Registration"] [--apply]
                                               # next season's events from 2026's (dry run lists each event's issues)
 pnpm -s bhmc fees change --season 2027 --fee-type "Cart Fee" --from 14 --to 15 [--event-type N] [--apply]

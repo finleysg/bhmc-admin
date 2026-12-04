@@ -3,6 +3,7 @@ import { Module } from "@nestjs/common"
 import { ContentModule } from "../content"
 import { DocumentsModule } from "../documents"
 import { EventsModule } from "../events/events.module"
+import { GolfgeniusModule } from "../golfgenius/golfgenius.module"
 import { LibraryModule } from "../library"
 import { OAuthModule } from "../oauth"
 import { PhotosModule } from "../photos"
@@ -20,6 +21,7 @@ import { McpTools } from "./mcp-tools"
 		ContentModule,
 		DocumentsModule,
 		EventsModule,
+		GolfgeniusModule,
 		LibraryModule,
 		OAuthModule,
 		PhotosModule,

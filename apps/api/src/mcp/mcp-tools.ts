@@ -16,7 +16,9 @@ import { EventSetupService } from "../events/setup/event-setup.service"
 import { SeasonFeeChangeService } from "../events/setup/season-fee-change.service"
 import { SeasonRollForwardService } from "../events/setup/season-roll-forward.service"
 import { EVENTS_TAG, PublicSiteService } from "../public-site"
-import { ReadinessService, summarize } from "../readiness"
+import { GolfGeniusJobsService } from "../golfgenius/services/golf-genius-jobs.service"
+import { RosterExportService } from "../golfgenius/services/roster-export.service"
+import { PreparationService, ReadinessService, summarize } from "../readiness"
 import { isDocumentAdmin, LibraryService } from "../library"
 import type { LibraryActor } from "../library/library.service"
 import { InspectorService } from "../registration/inspector/inspector.service"
@@ -27,6 +29,7 @@ import { FeeTypesService, PoliciesService, RecordsService } from "../records"
 import { PlayerService } from "../registration"
 
 import { clubTools } from "./club-tools"
+import { golfGeniusTools } from "./golf-genius-tools"
 import { recordTools } from "./record-tools"
 
 import {
@@ -81,6 +84,9 @@ export class McpTools {
 		@Inject(PlayerService) private readonly players: PlayerService,
 		@Inject(FeeTypesService) private readonly feeTypes: FeeTypesService,
 		@Inject(PoliciesService) private readonly policies: PoliciesService,
+		@Inject(PreparationService) private readonly preparation: PreparationService,
+		@Inject(GolfGeniusJobsService) private readonly golfGeniusJobs: GolfGeniusJobsService,
+		@Inject(RosterExportService) private readonly rosterExport: RosterExportService,
 	) {
 		this.all = this.define()
 	}
@@ -593,6 +599,11 @@ export class McpTools {
 				},
 			}),
 			...clubTools({ content: this.content, documents: this.documents, photos: this.photos }),
+			...golfGeniusTools({
+				preparation: this.preparation,
+				jobs: this.golfGeniusJobs,
+				rosterExport: this.rosterExport,
+			}),
 			...recordTools({
 				records: this.records,
 				players: this.players,

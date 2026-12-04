@@ -7,7 +7,9 @@ import type { EventSetupService } from "../../events/setup/event-setup.service"
 import type { SeasonFeeChangeService } from "../../events/setup/season-fee-change.service"
 import type { SeasonRollForwardService } from "../../events/setup/season-roll-forward.service"
 import type { PublicSiteService } from "../../public-site"
-import type { ReadinessService } from "../../readiness"
+import type { GolfGeniusJobsService } from "../../golfgenius/services/golf-genius-jobs.service"
+import type { RosterExportService } from "../../golfgenius/services/roster-export.service"
+import type { PreparationService, ReadinessService } from "../../readiness"
 import type { LibraryService } from "../../library"
 import type { PhotosService } from "../../photos"
 import type { FeeTypesService, PoliciesService, RecordsService } from "../../records"
@@ -105,6 +107,9 @@ describe("McpTools", () => {
 		update: jest.fn(),
 		delete: jest.fn(),
 	}
+	const preparation = { forEvent: jest.fn() }
+	const golfGeniusJobs = { start: jest.fn(), run: jest.fn(), syncEvent: jest.fn() }
+	const rosterExport = { previewRosterSync: jest.fn() }
 	const tools = new McpTools(
 		readiness as unknown as ReadinessService,
 		{} as InspectorService,
@@ -120,6 +125,9 @@ describe("McpTools", () => {
 		players as unknown as PlayerService,
 		feeTypes as unknown as FeeTypesService,
 		policies as unknown as PoliciesService,
+		preparation as unknown as PreparationService,
+		golfGeniusJobs as unknown as GolfGeniusJobsService,
+		rosterExport as unknown as RosterExportService,
 	)
 	const ctx: ToolContext = { user: user(["Event Admin"]), audit: { actorId: 7, client: "mcp" } }
 	const byName = (name: string) => tools.all.find((t) => t.name === name)!
@@ -293,6 +301,118 @@ describe("McpTools", () => {
 		library.versionUrl.mockResolvedValue({ url: "https://s3/x" })
 		await run("get_library_download_url", { fileId: 5 }, board)
 		expect(library.versionUrl).toHaveBeenCalledWith(board.user, 5, 3, "attachment")
+	})
+
+	describe("pre-event preparation", () => {
+		const text = (result: { content: { text: string }[] }) =>
+			JSON.parse(result.content[0].text) as Record<string, unknown>
+
+		it("is for Event Admins only", () => {
+			const names = (u: DjangoUser) => tools.forUser(u).map((t) => t.name)
+			expect(names(user(["Event Admin"]))).toEqual(
+				expect.arrayContaining([
+					"get_event_preparation",
+					"sync_golf_genius_event",
+					"sync_golf_genius_roster",
+					"import_golf_genius_tee_sheet",
+					"get_golf_genius_run",
+				]),
+			)
+			expect(names(user(["Club Admin"]))).not.toContain("sync_golf_genius_roster")
+		})
+
+		it("reads the checklist, live only when asked", async () => {
+			preparation.forEvent.mockResolvedValue({ eventId: 721, steps: [] })
+
+			await run("get_event_preparation", { eventId: 721 })
+			await run("get_event_preparation", { eventId: 721, live: true })
+
+			expect(preparation.forEvent).toHaveBeenNthCalledWith(1, 721, { live: false })
+			expect(preparation.forEvent).toHaveBeenNthCalledWith(2, 721, { live: true })
+		})
+
+		it("previews a roster sync with its plan id, and applies only that plan", async () => {
+			rosterExport.previewRosterSync.mockResolvedValue({
+				eventId: 721,
+				planId: "plan-abc",
+				add: [{ slotId: 1, name: "Pat Smith" }],
+				update: [],
+				remove: [{ memberId: "m3", name: "Sam Dropped" }],
+				unchanged: 7,
+			})
+			golfGeniusJobs.start.mockResolvedValue("run-9")
+
+			const preview = text(await run("sync_golf_genius_roster", { eventId: 721 }))
+			expect(preview).toMatchObject({ dryRun: true, planId: "plan-abc" })
+			expect(golfGeniusJobs.start).not.toHaveBeenCalled()
+
+			const refused = await run("sync_golf_genius_roster", { eventId: 721, apply: true })
+			expect(refused).toMatchObject({ isError: true })
+			expect(golfGeniusJobs.start).not.toHaveBeenCalled()
+
+			const applied = text(
+				await run("sync_golf_genius_roster", { eventId: 721, planId: "plan-abc", apply: true }),
+			)
+			expect(applied).toEqual({ runId: "run-9" })
+			expect(golfGeniusJobs.start).toHaveBeenCalledWith(721, "export-roster", {
+				planId: "plan-abc",
+			})
+		})
+
+		it("syncs the event and imports the tee sheet only with apply", async () => {
+			preparation.forEvent.mockResolvedValue({
+				steps: [
+					{ key: "link", detail: "Linked, 1 round." },
+					{
+						key: "import-teesheet",
+						detail: "8 players in groups.",
+						doneAt: "2026-12-03T22:43:00Z",
+					},
+				],
+			})
+			golfGeniusJobs.syncEvent.mockResolvedValue({ rounds: 1 })
+			golfGeniusJobs.start.mockResolvedValue("run-3")
+
+			expect(text(await run("sync_golf_genius_event", { eventId: 721 }))).toMatchObject({
+				dryRun: true,
+				now: "Linked, 1 round.",
+			})
+			expect(text(await run("import_golf_genius_tee_sheet", { eventId: 721 }))).toMatchObject({
+				dryRun: true,
+				lastImported: "2026-12-03T22:43:00Z",
+			})
+			expect(golfGeniusJobs.syncEvent).not.toHaveBeenCalled()
+			expect(golfGeniusJobs.start).not.toHaveBeenCalled()
+
+			await run("sync_golf_genius_event", { eventId: 721, apply: true })
+			const started = text(await run("import_golf_genius_tee_sheet", { eventId: 721, apply: true }))
+
+			expect(golfGeniusJobs.syncEvent).toHaveBeenCalledWith(721)
+			expect(started).toEqual({ runId: "run-3" })
+			expect(golfGeniusJobs.start).toHaveBeenCalledWith(721, "import-teesheet")
+		})
+
+		it("reports a run with its result parsed", async () => {
+			golfGeniusJobs.run.mockResolvedValue({
+				runId: "11111111-1111-4111-8111-111111111111",
+				actionName: "Export Roster",
+				status: "complete",
+				progress: { processedPlayers: 13, totalPlayers: 13 },
+				actionDate: "2026-12-03T21:47:00Z",
+				finishedAt: "2026-12-03T21:47:20Z",
+				details: '{"created":8,"removed":5,"errors":[]}',
+			})
+
+			const result = text(
+				await run("get_golf_genius_run", { runId: "11111111-1111-4111-8111-111111111111" }),
+			)
+
+			expect(result).toMatchObject({
+				action: "Export Roster",
+				status: "complete",
+				result: { created: 8, removed: 5, errors: [] },
+			})
+		})
 	})
 
 	describe("club content", () => {

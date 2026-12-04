@@ -1,10 +1,7 @@
 import {
-	BadRequestException,
 	Body,
-	ConflictException,
 	Controller,
 	Get,
-	HttpException,
 	Inject,
 	Logger,
 	NotFoundException,
@@ -14,34 +11,17 @@ import {
 	Query,
 	UseInterceptors,
 } from "@nestjs/common"
-import { IntegrationActionName } from "@repo/domain/types"
 
 import { EventAdmin } from "../auth"
 
 import { EventsService } from "../events/events.service"
 import { LogIntegrationInterceptor } from "./interceptors/log-integration.interceptor"
-import { EventSyncService } from "./services/event-sync.service"
-import { ImportAllResultsService } from "./services/import-all-results.service"
 import { ImportChampionsService } from "./services/import-champions.service"
 import { IntegrationLogRepository } from "./integration-log.repository"
 import { LowScoresImportService } from "./services/low-scores-import.service"
 import { MemberSyncService } from "./services/member-sync.service"
-import { PointsImportService } from "./services/points-import.service"
-import { ProgressTracker } from "./services/progress-tracker"
+import { GolfGeniusJobsService, isGolfGeniusJob } from "./services/golf-genius-jobs.service"
 import { RosterExportService } from "./services/roster-export.service"
-import { ScoresImportService } from "./services/scores-import.service"
-import { TeesheetImportService } from "./services/teesheet-import.service"
-
-/** Background jobs, by the path segment that starts them. */
-const JOB_ACTIONS = {
-	"export-roster": "Export Roster",
-	"import-teesheet": "Import Teesheet",
-	"import-scores": "Import Scores",
-	"import-points": "Import Points",
-	"import-results": "Import Results",
-} as const satisfies Record<string, IntegrationActionName>
-
-type GolfGeniusJob = keyof typeof JOB_ACTIONS
 
 @Controller("golfgenius")
 @EventAdmin()
@@ -50,17 +30,12 @@ export class GolfgeniusController {
 
 	constructor(
 		@Inject(MemberSyncService) private readonly memberSync: MemberSyncService,
-		@Inject(EventSyncService) private readonly eventSync: EventSyncService,
-		@Inject(ScoresImportService) private readonly scoresImport: ScoresImportService,
 		@Inject(RosterExportService) private readonly rosterExport: RosterExportService,
-		@Inject(PointsImportService) private readonly pointsImport: PointsImportService,
-		@Inject(ImportAllResultsService) private readonly importAllResults: ImportAllResultsService,
 		@Inject(ImportChampionsService) private readonly champions: ImportChampionsService,
 		@Inject(LowScoresImportService) private readonly lowScoresImport: LowScoresImportService,
 		@Inject(IntegrationLogRepository) private readonly integrationLog: IntegrationLogRepository,
-		@Inject(TeesheetImportService) private readonly teesheetImport: TeesheetImportService,
 		@Inject(EventsService) private readonly events: EventsService,
-		@Inject(ProgressTracker) private readonly progressTracker: ProgressTracker,
+		@Inject(GolfGeniusJobsService) private readonly jobs: GolfGeniusJobsService,
 	) {}
 
 	@Post("/roster/sync")
@@ -74,13 +49,10 @@ export class GolfgeniusController {
 		return this.memberSync.syncPlayer(pid)
 	}
 
+	/** Logged as Sync Event by the jobs service (also used by MCP), not the interceptor. */
 	@Post("/events/:id/sync-event")
-	@UseInterceptors(LogIntegrationInterceptor)
-	async syncEvent(@Param("id") id: string) {
-		const eid = parseInt(id, 10)
-		const eventSummary = await this.eventSync.syncEvent(eid)
-		const courseSummary = await this.eventSync.syncCourses(eid)
-		return { ...eventSummary, ...courseSummary }
+	async syncEvent(@Param("id", ParseIntPipe) eventId: number) {
+		return this.jobs.syncEvent(eventId)
 	}
 
 	@Post("events/:eventId/close-event")
@@ -107,62 +79,29 @@ export class GolfgeniusController {
 		return this.integrationLog.getLogsByEventId(eid, actionName)
 	}
 
-	/**
-	 * Start a background job (roster export or an import) and return its run id straight away.
-	 * Poll `GET /golfgenius/runs/:runId` for progress. If the same job is already running for the
-	 * event, its run id is returned instead of starting another.
-	 */
 	/** What Sync Roster would add, update, and remove in Golf Genius; nothing is written. */
 	@Post("/events/:id/roster/preview")
 	async previewRosterSync(@Param("id", ParseIntPipe) eventId: number) {
 		return this.rosterExport.previewRosterSync(eventId)
 	}
 
+	/**
+	 * Start a background job (roster export or an import) and return its run id straight away.
+	 * Poll `GET /golfgenius/runs/:runId` for progress. If the same job is already running for the
+	 * event, its run id is returned instead of starting another.
+	 */
 	@Post("/events/:id/jobs/:job")
 	async startJob(
 		@Param("id", ParseIntPipe) eventId: number,
 		@Param("job") job: string,
 		@Body() body: { planId?: string } = {},
 	): Promise<{ runId: string }> {
-		const start = this.jobStarters[job as GolfGeniusJob]
-		if (!start) {
-			throw new NotFoundException(`Unknown Golf Genius job "${job}"`)
-		}
-
-		const active = this.progressTracker.getActiveRun(eventId)
-		if (active) {
-			if (active.actionName === JOB_ACTIONS[job as GolfGeniusJob]) {
-				return { runId: active.runId }
-			}
-			throw new ConflictException(`${active.actionName} is already running for this event`)
-		}
-
-		try {
-			return { runId: await start(eventId, body) }
-		} catch (error) {
-			if (error instanceof HttpException) throw error
-			throw new BadRequestException(error instanceof Error ? error.message : String(error))
-		}
+		if (!isGolfGeniusJob(job)) throw new NotFoundException(`Unknown Golf Genius job "${job}"`)
+		return { runId: await this.jobs.start(eventId, job, body) }
 	}
 
 	@Get("/runs/:runId")
-	async getRun(@Param("runId") runId: string) {
-		const run = await this.integrationLog.findRun(runId)
-		if (!run) {
-			throw new NotFoundException(`No Golf Genius run ${runId}`)
-		}
-		return run
-	}
-
-	private readonly jobStarters: Record<
-		GolfGeniusJob,
-		(eventId: number, body: { planId?: string }) => Promise<string>
-	> = {
-		// Applies the previewed plan; see POST /events/:id/roster/preview.
-		"export-roster": (eventId, body) => this.rosterExport.exportEventRoster(eventId, body.planId),
-		"import-teesheet": (eventId) => this.teesheetImport.importTeesheet(eventId),
-		"import-scores": (eventId) => this.scoresImport.importScoresForEventStream(eventId),
-		"import-points": (eventId) => this.pointsImport.importPointsResultsStream(eventId),
-		"import-results": (eventId) => this.importAllResults.importAllResultsStream(eventId),
+	getRun(@Param("runId") runId: string) {
+		return this.jobs.run(runId)
 	}
 }

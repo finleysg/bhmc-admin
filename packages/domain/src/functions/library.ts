@@ -1,4 +1,4 @@
-import { LIBRARY_FILE_TYPES, type LibraryPreviewKind } from "../types"
+import { LIBRARY_FILE_TYPES, type DocumentTypeCode, type LibraryPreviewKind } from "../types"
 
 /** The lower-case extension of a file name, without the dot ("" if none). */
 export function libraryExtension(name: string): string {
@@ -26,4 +26,25 @@ export function libraryPreviewKind(contentType: string): LibraryPreviewKind {
 	if (contentType === "application/pdf") return "pdf"
 	if (["image/jpeg", "image/png", "image/gif", "image/webp"].includes(contentType)) return "image"
 	return null
+}
+
+/**
+ * What a Golf Genius report is, from its file name: "2026-12-10 Teesheet.pdf" is the tee sheet,
+ * "2026-12-10 East Flights.pdf" a flights report. The public title drops the date and extension.
+ * Used to file and publish event documents in the library.
+ */
+export function eventDocumentKind(filename: string): {
+	documentType: DocumentTypeCode
+	title: string
+} {
+	const stem = filename.replace(/\.[^.]+$/, "").trim()
+	const title = stem.replace(/^(\d{4}-)?\d{1,2}-\d{1,2}[\s_-]+/, "").trim() || stem
+	const documentType: DocumentTypeCode = /tee\s*-?\s*(sheet|times)/i.test(stem)
+		? "T"
+		: /flight/i.test(stem)
+			? "L"
+			: /result/i.test(stem)
+				? "R"
+				: "O"
+	return { documentType, title: title.slice(0, 120) }
 }

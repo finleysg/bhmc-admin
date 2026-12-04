@@ -19,6 +19,11 @@ Only Event Admins, Club Admins, Board members, and superusers can connect, and e
 | `search_registrations`, `inspect_registration`                          | Event Admin             | `inspect registration`                          |
 | `roll_forward_season`                                                   | Event Admin             | `season roll-forward`                           |
 | `change_season_fee`                                                     | Event Admin             | `fees change`                                   |
+| `get_event_preparation`                                                 | Event Admin             | `prep`                                          |
+| `sync_golf_genius_event`                                                | Event Admin             | `gg sync-event`                                 |
+| `sync_golf_genius_roster`                                               | Event Admin             | `gg roster`                                     |
+| `import_golf_genius_tee_sheet`                                          | Event Admin             | `gg teesheet`                                   |
+| `get_golf_genius_run`                                                   | Event Admin             | `gg run`                                        |
 | `list_library_folders`, `list_library_folder`                           | Board                   | `library folders`, `ls`                         |
 | `get_library_file`, `get_library_file_text`                             | Board                   | `library file`, `text`                          |
 | `search_library`, `list_library_tags`                                   | Board                   | `library search`, `tags`                        |
@@ -28,7 +33,7 @@ Only Event Admins, Club Admins, Board members, and superusers can connect, and e
 | `move_library_files`, `delete_library_files`                            | Board (document admins) | `library move`, `delete`                        |
 | `update_library_file`, `create_library_folder`, `update_library_folder` | Board (document admins) | `library file-update`, `mkdir`, `folder-update` |
 
-Library uploads (`library upload`, `library add-version`) are CLI only. A tool's arguments are JSON the model writes, so it can't carry a file's bytes. The CLI sends the file from disk.
+Library uploads (`library upload`, `library add-version`) and posting an event's tee sheet and flights (`documents post`) are CLI only. A tool's arguments are JSON the model writes, so it can't carry a file's bytes. The CLI sends the file from disk.
 
 ## Conventions for tools
 

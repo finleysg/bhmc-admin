@@ -44,6 +44,20 @@ export class ApiClient {
 		return this.send<T>("POST", path, { body: form })
 	}
 
+	/** POSTs several files from disk under one multipart field (e.g. "files"). */
+	async uploadFiles<T>(
+		path: string,
+		field: string,
+		files: { path: string; contentType: string }[],
+	): Promise<T> {
+		const form = new FormData()
+		for (const file of files) {
+			const blob = new Blob([await readFile(file.path)], { type: file.contentType })
+			form.append(field, blob, basename(file.path))
+		}
+		return this.send<T>("POST", path, { body: form })
+	}
+
 	private async send<T>(
 		method: string,
 		path: string,

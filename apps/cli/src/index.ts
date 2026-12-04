@@ -15,6 +15,7 @@ import {
 	whoami,
 } from "./commands"
 import { loadConfig } from "./config"
+import { documentsPost, ggRoster, ggRun, ggSyncEvent, ggTeesheet, prepStatus } from "./preparation"
 import { CredentialStore } from "./credentials"
 import { CliError } from "./errors"
 import {
@@ -359,6 +360,16 @@ type ListOpts = { search?: string; page?: string; pageSize?: string }
 const documents = program
 	.command("documents")
 	.description("Documents: results, tee times, flights, club documents")
+
+documents
+	.command("post <eventId> <paths...>")
+	.description(
+		"Post an event's Golf Genius reports (tee sheet, flights) from files or a folder of PDFs: filed in the document library and published (dry run unless --apply)",
+	)
+	.option("--apply", "post them")
+	.action((eventId: string, paths: string[], options: { apply?: boolean }) =>
+		run((ctx) => documentsPost(ctx, eventId, paths, options))(),
+	)
 
 documents
 	.command("list")
@@ -734,6 +745,53 @@ policies
 	.option("--apply", "delete it")
 	.action((id: string, options: { apply?: boolean }) =>
 		run((ctx) => policiesDelete(ctx, id, options))(),
+	)
+
+program
+	.command("prep <eventId>")
+	.description("Pre-event preparation: the checklist and Ready to Play findings for an event")
+	.option("--live", "also compare Golf Genius's tee sheet with the imported one")
+	.action((eventId: string, options: { live?: boolean }) =>
+		run((ctx) => prepStatus(ctx, eventId, options))(),
+	)
+
+const gg = program
+	.command("gg")
+	.description("Golf Genius: sync an event, its roster, and its tee sheet")
+
+gg.command("sync-event <eventId>")
+	.description(
+		"Link the event to Golf Genius and sync its rounds and tournaments (dry run unless --apply)",
+	)
+	.option("--apply", "sync it")
+	.action((eventId: string, options: { apply?: boolean }) =>
+		run((ctx) => ggSyncEvent(ctx, eventId, options))(),
+	)
+
+gg.command("roster <eventId>")
+	.description(
+		"Sync the roster to Golf Genius: the dry run prints the plan and its planId; apply with --apply --plan <planId>",
+	)
+	.option("--plan <planId>", "the planId from the dry run")
+	.option("--apply", "apply that plan")
+	.option("--wait", "wait for the job to finish")
+	.action((eventId: string, options: { apply?: boolean; plan?: string; wait?: boolean }) =>
+		run((ctx) => ggRoster(ctx, eventId, options))(),
+	)
+
+gg.command("teesheet <eventId>")
+	.description("Import the tee sheet from Golf Genius (dry run unless --apply)")
+	.option("--apply", "import it")
+	.option("--wait", "wait for the job to finish")
+	.action((eventId: string, options: { apply?: boolean; wait?: boolean }) =>
+		run((ctx) => ggTeesheet(ctx, eventId, options))(),
+	)
+
+gg.command("run <runId>")
+	.description("A Golf Genius job's status, progress, and result")
+	.option("--wait", "wait for it to finish")
+	.action((runId: string, options: { wait?: boolean }) =>
+		run((ctx) => ggRun(ctx, runId, options))(),
 	)
 
 void program.parseAsync()

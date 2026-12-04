@@ -18,6 +18,7 @@ import { IntegrationLogRepository } from "./integration-log.repository"
 import { LowScoresImportService } from "./services/low-scores-import.service"
 import { MemberSyncService } from "./services/member-sync.service"
 import { PointsImportService } from "./services/points-import.service"
+import { GolfGeniusJobsService } from "./services/golf-genius-jobs.service"
 import { ProgressTracker } from "./services/progress-tracker"
 import { RosterExportService } from "./services/roster-export.service"
 import { RosterPlayerTransformer } from "./services/roster-player-transformer"
@@ -55,7 +56,8 @@ import { TeesheetImportService } from "./services/teesheet-import.service"
 		ImportChampionsService,
 		PairingRepository,
 		TeesheetImportService,
+		GolfGeniusJobsService,
 	],
-	exports: [ApiClient],
+	exports: [ApiClient, GolfGeniusJobsService, RosterExportService],
 })
 export class GolfgeniusModule {}

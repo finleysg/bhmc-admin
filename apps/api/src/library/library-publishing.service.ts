@@ -2,7 +2,7 @@ import { and, eq, isNull } from "drizzle-orm"
 import type { MySql2Database } from "drizzle-orm/mysql2"
 
 import { Inject, Injectable, NotFoundException } from "@nestjs/common"
-import { libraryPreviewKind } from "@repo/domain/functions"
+import { eventDocumentKind, libraryPreviewKind } from "@repo/domain/functions"
 import type { DocumentTypeCode, LibraryDisposition, PublishedDocument } from "@repo/domain/types"
 
 import { AuditService } from "../audit"
@@ -19,7 +19,7 @@ import {
 import { isDuplicateEntryError } from "../database/database-exception.filter"
 import { PublicSiteService } from "../public-site"
 
-import { eventDocumentKind, eventFolderName } from "./event-documents"
+import { eventFolderName } from "./event-documents"
 import { LibraryRepository } from "./library.repository"
 import { LibraryService, type LibraryActor, type UploadInput } from "./library.service"
 import { LibraryStorageService } from "./library-storage.service"

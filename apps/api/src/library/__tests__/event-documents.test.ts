@@ -1,4 +1,6 @@
-import { eventDocumentKind, eventFolderName } from "../event-documents"
+import { eventDocumentKind } from "@repo/domain/functions"
+
+import { eventFolderName } from "../event-documents"
 
 describe("eventDocumentKind", () => {
 	it.each([
