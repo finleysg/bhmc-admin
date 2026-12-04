@@ -76,7 +76,7 @@ Readiness is a shared diagnostic. It produces **findings**, each stating what is
 - Warnings can be dismissed per event, for example a deliberate early start for the season opener. A dismissal names the check and its subject (for example the fee type), so dismissing one fee's warning does not hide another's. Dismissals (`core.ReadinessDismissal`) and restores are audited.
 - **Readiness indicator:** the event header (every event page) and the events list show a dot computed from the findings, never stored: red for any blocking finding, yellow for warnings not dismissed, green for neither. It links to the findings page, where each finding links to the workspace tab that fixes it. It shows only while Ready to Open Registration applies: for events with registration, until registration opens (priority signup start, else signup start). It is Event Admin only; other admins see the pages without it.
 - Daily alert: email Event Admins when an event's signup opens within the configured lead time (default 7 days) and the event has findings that are not dismissed. Alert findings name the event; they carry no link because the API has no admin URL setting.
-- Golf Genius and document checks move to **Ready to Play** (slice 4).
+- Golf Genius and document checks belong to **Ready to Play** (slice 5).
 - Format errors in free-text notes are out of scope.
 
 ### 3. Season Roll-forward
@@ -122,21 +122,91 @@ Completion: next season can be created, configured, given slots, and confirmed R
 
 ## Before the Season Starts (April)
 
-### 5. Pre-event Preparation
+### 5. Pre-event Preparation (done)
 
-Golf Genius's API supports writing roster players and reading data (tee sheets, results). It provides no evidence of creating or cloning events, completing events, setting tee times, exporting files, removing players, or webhooks. The official v2 API reference is available only through Golf Genius support, so ask for it to confirm. Until then, those steps stay manual.
+The official Golf Genius v2 API reference (`docs/Golf Genius API v2.json`) was checked against the club's real events and a test event cloned from the weeknight template. It can create events, rounds, divisions, and pairing groups, and remove roster members. Most of that doesn't fit how the club works:
 
-- A checklist per event:
-  1. Create the event in Golf Genius (manual; treated as done once the event is linked to its Golf Genius ID)
-  2. Sync Event
-  3. Export Roster
-  4. Complete setup in Golf Genius (manual)
-  5. Import Tee Sheet
-  6. Post the tee sheet and flights (Golf Genius report files, uploaded as Event Documents)
-- System steps are marked done automatically from the integration log and documents. Manual steps are confirmed by hand, with instructions shown in the checklist.
-- **Changes since the last roster export:** show the count, list drops as "remove these in Golf Genius" (the API cannot remove players), and mark export and later steps as needing a rerun, including a stale tee sheet. These are warnings, never blockers, because last-minute changes are normal.
-- **Ready to Play** readiness: Golf Genius linked, roster exported, tee sheet imported, documents posted.
-- **Job progress reconnects:** a page that loses the progress stream re-attaches to the running job and shows its progress from the integration log. Add a run ID and a summary to integration-log entries so the CLI can return structured results. No job queue.
+- **Creating events:** the club clones events from Golf Genius templates, and the API can't clone. Cloning stays manual.
+- **Tournaments, flights, courses, and tees:** there is no API for them. Setup in Golf Genius stays manual.
+- **Pairing groups:** pushing groups from our slots lands players with no course or tee (the 27 holes need a rotation for each group and a tee for each player). They also don't appear until assigned a playing division, and they aren't sorted by course. That's more work than pairing in Golf Genius, so pairing stays there.
+- **Divisions:** sending a player's course as a division is ignored for template divisions.
+- **Flights** can't be read before play: flighted results are empty until scores exist. The flights reports stay downloads from Golf Genius.
+- **Used:** removing roster members, round and tournament reads, and the tee sheet read.
+
+**The operator's workflow.**
+
+- The evening registration closes: Sync Roster, finish setup in Golf Genius, Import Tee Sheet, then post Golf Genius's tee sheet and flights PDFs.
+- Late drops and skins sign-ups keep happening at bhmc.org.
+- Shortly before play: Sync Roster again, then create skins groups and adjust the tee sheet in Golf Genius. That pass happens only in Golf Genius.
+
+**Checklist and Ready to Play** (`GET /events/:id/preparation`; the admin's Pre-event Preparation page). Nothing is stored: each step's state is worked out from the event, the integration log, registrations, the imported pairings, and the documents.
+
+1. Create in Golf Genius and link it (clone from the template, then Sync Event)
+2. Sync Roster
+3. Finish setup in Golf Genius (done once the tee sheet is imported)
+4. Import Tee Sheet
+5. Post the tee sheet and flights
+
+- **Blocking findings:**
+  - not linked;
+  - roster never synced;
+  - Golf Genius writes failed in the last sync;
+  - tee sheet not imported;
+  - groups with no tee time;
+  - tee sheet not posted.
+- **Warnings** (dismissible, because late changes are normal):
+  - registration changes since the roster sync or the tee sheet import, counted as drops, moves or adds, and fee changes such as skins. A slot counts as new when its first payment was confirmed after the sync.
+  - players the import couldn't place, such as hand-entered guests;
+  - Golf Genius's tee sheet differs from the import, naming who moved, joined, or left. This check needs a live read of Golf Genius, so only the page runs it.
+  - a posted tee sheet older than the last import;
+  - no flights report;
+  - a round without tournaments.
+- **When it applies:** from registration opening through the last day of play, for weeknights, majors, and opens with a tee-time or shotgun start. Once registration opens, the event header shows Ready to Play.
+- **Daily alert:** blocking findings for events played within the "Ready to Play alert lead time" setting (default 1 day). Warnings stay on the page.
+- **Known gap:** imported pairings drive the scoring banner's links. A player moved to another group before play links to his old group until the tee sheet is imported again. The live comparison calls this out.
+
+**Sync Roster** replaces Export Roster (still logged as "Export Roster"). It is previewed before anything is written.
+
+- **Matching and plan:**
+  - The plan matches each registered player to a Golf Genius member by player id (`bhmc_player_id`), then slot id, then GHIN. Each player then gets one of: add, update (naming the changed fields), unchanged, or remove.
+  - Matching by player keeps a player who moved slots on Golf Genius's tee sheet.
+  - Removing a member also takes him off that tee sheet.
+- **Applying:**
+  - Apply takes the preview's plan id, and is refused if anything changed since.
+  - Writes go one at a time, because concurrent writes duplicated or dropped custom fields.
+  - Unchanged players get no call, so a rerun with no changes writes nothing.
+- **Failures:**
+  - Nothing is written when Golf Genius's roster can't be read.
+  - Creates retry only on a 429, because a create that timed out may have happened.
+- The sync corrects slots' Golf Genius member ids, so a move or swap can't credit results to the wrong player.
+
+**Jobs** (roster sync and the imports) run in the background.
+
+- Starting one returns a run id. Its integration log row (`run_id`, `status`, `progress`, `finished_at`; migration `0023`) is written as running, kept current, and finished as complete or error.
+- The admin follows a run by reading its row, and picks it back up after a reload.
+- Rows left running by a restart are marked interrupted.
+- One job runs per event.
+- The admin, MCP, and the CLI start jobs through `GolfGeniusJobsService`.
+
+**Documents** go to the Document Library, published (see [ADR 0007's amendment](adr/0007-document-library.md)).
+
+- Event Admins drop Golf Genius's PDFs on the checklist, without the Board role.
+- Each file is filed under Events / &lt;season&gt; / &lt;MM-DD event&gt;. Its type and public title come from its name. The same name again adds a version.
+- The public event page lists them, through a route that redirects to a short-lived signed link. The bucket stays private.
+- Published files show a "Public" badge in the library.
+
+**Agents:**
+
+- **MCP:** `get_event_preparation`, `sync_golf_genius_event`, `sync_golf_genius_roster` (the dry run returns the plan id; apply needs it), `import_golf_genius_tee_sheet`, and `get_golf_genius_run`.
+- **CLI:** `bhmc prep`, `gg sync-event`, `gg roster`, `gg teesheet`, `gg run [--wait]`, and `documents post <eventId> <files or folder>`.
+
+**Deployment:**
+
+- Run migrations `0023` and `0024` before the API.
+- Set `PUBLIC_SITE_URL` (the public site as a browser reaches it) on the admin.
+- `GOLF_GENIUS_CONCURRENCY_LIMIT` is no longer read.
+
+**Left for slice 6:** the Golf Genius page's "Setup Tasks" phase duplicates the checklist, so it is removed when that page is rebuilt for closeout.
 
 ### 6. Results and Closeout
 
@@ -218,4 +288,3 @@ Not part of this plan. Before retiring Django, verify that:
 
 - Finance discrepancies and expected numbers from the treasurer (Step 0).
 - Results report before-and-after examples (slice 6).
-- The official Golf Genius v2 API reference, requested from Golf Genius support (slice 5).
