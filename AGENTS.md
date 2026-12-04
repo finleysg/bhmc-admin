@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Golf tournament management system for Bunker Hills Men's Club (BHMC). This monorepo contains the admin API, admin web dashboard, public-facing Next.js site (bhmc.org), the `bhmc` admin CLI (`apps/cli`), and an MCP server on the API for agents (`apps/api/src/mcp`). It complements a separate Django backend (data.bhmc.org) that owns the database schema.
+Golf tournament management system for Bunker Hills Men's Club (BHMC). This monorepo contains the admin API, admin web dashboard, public-facing Next.js site (bhmc.org), the `bhmc` admin CLI (`apps/cli`), and an MCP server on the API for agents (`apps/api/src/mcp`). It complements a separate Django backend (backend.bhmc.org) that owns the database schema.
 
 ## Code Style
 
@@ -10,7 +10,7 @@ This project uses TypeScript with strict mode. Always handle possibly-undefined 
 
 ## Data
 
-- The Django backend at data.bhmc.org is the source of truth for data. The NestJS API reads/writes the same MySQL database using Drizzle ORM (schema defined externally — no migrations in this repo).
+- The Django backend at backend.bhmc.org is the source of truth for data. The NestJS API reads/writes the same MySQL database using Drizzle ORM (schema defined externally — no migrations in this repo).
 
 ## Build & Development
 
