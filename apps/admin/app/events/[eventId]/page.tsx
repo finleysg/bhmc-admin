@@ -25,6 +25,13 @@ export default async function EventHubPage({ params }: { params: Promise<{ event
 				/>
 
 				<LinkCard
+					title="Pre-event Preparation"
+					description="Golf Genius roster and tee sheet, and posting the tee sheet and flights."
+					href={`/events/${eventId}/preparation`}
+					icon={"⛳"}
+				/>
+
+				<LinkCard
 					title="Player Management"
 					description="Manage player change requests (add, move, drop, etc)."
 					href={`/events/${eventId}/players`}

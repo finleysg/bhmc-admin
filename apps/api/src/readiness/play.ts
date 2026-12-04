@@ -220,7 +220,8 @@ export function preparationSteps(s: PlaySnapshot): PreparationStep[] {
 		{
 			key: "documents",
 			title: "Post the tee sheet and flights",
-			kind: "manual",
+			// Downloaded from Golf Genius, but posted here.
+			kind: "system",
 			state: !s.documents.teeSheetAt ? "todo" : "done",
 			doneAt: s.documents.teeSheetAt,
 			detail: s.documents.teeSheetAt

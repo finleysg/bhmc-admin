@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm"
 
+import { clubWallClock } from "@repo/domain/functions"
 import type { EventPreparation } from "@repo/domain/types"
 
 import {
@@ -288,7 +289,8 @@ describe("pre-event preparation", () => {
 	})
 
 	it("emails Event Admins about blocking findings for events played within the lead time", async () => {
-		const tomorrow = new Date(Date.now() + 24 * HOUR).toISOString().slice(0, 10)
+		// Tomorrow on the club's calendar (a UTC date runs a day ahead in the evening).
+		const tomorrow = clubWallClock(new Date(Date.now() + 24 * HOUR).toISOString()).date
 		const soon = await createEvent({
 			name: "Tomorrow's Weeknight",
 			ggId: "9001",
