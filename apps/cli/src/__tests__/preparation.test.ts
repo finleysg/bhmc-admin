@@ -65,16 +65,14 @@ describe("pre-event preparation commands", () => {
 
 	it("imports the tee sheet and waits for the job when asked", async () => {
 		const runId = "22222222-2222-4222-8222-222222222222"
-		fetchMock
-			.mockReturnValueOnce(respond(201, { runId }))
-			.mockReturnValueOnce(
-				respond(200, {
-					runId,
-					actionName: "Import Teesheet",
-					status: "complete",
-					details: '{"created":8}',
-				}),
-			)
+		fetchMock.mockReturnValueOnce(respond(201, { runId })).mockReturnValueOnce(
+			respond(200, {
+				runId,
+				actionName: "Import Teesheet",
+				status: "complete",
+				details: '{"created":8}',
+			}),
+		)
 
 		const result = await ggTeesheet(ctx, "721", { apply: true, wait: true })
 

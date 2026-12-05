@@ -47,11 +47,10 @@ export default async function EventHubPage({ params }: { params: Promise<{ event
 				/>
 
 				<LinkCard
-					title="Golf Genius Integration"
-					description="Sync and integrate with Golf Genius."
-					href={`/events/${eventId}/golf-genius`}
-					disabled={false}
-					icon={"🧠"}
+					title="Results and Closeout"
+					description="Import scores, points, results, low scores, and champions, then close the event."
+					href={`/events/${eventId}/closeout`}
+					icon={"🏆"}
 				/>
 
 				<LinkCard

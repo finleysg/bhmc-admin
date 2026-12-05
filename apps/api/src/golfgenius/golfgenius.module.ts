@@ -58,6 +58,6 @@ import { TeesheetImportService } from "./services/teesheet-import.service"
 		TeesheetImportService,
 		GolfGeniusJobsService,
 	],
-	exports: [ApiClient, GolfGeniusJobsService, RosterExportService],
+	exports: [ApiClient, GolfGeniusJobsService, IntegrationLogRepository, RosterExportService],
 })
 export class GolfgeniusModule {}

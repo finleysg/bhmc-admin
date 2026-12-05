@@ -65,8 +65,8 @@ function generateBreadcrumbs(pathname: string): BreadcrumbItem[] {
 				} else if (/^[A-Z0-9]{1,6}$/.test(segment) && segments[i - 1] === "documents") {
 					// A club document code's detail page.
 					label = "Details"
-				} else if (segment === "golf-genius") {
-					label = "Golf Genius Integration"
+				} else if (segment === "closeout") {
+					label = "Results and Closeout"
 				} else if (segment === "reports") {
 					label = "Reports"
 				} else if (segment === "players") {

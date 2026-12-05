@@ -7,8 +7,9 @@ import type { IntegrationLog, RosterSyncPreview } from "@repo/domain/types"
 import type { FormState } from "@/lib/form-state"
 import { apiRequest } from "@/lib/server-api"
 
-/** The Golf Genius jobs the checklist starts; their progress is read from the run. */
-export type PreparationJob = "export-roster" | "import-teesheet"
+/** The Golf Genius jobs the checklists start; their progress is read from the run. */
+export type GolfGeniusJob =
+	"export-roster" | "import-teesheet" | "import-scores" | "import-points" | "import-results"
 
 type Result<T> = { ok: true; data: T } | { ok: false; message: string }
 
@@ -35,7 +36,7 @@ export async function previewRosterSync(eventId: number): Promise<Result<RosterS
 /** Starts a job and returns its run id (roster sync applies the previewed plan). */
 export async function startJob(
 	eventId: number,
-	job: PreparationJob,
+	job: GolfGeniusJob,
 	planId?: string,
 ): Promise<Result<string>> {
 	const result = await apiRequest<{ runId: string }>(

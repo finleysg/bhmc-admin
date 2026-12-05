@@ -14,7 +14,6 @@ import {
 
 import { EventAdmin } from "../auth"
 
-import { EventsService } from "../events/events.service"
 import { LogIntegrationInterceptor } from "./interceptors/log-integration.interceptor"
 import { ImportChampionsService } from "./services/import-champions.service"
 import { IntegrationLogRepository } from "./integration-log.repository"
@@ -34,7 +33,6 @@ export class GolfgeniusController {
 		@Inject(ImportChampionsService) private readonly champions: ImportChampionsService,
 		@Inject(LowScoresImportService) private readonly lowScoresImport: LowScoresImportService,
 		@Inject(IntegrationLogRepository) private readonly integrationLog: IntegrationLogRepository,
-		@Inject(EventsService) private readonly events: EventsService,
 		@Inject(GolfGeniusJobsService) private readonly jobs: GolfGeniusJobsService,
 	) {}
 
@@ -53,12 +51,6 @@ export class GolfgeniusController {
 	@Post("/events/:id/sync-event")
 	async syncEvent(@Param("id", ParseIntPipe) eventId: number) {
 		return this.jobs.syncEvent(eventId)
-	}
-
-	@Post("events/:eventId/close-event")
-	@UseInterceptors(LogIntegrationInterceptor)
-	async closeEvent(@Param("eventId", ParseIntPipe) eventId: number) {
-		return this.events.closeEvent(eventId)
 	}
 
 	@Post("events/:eventId/import-low-scores")

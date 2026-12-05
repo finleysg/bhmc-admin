@@ -14,7 +14,7 @@ import {
 } from "@repo/domain/types"
 
 import { CoursesService } from "../courses"
-import { DrizzleService, player, toDbString, tournament, tournamentResult } from "../database"
+import { DrizzleService, player, tournament, tournamentResult } from "../database"
 import {
 	mapPreparedPointsToTournamentPointsInsert,
 	mapPreparedResultsToTournamentResultInsert,
@@ -121,26 +121,6 @@ export class EventsService {
 			.orderBy(tournamentResult.flight)
 
 		return results.map((row) => toTournamentResults(row.result, toPlayer(row.player)))
-	}
-
-	async closeEvent(eventId: number) {
-		const tournaments = await this.repository.findTournamentsByEventId(eventId)
-		if (tournaments.length === 0) {
-			throw new Error("Cannot close event: No tournaments found")
-		}
-
-		const tournamentIds = tournaments.map((t) => t.id)
-		const now = toDbString(new Date())
-
-		await this.drizzle.db
-			.update(tournamentResult)
-			.set({
-				payoutStatus: "Confirmed",
-				payoutDate: now,
-			})
-			.where(inArray(tournamentResult.tournamentId, tournamentIds))
-
-		return { success: true }
 	}
 
 	async getPayoutSummary(eventId: number, payoutType: string): Promise<PayoutSummary[]> {

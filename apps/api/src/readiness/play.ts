@@ -106,7 +106,9 @@ function lastDay(e: PlaySnapshot["event"]): string {
 }
 
 /** Events played in Golf Genius: weeknights, majors, and opens with a tee-time or shotgun start. */
-export function playedInGolfGenius(e: PlaySnapshot["event"]): boolean {
+export function playedInGolfGenius(
+	e: Pick<PlaySnapshot["event"], "eventType" | "startType">,
+): boolean {
 	const types: string[] = [
 		EventTypeChoices.WEEKNIGHT,
 		EventTypeChoices.WEEKEND_MAJOR,

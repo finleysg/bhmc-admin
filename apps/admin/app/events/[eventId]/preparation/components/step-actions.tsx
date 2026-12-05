@@ -15,7 +15,7 @@ import {
 	DialogTitle,
 } from "@/components/shadcn/dialog"
 
-import { previewRosterSync, readRun, startJob, syncEvent, type PreparationJob } from "../actions"
+import { previewRosterSync, readRun, startJob, syncEvent, type GolfGeniusJob } from "../actions"
 
 const POLL_MS = 1500
 
@@ -224,7 +224,7 @@ export function JobButton({
 	activeRunId,
 }: {
 	eventId: number
-	job: PreparationJob
+	job: GolfGeniusJob
 	label: string
 	activeRunId: string | null
 }) {

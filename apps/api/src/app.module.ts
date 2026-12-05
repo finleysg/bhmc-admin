@@ -21,6 +21,7 @@ import { OAuthModule } from "./oauth"
 import { PhotosModule } from "./photos"
 import { PostHogModule } from "./posthog"
 import { ReadinessModule } from "./readiness"
+import { CloseoutModule } from "./closeout"
 import { RecordsModule } from "./records"
 import { RegistrationModule } from "./registration/registration.module"
 import { ReportsModule } from "./reports/reports.module"
@@ -48,6 +49,7 @@ import { StripeModule } from "./stripe/stripe.module"
 		OAuthModule,
 		PhotosModule,
 		ReadinessModule,
+		CloseoutModule,
 		RecordsModule,
 		RegistrationModule,
 		ReportsModule,

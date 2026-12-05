@@ -15,7 +15,7 @@ function getTitle(pathname: string): string {
 		if (segments.length === 1) return "Event Administration"
 		if (segments.length >= 3) {
 			const subpage = segments[2]
-			if (subpage === "golf-genius") return "Golf Genius Integration"
+			if (subpage === "closeout") return "Results and Closeout"
 			if (subpage === "reports") {
 				if (segments.length >= 4 && segments[3] === "payments") return "Payment Report"
 				return "Event Reports"

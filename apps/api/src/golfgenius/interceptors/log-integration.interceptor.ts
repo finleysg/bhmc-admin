@@ -86,8 +86,6 @@ export class LogIntegrationInterceptor implements NestInterceptor {
 			return "Import Low Scores"
 		} else if (url.includes("/events/") && url.includes("/import-champions")) {
 			return "Import Champions"
-		} else if (url.includes("/events/") && url.includes("/close")) {
-			return "Close Event"
 		} else {
 			this.logger.warn(`Unknown integration action for URL: ${url}`)
 			return "Close Event" // fallback
