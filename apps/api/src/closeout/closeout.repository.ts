@@ -284,6 +284,7 @@ export class CloseoutRepository {
 					score: tournamentResult.score,
 					amount: tournamentResult.amount,
 					summary: tournamentResult.summary,
+					teamId: tournamentResult.teamId,
 					firstName: player.firstName,
 					lastName: player.lastName,
 				})
@@ -294,6 +295,8 @@ export class CloseoutRepository {
 				.orderBy(
 					asc(tournamentResult.flight),
 					asc(tournamentResult.position),
+					// Teammates together, even when teams tie on position.
+					asc(tournamentResult.teamId),
 					asc(tournamentResult.summary),
 				),
 		])
@@ -320,6 +323,7 @@ export class CloseoutRepository {
 						score: r.score,
 						amount: Number(r.amount),
 						summary: r.summary,
+						teamId: r.teamId,
 					})),
 			})),
 		}

@@ -12,6 +12,8 @@ export interface PdfResultRow {
 	amount: number
 	/** Skins: what was won ("Birdie on 4"). */
 	summary: string | null
+	/** Team events: the team (Golf Genius's id) the player played on. */
+	teamId: string | null
 }
 
 export interface PdfTournament {
@@ -99,17 +101,17 @@ function pairUp(tournaments: PdfTournament[], course: string): TournamentPair[] 
 }
 
 /**
- * Lays out an individual weeknight's results a course at a time: its scoring tournaments and its
+ * Lays out a weeknight's results a course at a time: its scoring tournaments and its
  * skins (gross beside net), then its proxies. Returns why not when the event doesn't follow that
- * pattern (team events, majors flighted by flight), whose results PDFs stay manual.
+ * pattern (scrambles and shambles, majors flighted by flight), whose results PDFs stay manual.
  */
 export function resultsPdfLayout(input: ResultsPdfInput): ResultsPdfLayout | { reason: string } {
 	const { event, courses } = input
 	if (event.eventType !== EventTypeChoices.WEEKNIGHT) {
 		return { reason: "Results PDFs are made for weeknight events only." }
 	}
-	if ((event.teamSize ?? 1) > 1 || isScrambleOrShamble(event.name)) {
-		return { reason: "Results PDFs are made for individual events only." }
+	if (isScrambleOrShamble(event.name)) {
+		return { reason: "Results PDFs aren't made for scrambles and shambles." }
 	}
 	if (courses.length === 0) return { reason: "The event has no courses." }
 
@@ -200,36 +202,50 @@ function band(title: string, fill: string): TableCell {
 	return { text: title, bold: true, fillColor: fill }
 }
 
-/** A scoring table: the flight on its first row only, with a gap before each new flight. */
+/**
+ * A scoring table: the flight on its first row only, with a gap before each new flight, and in
+ * team events before each new team. Without flights (most team events) there's no Flight column.
+ */
 function scoringTable(t: PdfTournament | null, fill: string): Content {
 	if (!t) return { text: "" }
-	const head: TableCell[] = ["Flight", "Pos", "Player", "Score", "Amount"].map((h, i) => ({
+	const flights = t.rows.some((r) => r.flight)
+	const columns = [...(flights ? ["Flight"] : []), "Pos", "Player", "Score", "Amount"]
+	const head: TableCell[] = columns.map((h) => ({
 		text: h,
 		bold: true,
-		alignment: i === 1 || i >= 3 ? "right" : "left",
+		alignment: h === "Flight" || h === "Player" ? "left" : "right",
 	}))
 	const body: TableCell[][] = [head]
-	let flight: string | null | undefined
+	let previous: PdfResultRow | undefined
 	for (const r of t.rows) {
-		const first = r.flight !== flight
-		const gap = first && flight !== undefined ? FLIGHT_GAP : 0
-		flight = r.flight
+		const newFlight = previous === undefined || r.flight !== previous.flight
+		const newTeam = previous !== undefined && r.teamId !== null && r.teamId !== previous.teamId
+		const gap = previous !== undefined && (newFlight || newTeam) ? FLIGHT_GAP : 0
+		previous = r
 		const margin: [number, number, number, number] = [0, gap, 0, 0]
 		body.push([
-			{ text: first ? (r.flight ?? "") : "", margin },
+			...(flights ? [{ text: newFlight ? (r.flight ?? "") : "", margin }] : []),
 			{ text: String(r.position), alignment: "right", margin },
 			{ text: r.playerName, margin },
 			{ text: r.score == null ? "" : String(r.score), alignment: "right", margin },
 			{ text: money(r.amount), alignment: "right", margin },
 		])
 	}
-	if (t.rows.length === 0)
-		body.push([{ text: "No results", colSpan: 5, italics: true }, "", "", "", ""])
+	if (t.rows.length === 0) {
+		body.push([
+			{ text: "No results", colSpan: columns.length, italics: true },
+			...columns.slice(1).map(() => ""),
+		])
+	}
 	return {
 		stack: [
 			{ table: { widths: ["*"], body: [[band(t.name, fill)]] }, layout: "noBorders" },
 			{
-				table: { headerRows: 1, widths: [42, 20, "*", 28, 40], body },
+				table: {
+					headerRows: 1,
+					widths: [...(flights ? [42] : []), 20, "*", 28, 40],
+					body,
+				},
 				layout: "noBorders",
 			},
 		],

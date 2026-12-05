@@ -94,7 +94,7 @@ export function closeoutTools({
 			name: "post_results_pdf",
 			title: "Post the results PDF",
 			description:
-				"Makes an individual weeknight's results PDF from its imported results (a page per course: stroke results gross beside net with flights apart, skins, and proxies) and posts it on the event page as its Results document, filed in the document library. Posting again adds a new version. Other events (majors, team events) have their results posted by hand. The dry run lists what each course's page would show, or why the event's PDF isn't made here. Import results first." +
+				"Makes a weeknight's results PDF (individual or team) from its imported results (a page per course: stroke results gross beside net with flights and teams apart, skins, and proxies) and posts it on the event page as its Results document, filed in the document library. Posting again adds a new version. Other events (majors, scrambles, shambles) have their results posted by hand. The dry run lists what each course's page would show, or why the event's PDF isn't made here. Import results first." +
 				APPLY_NOTE,
 			roles: ["event-admin"],
 			annotations: WRITE,

@@ -28,7 +28,7 @@ export interface ResultsPdf {
 }
 
 /**
- * The results PDF for an individual weeknight, made from its imported results: a page per
+ * The results PDF for a weeknight (individual or team), made from its imported results: a page per
  * course. Posting files it in the library under the event as its Results document, published;
  * posting again adds a new version.
  */

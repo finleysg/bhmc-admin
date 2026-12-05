@@ -99,7 +99,7 @@ export function champions(ctx: CommandContext, options: { season?: string; event
 }
 
 /**
- * The results PDF (a page per course, for individual weeknights). The dry run makes it, and with
+ * The results PDF (a page per course, for weeknights). The dry run makes it, and with
  * --out saves it to look at; --apply posts it on the event page as its Results document.
  */
 export async function resultsPdf(

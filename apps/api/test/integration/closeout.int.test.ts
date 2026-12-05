@@ -319,7 +319,7 @@ describe("results and closeout", () => {
 	})
 
 	describe("results PDF", () => {
-		/** An individual weeknight on the East course, with a result to show. */
+		/** A weeknight on the East course, with a result to show. */
 		async function individualWeeknight() {
 			const { evt, tournamentId } = await playedWeeknight()
 			await testDb().update(course).set({ name: "East" }).where(eq(course.id, evt.courseId))

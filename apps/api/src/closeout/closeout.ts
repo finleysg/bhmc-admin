@@ -35,7 +35,7 @@ export interface CloseoutSnapshot {
 	/** When the event's Results document was last posted (ISO), if it has been. */
 	resultsPostedAt: string | null
 	/**
-	 * Whether the results PDF is made here (individual weeknights); other events' results are
+	 * Whether the results PDF is made here (weeknights other than scrambles and shambles); other events' results are
 	 * posted by hand, so the checklist leaves the step out.
 	 */
 	resultsPdf: boolean

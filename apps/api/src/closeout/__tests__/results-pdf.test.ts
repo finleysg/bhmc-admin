@@ -20,6 +20,7 @@ const row = (overrides: Partial<PdfResultRow> = {}): PdfResultRow => ({
 	score: 36,
 	amount: 41,
 	summary: null,
+	teamId: null,
 	...overrides,
 })
 
@@ -115,8 +116,7 @@ describe("resultsPdfLayout", () => {
 
 	it.each([
 		["a major", { eventType: "W" }, /weeknight/],
-		["a team event", { teamSize: 2 }, /individual/],
-		["a scramble", { name: "4 Man Scramble" }, /individual/],
+		["a scramble", { name: "4 Man Scramble" }, /scrambles/],
 	])("doesn't make one for %s", (_, event, reason) => {
 		const layout = resultsPdfLayout(weeknight({ event: { ...weeknight().event, ...event } }))
 		expect(layout).toEqual({ reason: expect.stringMatching(reason) as string })
@@ -201,5 +201,50 @@ describe("proxies", () => {
 		const [, row] = proxies.columns[0].table.body as { text?: string; colSpan?: number }[][]
 		expect(row[0]).toEqual({ text: "3 East Proxy", colSpan: 2 })
 		expect(row[2]).toBe("Pat Smith")
+	})
+})
+
+describe("team events", () => {
+	const team = (position: number, teamId: string, playerName: string) =>
+		row({ flight: null, position, teamId, playerName })
+
+	function teamRows(rows: PdfResultRow[]) {
+		const layout = laidOut(
+			weeknight({
+				event: { ...weeknight().event, name: "2 Man Best Ball", teamSize: 2 },
+				courses: ["East"],
+				tournaments: [t("Gross 2-Man Best Ball - East", "stroke", false, rows)],
+			}),
+		)
+		const page = (resultsPdfDocument(layout).content as ContentStack[])[0]
+		const pair = page.stack[2] as { columns: ContentStack[] }
+		return (pair.columns[0].stack[1] as ContentTable).table
+	}
+
+	it("has no Flight column when no result has a flight", () => {
+		const table = teamRows([team(1, "a", "TJ Tosel"), team(1, "a", "Todd Fenwick")])
+		expect((table.body[0] as { text: string }[]).map((c) => c.text)).toEqual([
+			"Pos",
+			"Player",
+			"Score",
+			"Amount",
+		])
+		expect(table.widths).toHaveLength(4)
+	})
+
+	it("leaves a gap before each new team", () => {
+		const table = teamRows([
+			team(1, "a", "TJ Tosel"),
+			team(1, "a", "Todd Fenwick"),
+			team(2, "b", "Avery Lehman"),
+			team(2, "b", "Travis Hess"),
+		])
+		const rows = table.body.slice(1) as { text: string; margin: number[] }[][]
+		expect(rows.map((r) => [r[1].text, r[1].margin[1]])).toEqual([
+			["TJ Tosel", 0],
+			["Todd Fenwick", 0],
+			["Avery Lehman", 6],
+			["Travis Hess", 0],
+		])
 	})
 })

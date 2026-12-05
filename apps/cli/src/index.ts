@@ -833,7 +833,7 @@ program
 program
 	.command("results-pdf <eventId>")
 	.description(
-		"Make the results PDF (individual weeknights): --out saves it to look at; --apply posts it on the event page",
+		"Make the results PDF (weeknights): --out saves it to look at; --apply posts it on the event page",
 	)
 	.option("--out <file>", "save the PDF here")
 	.option("--apply", "post it")
