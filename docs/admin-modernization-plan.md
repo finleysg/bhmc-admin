@@ -48,7 +48,7 @@ Returning-member season registration opens in mid-January, so the Season Registr
 - **New event, copy from event (pull):** a new event starts blank, or "Copy from event" fills the new event form from an existing event chosen in a modal (defaulting to the current season). Its settings come over as they are, except the Golf Genius ID, portal and external URLs, and status (Scheduled); the season stays the one chosen on the events list. If an event date was entered first, the signup, priority, and payments-end dates move with it at the same club time; otherwise they start blank. Creating the event copies the source's courses, event fees, sessions, and session fees in the same transaction. This replaces Django's push-model Copy Event.
 - Registration slots are explicit operations, never delete-and-recreate: create (only for an event with none), append a tee time, delete an empty group, and disable or re-enable a group. Create and delete are refused once registration opens (priority signup start, or signup start); append and disable are allowed during registration. Generated slots are all Available: the starter gap comes from the tee time calculator, not unavailable slots. The Slots tab shows a read-only tee sheet per course.
 - **Locked down in Django:** the Event and Event Session admin screens (with their fees, courses, sessions, and fee overrides) are read-only, and the Django event API is read-only for create, update, and delete; its slot creation, tee-time append, and copy actions are removed. The photo tag (`default_tag`) moved to the workspace's Links tab. Fee types stay editable in Django until slice 9. Registration slots are read-only in Django since the Registration Inspector (slice 4).
-- **Changes after registration opens** (priority signup start, else signup start) need an override: the API refuses them with a 409 listing what changed, and the admin offers "Save anyway". Overridden writes are audited as `<operation>.override`. Locked: how registration works (event type, season, registration type, whether players choose, start type, group and team sizes, signup group sizes, GHIN and age rules), the signup start and priority signup start, players' start times (event date, start time, tee time splits, starter gap), signup end or payments end moved into the past or removed, and every fee add, edit, or delete. Name, notes, links, status, photo tag, and a signup end or payments end that stays in the future are free. Slot rules are unchanged. Locking everything after an event is closed waits for closeout (slice 6).
+- **Changes after registration opens** (priority signup start, else signup start) need an override: the API refuses them with a 409 listing what changed, and the admin offers "Save anyway". Overridden writes are audited as `<operation>.override`. Locked: how registration works (event type, season, registration type, whether players choose, start type, group and team sizes, signup group sizes, GHIN and age rules), the signup start and priority signup start, players' start times (event date, start time, tee time splits, starter gap), signup end or payments end moved into the past or removed, and every fee add, edit, or delete. Name, notes, links, status, photo tag, and a signup end or payments end that stays in the future are free. Slot rules are unchanged. Locking everything after an event is closed was deferred in slice 6.
 - **Public site cache:** after any successful write to an event, its sessions, or its slots, the API clears the public site's cached events (tag `events`) and the event's open spots (`event-slots-<id>`) through the public site's `/api/revalidate`, using `PUBLIC_NEXT_URL`. It is best effort: a failure is logged, and the public cache still expires on its own within 5 minutes.
 - Every write is transactional and audited. This fixes the defects in the Django code it replaces:
   - slot recreation deletes before it creates, outside a transaction
@@ -206,19 +206,39 @@ The official Golf Genius v2 API reference (`docs/Golf Genius API v2.json`) was c
 - Public links on the admin use `PUBLIC_NEXT_URL` (already the public address in production); locally `NEXT_PUBLIC_SITE_URL` overrides the Docker-internal one.
 - `GOLF_GENIUS_CONCURRENCY_LIMIT` is no longer read.
 
-**Left for slice 6:** the Golf Genius page's "Setup Tasks" phase duplicates the checklist, so it is removed when that page is rebuilt for closeout.
+The Golf Genius page, whose "Setup Tasks" phase duplicated the checklist, was replaced by the Results and Closeout page in slice 6.
 
-### 6. Results and Closeout
+### 6. Results and Closeout (in progress; the results PDF is left)
 
-- The closeout checklist shows only the imports that apply, derived from event and tournament data:
-  - **Import Scores and Import Low Scores:** weeknight events except scrambles and shambles. Determine which data field identifies a scramble or shamble during this slice.
-  - **Import Points:** events that award points.
-  - **Import Results and Import Champions:** every event.
-- Each step is marked done from the integration log, and reruns after a result changes are supported.
-- The **challenge period** is advisory. Closing an event has no codified prerequisite guards.
-- **Alert:** results not confirmed, meaning results were imported but the event was not closed within the configured number of days. Recipients are set in Settings.
-- **Results PDF:** generate a compact, readable PDF directly from results for events that follow the regular pattern, with no manual reformatting, and upload it as an event document. The two club championships stay manual. Examples will be provided when the slice starts.
-- Edit and delete low scores and champions in the admin, recorded in the audit history. A later import reports a conflict instead of silently overwriting a manual correction. This is low priority, because the bug that caused most corrections (incomplete rounds treated as low scores) is fixed.
+Wrong results are fixed at the source: corrected in Golf Genius and imported again, or fixed in our code when an import has a bug. There are no screens or tools to edit imported results, points, low scores, or champions. They are checked through the admin's reports and through agents.
+
+**Checklist** (`GET /events/:id/closeout`; the admin's Results and Closeout page, which replaced the Golf Genius Integration page). Nothing is stored: each step is worked out from the event, its tournaments, the integration log, and its results.
+
+1. Import Scores: weeknights, except scrambles and shambles. No event field marks those; the name does ("4 Man Scramble", "3 of 5 Shamble").
+2. Import Points: events with a points tournament.
+3. Import Results: every event.
+4. Import Low Scores: as Import Scores.
+5. Import Champions: every event.
+6. Close Event.
+
+- Each step is done from its last completed run, judged by when the run finished (jobs log a start and a finish). It goes out of date when something it depends on was imported again: low scores after scores, champions after results, and the close when results are pending again. Imports can be run again at any time.
+- Each step shows the errors its last run recorded (tournaments or players it couldn't import), and a failure since.
+- Closeout applies from the first day of play, for events played in Golf Genius.
+- Import Low Scores and Import Champions are logged by `GolfGeniusJobsService`, like Sync Event, so the admin, MCP, and the CLI log them the same way.
+
+**Close Event** (`POST /events/:id/close`) makes the results final: the event's Pending payouts become Confirmed. Payouts already Confirmed or Paid are left alone (closing used to set every result to Confirmed, so closing again turned Paid back into Confirmed). It runs in one transaction, is audited as `event.close`, and is logged whether it works or not. Closing again after results are imported again confirms only the new ones. The challenge period is advisory: closing has no prerequisite guards.
+
+**Alert: Results not closed.** Results were last imported more than the "Results not closed alert" setting's days ago (default 3) and the event isn't closed, or results were imported again after it was closed. It goes to the "Results not closed alert recipients" setting, a list of email addresses; when the list is empty, to Event Admins. Settings gained an email-list type for alert recipients.
+
+**Agents:**
+
+- **MCP:** `get_event_closeout`, `import_golf_genius_results` (scores, points, and results start jobs followed with `get_golf_genius_run`; low scores and champions run at once), `close_event` (the dry run says how many results it would confirm), and for checking the data: `get_event_results`, `get_event_points`, `list_low_scores`, and `list_champions`.
+- **CLI:** `bhmc closeout`, `gg import <eventId> <import>`, `close`, `results`, `points`, `low-scores`, and `champions`.
+- `GET /seasons/:season/low-scores` and `GET /champions?season=&eventId=` back the CLI's lists.
+
+**Locked down in Django:** the champion, low score, tournament result, and tournament points endpoints and admin screens are read-only. The public site still reads them from Django.
+
+**Still to do: Results PDF.** Generate a compact, readable PDF directly from results for events that follow the regular pattern, with no manual reformatting, and upload it as an event document. The two club championships stay manual. Examples will be provided.
 
 ## Then
 
@@ -250,7 +270,7 @@ Delivered in four phases, all built to [ADR 0008](adr/0008-admin-lists-paged-rec
 - **Contact messages** are read in the admin (`/club/contact-messages`). The public contact form still posts to Django's `POST /contact/`, which saves the message and emails the officers.
 - **Locked down in Django:** these endpoints are read-only and their Django admin screens show records without allowing changes. The public site still reads them from Django.
 - The page content editor keeps markdown tables (the course combination pages).
-- **Still open:** Django's major champion, low score, and tournament result endpoints accept writes from any signed-in member; they belong with slice 6.
+- Django's major champion, low score, and tournament result endpoints were locked down in slice 6.
 
 ### Document Library (club slice)
 

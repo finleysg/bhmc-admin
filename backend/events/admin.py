@@ -432,7 +432,7 @@ class TournamentAdmin(admin.ModelAdmin):
         return obj.format
 
 
-class TournamentResultAdmin(admin.ModelAdmin):
+class TournamentResultAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
     fields = [
         "tournament",
         "flight",
@@ -534,7 +534,7 @@ class PointsTournamentByEventFilter(SimpleListFilter):
         return queryset
 
 
-class TournamentPointsAdmin(admin.ModelAdmin):
+class TournamentPointsAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
     fields = [
         "tournament",
         "player",

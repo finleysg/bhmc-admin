@@ -17,7 +17,7 @@ class BoardMemberAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
     ]
 
 
-class MajorChampionAdmin(admin.ModelAdmin):
+class MajorChampionAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
     fields = [
         "season",
         "event",
@@ -40,7 +40,7 @@ class MajorChampionAdmin(admin.ModelAdmin):
     list_filter = ("season", "event_name")
 
 
-class LowScoreAdmin(admin.ModelAdmin):
+class LowScoreAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
     fields = [
         "season",
         "course_name",

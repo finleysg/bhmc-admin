@@ -41,7 +41,9 @@ class BoardMemberViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = BoardMember.objects.all()
 
 
-class MajorChampionViewSet(viewsets.ModelViewSet):
+class MajorChampionViewSet(viewsets.ReadOnlyModelViewSet):
+    """Read only: champions are written by Import Champions in the NestJS API."""
+
     serializer_class = MajorChampionSerializer
 
     def get_queryset(self):
@@ -61,7 +63,9 @@ class MajorChampionViewSet(viewsets.ModelViewSet):
         return queryset
 
 
-class LowScoreViewSet(viewsets.ModelViewSet):
+class LowScoreViewSet(viewsets.ReadOnlyModelViewSet):
+    """Read only: low scores are written by Import Low Scores in the NestJS API."""
+
     serializer_class = LowScoreSerializer
 
     def get_queryset(self):

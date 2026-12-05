@@ -257,7 +257,9 @@ class FeeTypeViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = FeeTypeSerializer
 
 
-class TournamentResultViewSet(viewsets.ModelViewSet):
+class TournamentResultViewSet(viewsets.ReadOnlyModelViewSet):
+    """Read only: results are written by Import Results in the NestJS API."""
+
     queryset = TournamentResult.objects.all()
     serializer_class = TournamentResultSerializer
 
@@ -284,7 +286,9 @@ class TournamentResultViewSet(viewsets.ModelViewSet):
         return queryset
 
 
-class TournamentPointsViewSet(viewsets.ModelViewSet):
+class TournamentPointsViewSet(viewsets.ReadOnlyModelViewSet):
+    """Read only: points are written by Import Points in the NestJS API."""
+
     queryset = TournamentPoints.objects.all()
     serializer_class = TournamentPointsSerializer
 
