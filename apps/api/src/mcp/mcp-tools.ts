@@ -12,7 +12,7 @@ import {
 } from "@repo/domain/types"
 
 import { toCurrentUser } from "../auth"
-import { CloseoutService } from "../closeout"
+import { CloseoutService, ResultsPdfService } from "../closeout"
 import { EventSetupService } from "../events/setup/event-setup.service"
 import { SeasonFeeChangeService } from "../events/setup/season-fee-change.service"
 import { SeasonRollForwardService } from "../events/setup/season-roll-forward.service"
@@ -92,6 +92,7 @@ export class McpTools {
 		@Inject(RosterExportService) private readonly rosterExport: RosterExportService,
 		@Inject(CloseoutService) private readonly closeout: CloseoutService,
 		@Inject(ReportsService) private readonly reports: ReportsService,
+		@Inject(ResultsPdfService) private readonly resultsPdf: ResultsPdfService,
 	) {
 		this.all = this.define()
 	}
@@ -611,6 +612,7 @@ export class McpTools {
 			}),
 			...closeoutTools({
 				closeout: this.closeout,
+				resultsPdf: this.resultsPdf,
 				jobs: this.golfGeniusJobs,
 				reports: this.reports,
 			}),

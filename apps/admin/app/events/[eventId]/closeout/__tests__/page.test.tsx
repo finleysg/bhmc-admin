@@ -26,6 +26,7 @@ const TITLES: Record<CloseoutStep["key"], string> = {
 	"import-results": "Import Results",
 	"import-low-scores": "Import Low Scores",
 	"import-champions": "Import Champions",
+	"post-results": "Post the results",
 	close: "Close Event",
 }
 
@@ -105,6 +106,15 @@ describe("CloseoutPage", () => {
 		expect(screen.getByText("2 errors in the last run")).toBeInTheDocument()
 		expect(screen.getByText("Net LG/LN - East: no purse")).toBeInTheDocument()
 		expect(screen.getByText("Gross LG/LN - West: timeout")).toBeInTheDocument()
+	})
+
+	it("offers a preview of the results PDF and posting it", async () => {
+		await renderPage({ steps: [step("post-results")] })
+		expect(screen.getByRole("link", { name: "Preview" })).toHaveAttribute(
+			"href",
+			"/api/events/7/results-pdf",
+		)
+		expect(screen.getByRole("button", { name: "Post the results" })).toBeInTheDocument()
 	})
 
 	it("marks a closed event", async () => {

@@ -71,6 +71,25 @@ export default async function CloseoutPage({ params }: { params: Promise<{ event
 						again={again}
 					/>
 				)
+			case "post-results":
+				return (
+					<div className="flex items-center gap-3">
+						<a
+							href={`/api/events/${eventId}/results-pdf`}
+							target="_blank"
+							rel="noopener noreferrer"
+							className="text-sm text-primary underline-offset-4 hover:underline"
+						>
+							Preview
+						</a>
+						<ActionButton
+							eventId={eventId}
+							action="post-results"
+							label={again ? "Post again" : "Post the results"}
+							again={again}
+						/>
+					</div>
+				)
 			case "close":
 				return <CloseEventButton eventId={eventId} again={again} />
 		}

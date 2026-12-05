@@ -1,9 +1,9 @@
-import { mkdtemp, rm } from "node:fs/promises"
+import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { ApiClient } from "../api-client"
-import { champions, closeEvent, ggImport, lowScores } from "../closeout"
+import { champions, closeEvent, ggImport, lowScores, resultsPdf } from "../closeout"
 import type { CommandContext } from "../commands"
 import type { CliConfig } from "../config"
 import { CredentialStore } from "../credentials"
@@ -85,6 +85,29 @@ describe("closeout commands", () => {
 		await closeEvent(ctx, "721", { apply: true })
 
 		expect(calls()[1]).toEqual(["POST", "http://api.test/events/721/close"])
+	})
+
+	it("saves the results PDF to look at, and posts it only with --apply", async () => {
+		const pdf = Buffer.from("%PDF-1.7 test")
+		fetchMock.mockReturnValueOnce(
+			Promise.resolve({
+				ok: true,
+				status: 200,
+				arrayBuffer: () =>
+					Promise.resolve(pdf.buffer.slice(pdf.byteOffset, pdf.byteOffset + pdf.length)),
+			} as Response),
+		)
+		const out = join(dir, "results.pdf")
+
+		expect(await resultsPdf(ctx, "721", { out })).toMatchObject({ dryRun: true, savedTo: out })
+		expect((await readFile(out)).toString()).toBe("%PDF-1.7 test")
+
+		fetchMock.mockReturnValueOnce(respond(201, { id: 9, documentType: "R" }))
+		await resultsPdf(ctx, "721", { apply: true })
+		expect(calls()).toEqual([
+			["GET", "http://api.test/events/721/results-pdf"],
+			["POST", "http://api.test/events/721/results-pdf"],
+		])
 	})
 
 	it("reads low scores and champions", async () => {

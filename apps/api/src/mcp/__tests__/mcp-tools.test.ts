@@ -1,7 +1,7 @@
 import { ConflictException } from "@nestjs/common"
 import type { DjangoUser } from "@repo/domain/types"
 
-import type { CloseoutService } from "../../closeout"
+import type { CloseoutService, ResultsPdfService } from "../../closeout"
 import type { ContentService } from "../../content"
 import type { DocumentsService } from "../../documents"
 import type { EventSetupService } from "../../events/setup/event-setup.service"
@@ -125,6 +125,7 @@ describe("McpTools", () => {
 		champions: jest.fn(),
 	}
 	const reports = { getEventResultsReport: jest.fn(), getPointsReport: jest.fn() }
+	const resultsPdf = { layout: jest.fn(), post: jest.fn() }
 	const tools = new McpTools(
 		readiness as unknown as ReadinessService,
 		{} as InspectorService,
@@ -145,6 +146,7 @@ describe("McpTools", () => {
 		rosterExport as unknown as RosterExportService,
 		closeout as unknown as CloseoutService,
 		reports as unknown as ReportsService,
+		resultsPdf as unknown as ResultsPdfService,
 	)
 	const ctx: ToolContext = { user: user(["Event Admin"]), audit: { actorId: 7, client: "mcp" } }
 	const byName = (name: string) => tools.all.find((t) => t.name === name)!
@@ -460,6 +462,7 @@ describe("McpTools", () => {
 				"get_event_points",
 				"list_low_scores",
 				"list_champions",
+				"post_results_pdf",
 			]
 			expect(names(user(["Event Admin"]))).toEqual(expect.arrayContaining(closeoutTools))
 			expect(names(user(["Club Admin"]))).not.toContain("close_event")
@@ -514,6 +517,41 @@ describe("McpTools", () => {
 
 			await run("close_event", { eventId: 721, apply: true })
 			expect(closeout.close).toHaveBeenCalledWith(721, ctx.audit)
+		})
+
+		it("previews the results PDF's pages, refuses an event it isn't made for, and posts with apply", async () => {
+			resultsPdf.layout.mockResolvedValueOnce({
+				title: "May 13, 2026 - Individual LG/LN Results",
+				courses: [
+					{
+						course: "East",
+						scoring: [{ gross: { name: "Gross LG/LN - East" }, net: { name: "Net LG/LN - East" } }],
+						skins: [],
+						proxies: [{ name: "3 East Proxy" }],
+					},
+				],
+			})
+			expect(text(await run("post_results_pdf", { eventId: 679 }))).toEqual({
+				dryRun: true,
+				title: "May 13, 2026 - Individual LG/LN Results",
+				pages: [
+					{
+						course: "East",
+						results: ["Gross LG/LN - East", "Net LG/LN - East"],
+						skins: [],
+						proxies: ["3 East Proxy"],
+					},
+				],
+			})
+
+			resultsPdf.layout.mockResolvedValueOnce({
+				reason: "Results PDFs are made for weeknight events only.",
+			})
+			expect(await run("post_results_pdf", { eventId: 704 })).toMatchObject({ isError: true })
+			expect(resultsPdf.post).not.toHaveBeenCalled()
+
+			await run("post_results_pdf", { eventId: 679, apply: true })
+			expect(resultsPdf.post).toHaveBeenCalledWith({ user: ctx.user, audit: ctx.audit }, 679)
 		})
 
 		it("reads results, points, low scores, and champions", async () => {

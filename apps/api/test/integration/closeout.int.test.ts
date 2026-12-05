@@ -3,11 +3,15 @@ import { eq } from "drizzle-orm"
 import type { EventCloseout } from "@repo/domain/types"
 
 import { UnclosedAlertSource } from "../../src/closeout"
+import { LibraryService } from "../../src/library"
+import { PublicSiteService } from "../../src/public-site"
 import {
 	adminAuditEntry,
 	adminSetting,
 	champion,
+	course,
 	integrationLog,
+	libraryPublication,
 	lowScore,
 	round,
 	tournament,
@@ -22,8 +26,10 @@ describe("results and closeout", () => {
 	let admin: TestUser
 
 	beforeAll(async () => {
-		t = await createTestApp()
+		t = await createTestApp({ overrides: [[PublicSiteService, { revalidate: jest.fn() }]] })
 	})
+
+	afterEach(() => t.app.get(LibraryService).textIndexingIdle())
 
 	beforeEach(async () => {
 		await resetDb()
@@ -310,6 +316,56 @@ describe("results and closeout", () => {
 			expect.objectContaining({ eventName: "Net LG/LN - East", flight: "A", playerName: name }),
 		])
 		await t.http(admin).get("/champions").expect(400)
+	})
+
+	describe("results PDF", () => {
+		/** An individual weeknight on the East course, with a result to show. */
+		async function individualWeeknight() {
+			const { evt, tournamentId } = await playedWeeknight()
+			await testDb().update(course).set({ name: "East" }).where(eq(course.id, evt.courseId))
+			await result(tournamentId, await createUser(), "Pending")
+			return evt
+		}
+
+		it("previews the PDF, posts it as the event's Results document, and marks the step done", async () => {
+			const evt = await individualWeeknight()
+
+			const preview = await t
+				.http(admin)
+				.get(`/events/${evt.id}/results-pdf`)
+				.buffer(true)
+				.parse((res, done) => {
+					const chunks: Buffer[] = []
+					res.on("data", (c: Buffer) => chunks.push(c))
+					res.on("end", () => done(null, Buffer.concat(chunks)))
+				})
+				.expect(200)
+			expect(preview.headers["content-type"]).toBe("application/pdf")
+			expect((preview.body as Buffer).subarray(0, 4).toString()).toBe("%PDF")
+
+			const before = await t.http(admin).get(`/events/${evt.id}/closeout`).expect(200)
+			const step = (body: unknown) =>
+				(body as EventCloseout).steps.find((s) => s.key === "post-results")?.state
+			expect(step(before.body)).toBe("todo")
+
+			const posted = await t.http(admin).post(`/events/${evt.id}/results-pdf`).expect(201)
+			expect(posted.body).toMatchObject({ documentType: "R", title: "Results" })
+			expect(await testDb().select().from(libraryPublication)).toEqual([
+				expect.objectContaining({ eventId: evt.id, documentType: "R" }),
+			])
+
+			const after = await t.http(admin).get(`/events/${evt.id}/closeout`).expect(200)
+			expect(step(after.body)).toBe("done")
+		})
+
+		it("isn't offered for an event whose tournaments don't name its courses", async () => {
+			const { evt } = await playedWeeknight()
+
+			const res = await t.http(admin).get(`/events/${evt.id}/results-pdf`).expect(400)
+			expect((res.body as { message: string }).message).toContain("don't name one")
+			const closeout = await t.http(admin).get(`/events/${evt.id}/closeout`).expect(200)
+			expect((closeout.body as EventCloseout).steps.map((s) => s.key)).not.toContain("post-results")
+		})
 	})
 
 	it("requires Event Admin", async () => {

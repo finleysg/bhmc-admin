@@ -1,14 +1,27 @@
-import { and, asc, count, eq, inArray, lte, sql, type SQL } from "drizzle-orm"
+import { and, asc, count, eq, inArray, isNull, lte, sql, type SQL } from "drizzle-orm"
 import type { MySql2Database } from "drizzle-orm/mysql2"
 
 import { Inject, Injectable, NotFoundException } from "@nestjs/common"
-import type { ChampionView, IntegrationActionName, LowScoreView } from "@repo/domain/types"
+import type {
+	ChampionView,
+	DocumentTypeCode,
+	IntegrationActionName,
+	LowScoreView,
+} from "@repo/domain/types"
+
+import { fromMysqlDatetime } from "../common"
 
 import {
 	champion,
+	course,
+	document,
 	DrizzleService,
 	event,
+	eventCourses,
 	integrationLog,
+	libraryFile,
+	libraryFileVersion,
+	libraryPublication,
 	lowScore,
 	player,
 	toDbString,
@@ -17,6 +30,9 @@ import {
 } from "../database"
 
 import type { CloseoutSnapshot } from "./closeout"
+import type { PdfTournament, ResultsPdfInput } from "./results-pdf"
+
+const RESULTS: DocumentTypeCode = "R"
 
 const ACTIONS: IntegrationActionName[] = [
 	"Import Scores",
@@ -99,6 +115,8 @@ export class CloseoutRepository {
 		}
 
 		return {
+			resultsPostedAt: await this.resultsPostedAt(eventId),
+			resultsPdf: false,
 			event: {
 				id: evt.id,
 				name: evt.name,
@@ -129,6 +147,34 @@ export class CloseoutRepository {
 			.groupBy(event.id, event.name, event.startDate)
 			.having(lte(finished, cutoff))
 			.orderBy(event.startDate)
+	}
+
+	/**
+	 * When the event's Results document was last posted: a published library file (dated by its
+	 * current version's upload) or a legacy document.
+	 */
+	private async resultsPostedAt(eventId: number): Promise<string | null> {
+		const db = this.drizzle.db
+		const [legacy, library] = await Promise.all([
+			db
+				.select({ at: document.lastUpdate })
+				.from(document)
+				.where(and(eq(document.eventId, eventId), eq(document.documentType, RESULTS))),
+			db
+				.select({ at: libraryFileVersion.uploadedAt })
+				.from(libraryPublication)
+				.innerJoin(libraryFile, eq(libraryFile.id, libraryPublication.fileId))
+				.innerJoin(libraryFileVersion, eq(libraryFileVersion.id, libraryFile.currentVersionId))
+				.where(
+					and(
+						eq(libraryPublication.eventId, eventId),
+						eq(libraryPublication.documentType, RESULTS),
+						isNull(libraryFile.deletedAt),
+					),
+				),
+		])
+		const dates = [...legacy, ...library].map((d) => fromMysqlDatetime(d.at)).sort()
+		return dates.at(-1) ?? null
 	}
 
 	async countTournaments(tx: MySql2Database, eventId: number): Promise<number> {
@@ -205,5 +251,77 @@ export class CloseoutRepository {
 			playerName: `${firstName} ${lastName}`,
 			teamId: c.teamId,
 		}))
+	}
+
+	/** What the results PDF is made from: the event, its courses, and every tournament's results. */
+	async resultsPdfInput(eventId: number): Promise<ResultsPdfInput> {
+		const db = this.drizzle.db
+		const [evt] = await db.select().from(event).where(eq(event.id, eventId))
+		if (!evt) throw new NotFoundException(`Event ${eventId} not found`)
+
+		const [courses, tournaments, results] = await Promise.all([
+			db
+				.select({ name: course.name, color: course.color })
+				.from(eventCourses)
+				.innerJoin(course, eq(course.id, eventCourses.courseId))
+				.where(eq(eventCourses.eventId, eventId))
+				.orderBy(asc(course.name)),
+			db
+				.select({
+					id: tournament.id,
+					name: tournament.name,
+					format: tournament.format,
+					isNet: tournament.isNet,
+				})
+				.from(tournament)
+				.where(eq(tournament.eventId, eventId))
+				.orderBy(asc(tournament.id)),
+			db
+				.select({
+					tournamentId: tournamentResult.tournamentId,
+					flight: tournamentResult.flight,
+					position: tournamentResult.position,
+					score: tournamentResult.score,
+					amount: tournamentResult.amount,
+					summary: tournamentResult.summary,
+					firstName: player.firstName,
+					lastName: player.lastName,
+				})
+				.from(tournamentResult)
+				.innerJoin(tournament, eq(tournament.id, tournamentResult.tournamentId))
+				.innerJoin(player, eq(player.id, tournamentResult.playerId))
+				.where(eq(tournament.eventId, eventId))
+				.orderBy(
+					asc(tournamentResult.flight),
+					asc(tournamentResult.position),
+					asc(tournamentResult.summary),
+				),
+		])
+
+		return {
+			event: {
+				name: evt.name,
+				startDate: evt.startDate,
+				eventType: evt.eventType,
+				teamSize: evt.teamSize,
+			},
+			courses: courses.map((c) => c.name),
+			courseColors: Object.fromEntries(courses.map((c) => [c.name, c.color])),
+			tournaments: tournaments.map((t): PdfTournament => ({
+				name: t.name,
+				format: t.format,
+				isNet: Boolean(t.isNet),
+				rows: results
+					.filter((r) => r.tournamentId === t.id)
+					.map((r) => ({
+						flight: r.flight,
+						position: r.position,
+						playerName: `${r.firstName} ${r.lastName}`,
+						score: r.score,
+						amount: Number(r.amount),
+						summary: r.summary,
+					})),
+			})),
+		}
 	}
 }

@@ -8,6 +8,7 @@ import { IntegrationLogRepository } from "../golfgenius/integration-log.reposito
 
 import { closeoutApplies, closeoutSteps } from "./closeout"
 import { CloseoutRepository } from "./closeout.repository"
+import { resultsPdfLayout } from "./results-pdf"
 
 /**
  * An event's closeout: the imports that apply to it and closing it, each marked from the
@@ -24,6 +25,9 @@ export class CloseoutService {
 
 	async forEvent(eventId: number, now = new Date()): Promise<EventCloseout> {
 		const snapshot = await this.repository.loadSnapshot(eventId)
+		snapshot.resultsPdf = !(
+			"reason" in resultsPdfLayout(await this.repository.resultsPdfInput(eventId))
+		)
 		const steps = closeoutSteps(snapshot)
 		const close = steps.find((s) => s.key === "close")
 		return {

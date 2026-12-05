@@ -28,6 +28,7 @@ pnpm -s bhmc documents post 721 ~/Documents/bhmc/Testing [--apply]   # post the 
 pnpm -s bhmc closeout 721                       # the imports that apply, each step's state and errors, and pending payouts
 pnpm -s bhmc gg import 721 results [--apply] [--wait]   # scores, points, results (jobs), low-scores, or champions
 pnpm -s bhmc close 721 [--apply]                # close after the challenge period: confirms pending payouts
+pnpm -s bhmc results-pdf 721 [--out r.pdf] [--apply]   # the results PDF (individual weeknights): save it to look at, or post it
 pnpm -s bhmc results 721                        # the imported results, a section per tournament
 pnpm -s bhmc points 721                         # the points the event awarded
 pnpm -s bhmc low-scores 2026                    # the season's low scores on each course

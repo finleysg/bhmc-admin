@@ -5,6 +5,7 @@ export type CloseoutStepKey =
 	| "import-results"
 	| "import-low-scores"
 	| "import-champions"
+	| "post-results"
 	| "close"
 
 /** Done; done but out of date (rerun it); or not done yet. */

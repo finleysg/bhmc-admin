@@ -1,9 +1,12 @@
+import { writeFile } from "node:fs/promises"
+
 import type {
 	ChampionView,
 	EventCloseout,
 	EventResultsReport,
 	LowScoreView,
 	PointsReportRow,
+	PublishedDocument,
 } from "@repo/domain/types"
 
 import type { CommandContext } from "./commands"
@@ -93,4 +96,27 @@ export function champions(ctx: CommandContext, options: { season?: string; event
 	if (options.season) query.set("season", String(seasonOf(options.season)))
 	if (options.event) query.set("eventId", String(eventIdOf(options.event)))
 	return ctx.api.get<ChampionView[]>(`/champions?${query.toString()}`)
+}
+
+/**
+ * The results PDF (a page per course, for individual weeknights). The dry run makes it, and with
+ * --out saves it to look at; --apply posts it on the event page as its Results document.
+ */
+export async function resultsPdf(
+	ctx: CommandContext,
+	eventId: string,
+	options: { out?: string; apply?: boolean },
+) {
+	const id = eventIdOf(eventId)
+	if (options.apply) {
+		return ctx.api.request<PublishedDocument>("POST", `/events/${id}/results-pdf`)
+	}
+	const pdf = await ctx.api.download(`/events/${id}/results-pdf`)
+	if (options.out) await writeFile(options.out, pdf)
+	return {
+		dryRun: true,
+		wouldPost: "The results PDF, on the event page as its Results document",
+		bytes: pdf.length,
+		...(options.out ? { savedTo: options.out } : {}),
+	}
 }

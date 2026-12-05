@@ -208,7 +208,7 @@ The official Golf Genius v2 API reference (`docs/Golf Genius API v2.json`) was c
 
 The Golf Genius page, whose "Setup Tasks" phase duplicated the checklist, was replaced by the Results and Closeout page in slice 6.
 
-### 6. Results and Closeout (in progress; the results PDF is left)
+### 6. Results and Closeout (done for individual events)
 
 Wrong results are fixed at the source: corrected in Golf Genius and imported again, or fixed in our code when an import has a bug. There are no screens or tools to edit imported results, points, low scores, or champions. They are checked through the admin's reports and through agents.
 
@@ -238,7 +238,7 @@ Wrong results are fixed at the source: corrected in Golf Genius and imported aga
 
 **Locked down in Django:** the champion, low score, tournament result, and tournament points endpoints and admin screens are read-only. The public site still reads them from Django.
 
-**Still to do: Results PDF.** Generate a compact, readable PDF directly from results for events that follow the regular pattern, with no manual reformatting, and upload it as an event document. The two club championships stay manual. Examples will be provided.
+**Results PDF** (individual weeknights). Made from the imported results with pdfmake (`GET /events/:id/results-pdf` to preview, `POST` to post), a page per course, its name in the course's color and its headings in a light tint of it (green for a course without one): the course's scoring tournaments with gross beside net, each flight named on its first row with a gap before the next, then its skins (gross beside net), then its proxies. Tournaments are matched to a course by name ("Gross LG/LN - East", "3 East Proxy", "3E Proxy") and gross paired with net by name; points and Overall are left out. Posting files it in the library under the event as "YYYY-MM-DD Results.pdf", published as the event's Results document; posting again adds a version. The checklist's "Post the results" step comes before Close Event, goes out of date when results are imported after posting, and appears only for events the PDF is made for. Team events, scrambles and shambles, and majors (flighted by flight, not by course, such as the club championships) are still posted by hand. MCP `post_results_pdf` (the dry run lists each page's tournaments) and CLI `results-pdf [--out file] [--apply]`. The results report's Excel download stays for the treasurer.
 
 ## Then
 
@@ -307,4 +307,3 @@ Not part of this plan. Before retiring Django, verify that:
 ## Remaining Inputs
 
 - Finance discrepancies and expected numbers from the treasurer (Step 0).
-- Results report before-and-after examples (slice 6).

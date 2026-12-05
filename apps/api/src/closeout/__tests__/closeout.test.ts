@@ -25,6 +25,8 @@ function played(overrides: Partial<CloseoutSnapshot> = {}): CloseoutSnapshot {
 		runs: {},
 		failures: {},
 		pendingPayouts: 0,
+		resultsPostedAt: null,
+		resultsPdf: false,
 		...overrides,
 	}
 }
@@ -166,6 +168,26 @@ describe("closeoutSteps", () => {
 		})
 		expect(states(s).close).toBe("stale")
 		expect(step(s, "close").detail).toContain("4 results")
+	})
+
+	it("adds Post the results before closing when the PDF is made here", () => {
+		expect(keys(played({ resultsPdf: true })).slice(-2)).toEqual(["post-results", "close"])
+		expect(keys(played())).not.toContain("post-results")
+	})
+
+	it("marks the results posted, and stale when results are imported after posting", () => {
+		const posted = played({
+			resultsPdf: true,
+			resultsPostedAt: "2026-12-11T03:00:00.000Z",
+			runs: { "Import Results": run("2026-12-11T02:02:00.000Z") },
+		})
+		expect(states(posted)["post-results"]).toBe("done")
+
+		const reimported = played({
+			...posted,
+			runs: { "Import Results": run("2026-12-11T04:00:00.000Z") },
+		})
+		expect(states(reimported)["post-results"]).toBe("stale")
 	})
 
 	it("reports a run that failed after the last one that completed", () => {

@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-import type { CloseoutService } from "../closeout"
+import type { CloseoutService, ResultsPdfService } from "../closeout"
 import type { GolfGeniusJobsService } from "../golfgenius/services/golf-genius-jobs.service"
 import type { ReportsService } from "../reports"
 
@@ -8,6 +8,7 @@ import { apply, APPLY_NOTE, id, READ, tool, ToolError, WRITE, type McpTool } fro
 
 export interface CloseoutToolServices {
 	closeout: CloseoutService
+	resultsPdf: ResultsPdfService
 	jobs: GolfGeniusJobsService
 	reports: ReportsService
 }
@@ -22,7 +23,12 @@ const season = z.number().int().min(2000).max(2100)
  * event, and reads of the imported data so an agent can check it. Wrong data is fixed in Golf
  * Genius (or in our code) and imported again; there are no tools to edit it here.
  */
-export function closeoutTools({ closeout, jobs, reports }: CloseoutToolServices): McpTool[] {
+export function closeoutTools({
+	closeout,
+	resultsPdf,
+	jobs,
+	reports,
+}: CloseoutToolServices): McpTool[] {
 	return [
 		tool({
 			name: "get_event_closeout",
@@ -81,6 +87,34 @@ export function closeoutTools({ closeout, jobs, reports }: CloseoutToolServices)
 				if (apply) return closeout.close(eventId, ctx.audit)
 				const state = await closeout.forEvent(eventId)
 				return { dryRun: true, closed: state.closed, wouldConfirm: state.pendingPayouts }
+			},
+		}),
+
+		tool({
+			name: "post_results_pdf",
+			title: "Post the results PDF",
+			description:
+				"Makes an individual weeknight's results PDF from its imported results (a page per course: stroke results gross beside net with flights apart, skins, and proxies) and posts it on the event page as its Results document, filed in the document library. Posting again adds a new version. Other events (majors, team events) have their results posted by hand. The dry run lists what each course's page would show, or why the event's PDF isn't made here. Import results first." +
+				APPLY_NOTE,
+			roles: ["event-admin"],
+			annotations: WRITE,
+			inputSchema: z.object({ eventId: id, apply }),
+			run: async ({ eventId, apply }, ctx) => {
+				if (apply) return resultsPdf.post({ user: ctx.user, audit: ctx.audit }, eventId)
+				const layout = await resultsPdf.layout(eventId)
+				if ("reason" in layout) throw new ToolError(layout.reason)
+				const names = (pairs: { gross: { name: string } | null; net: { name: string } | null }[]) =>
+					pairs.flatMap((p) => [p.gross?.name, p.net?.name].filter(Boolean))
+				return {
+					dryRun: true,
+					title: layout.title,
+					pages: layout.courses.map((c) => ({
+						course: c.course,
+						results: names(c.scoring),
+						skins: names(c.skins),
+						proxies: c.proxies.map((p) => p.name),
+					})),
+				}
 			},
 		}),
 

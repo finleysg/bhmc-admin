@@ -32,6 +32,13 @@ export interface CloseoutSnapshot {
 	failures: Partial<Record<IntegrationActionName, { at: string; message: string }>>
 	/** Results still Pending: imported and not yet confirmed by Close Event. */
 	pendingPayouts: number
+	/** When the event's Results document was last posted (ISO), if it has been. */
+	resultsPostedAt: string | null
+	/**
+	 * Whether the results PDF is made here (individual weeknights); other events' results are
+	 * posted by hand, so the checklist leaves the step out.
+	 */
+	resultsPdf: boolean
 }
 
 /**
@@ -177,6 +184,24 @@ export function closeoutSteps(s: CloseoutSnapshot): CloseoutStep[] {
 			? "Results were imported again since. Import champions again."
 			: undefined,
 	)
+	if (s.resultsPdf) {
+		const posted = s.resultsPostedAt
+		const results = runs["Import Results"]
+		const stale = posted != null && results != null && results.at > posted
+		steps.push({
+			key: "post-results",
+			title: "Post the results",
+			state: !posted ? "todo" : stale ? "stale" : "done",
+			doneAt: posted,
+			detail: !posted
+				? "Makes the results PDF (a page per course) and posts it on the event page."
+				: stale
+					? "Results were imported again since. Post them again."
+					: "The results PDF is on the event page.",
+			errors: [],
+			failed: null,
+		})
+	}
 	add(
 		"close",
 		"Close Event",

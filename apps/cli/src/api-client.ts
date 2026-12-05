@@ -58,11 +58,26 @@ export class ApiClient {
 		return this.send<T>("POST", path, { body: form })
 	}
 
+	/** GETs a file (such as a PDF) as bytes. */
+	async download(path: string): Promise<Buffer> {
+		const res = await this.fetchOk("GET", path, {})
+		return Buffer.from(await res.arrayBuffer())
+	}
+
 	private async send<T>(
 		method: string,
 		path: string,
 		init: { headers?: Record<string, string>; body?: string | FormData },
 	): Promise<T> {
+		const res = await this.fetchOk(method, path, init)
+		return (await res.json()) as T
+	}
+
+	private async fetchOk(
+		method: string,
+		path: string,
+		init: { headers?: Record<string, string>; body?: string | FormData },
+	): Promise<Response> {
 		const credential = await this.credentials.get(this.config.apiUrl)
 		if (!credential) {
 			throw new CliError(`Not logged in to ${this.config.apiUrl}. Run: bhmc login`)
@@ -81,6 +96,6 @@ export class ApiClient {
 			throw new CliError("Your login has expired or was revoked. Run: bhmc login", 401)
 		}
 		if (!res.ok) throw new CliError(await responseMessage(res), res.status)
-		return (await res.json()) as T
+		return res
 	}
 }

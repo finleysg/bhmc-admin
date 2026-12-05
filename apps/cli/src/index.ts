@@ -24,6 +24,7 @@ import {
 	ggImport,
 	IMPORTS,
 	lowScores,
+	resultsPdf,
 } from "./closeout"
 import { documentsPost, ggRoster, ggRun, ggSyncEvent, ggTeesheet, prepStatus } from "./preparation"
 import { CredentialStore } from "./credentials"
@@ -827,6 +828,17 @@ program
 	.option("--apply", "close it")
 	.action((eventId: string, options: { apply?: boolean }) =>
 		run((ctx) => closeEvent(ctx, eventId, options))(),
+	)
+
+program
+	.command("results-pdf <eventId>")
+	.description(
+		"Make the results PDF (individual weeknights): --out saves it to look at; --apply posts it on the event page",
+	)
+	.option("--out <file>", "save the PDF here")
+	.option("--apply", "post it")
+	.action((eventId: string, options: { out?: string; apply?: boolean }) =>
+		run((ctx) => resultsPdf(ctx, eventId, options))(),
 	)
 
 program

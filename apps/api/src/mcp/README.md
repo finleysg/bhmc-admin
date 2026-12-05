@@ -27,6 +27,7 @@ Only Event Admins, Club Admins, Board members, and superusers can connect, and e
 | `get_event_closeout`                                                    | Event Admin             | `closeout`                                      |
 | `import_golf_genius_results`                                            | Event Admin             | `gg import`                                     |
 | `close_event`                                                           | Event Admin             | `close`                                         |
+| `post_results_pdf`                                                      | Event Admin             | `results-pdf`                                   |
 | `get_event_results`, `get_event_points`                                 | Event Admin             | `results`, `points`                             |
 | `list_low_scores`, `list_champions`                                     | Event Admin             | `low-scores`, `champions`                       |
 | `list_library_folders`, `list_library_folder`                           | Board                   | `library folders`, `ls`                         |
