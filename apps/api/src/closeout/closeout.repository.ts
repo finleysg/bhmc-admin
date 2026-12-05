@@ -1,4 +1,4 @@
-import { and, count, eq, inArray } from "drizzle-orm"
+import { and, count, eq, inArray, lte, sql } from "drizzle-orm"
 import type { MySql2Database } from "drizzle-orm/mysql2"
 
 import { Inject, Injectable, NotFoundException } from "@nestjs/common"
@@ -109,6 +109,23 @@ export class CloseoutRepository {
 			failures,
 			pendingPayouts: pending,
 		}
+	}
+
+	/** Events whose results were last imported (finished) at or before `cutoff`. */
+	async eventsWithResultsImportedBy(
+		cutoff: Date,
+	): Promise<{ id: number; name: string; startDate: string }[]> {
+		const finished = sql<Date>`max(coalesce(${integrationLog.finishedAt}, ${integrationLog.actionDate}))`
+		return this.drizzle.db
+			.select({ id: event.id, name: event.name, startDate: event.startDate })
+			.from(integrationLog)
+			.innerJoin(event, eq(event.id, integrationLog.eventId))
+			.where(
+				and(eq(integrationLog.actionName, "Import Results"), eq(integrationLog.status, "complete")),
+			)
+			.groupBy(event.id, event.name, event.startDate)
+			.having(lte(finished, cutoff))
+			.orderBy(event.startDate)
 	}
 
 	async countTournaments(tx: MySql2Database, eventId: number): Promise<number> {

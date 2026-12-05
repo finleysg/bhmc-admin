@@ -8,6 +8,7 @@ import {
 	isSettingKey,
 	SETTING_DEFINITIONS,
 	type SettingKey,
+	type SettingValue,
 	validateSetting,
 } from "./settings.definitions"
 import { SettingsRepository, type SettingRow } from "./settings.repository"
@@ -29,8 +30,8 @@ export class SettingsService {
 	}
 
 	/** The current value of one setting, for code that acts on it (e.g. alerts). */
-	async get(key: SettingKey): Promise<number> {
-		return (await this.list()).find((s) => s.key === key)!.value
+	async get<K extends SettingKey>(key: K): Promise<SettingValue<K>> {
+		return (await this.list()).find((s) => s.key === key)!.value as SettingValue<K>
 	}
 
 	/** Saves a setting and audits the change, in one transaction. */
@@ -42,7 +43,7 @@ export class SettingsService {
 		await this.drizzle.db.transaction(async (tx) => {
 			const stored = await this.repository.lockValue(tx, key)
 			const before = stored ? stored.value : SETTING_DEFINITIONS[key].default
-			if (before === value) return
+			if (JSON.stringify(before) === JSON.stringify(value)) return
 
 			const id = await this.repository.save(tx, key, value, context.actorId, toDbString(new Date()))
 			await this.audit.record(tx, context, {
@@ -58,18 +59,29 @@ export class SettingsService {
 
 	private toView(key: SettingKey, row: SettingRow | undefined): AdminSettingView {
 		const def = SETTING_DEFINITIONS[key]
-		return {
+		const base = {
 			key,
 			label: def.label,
 			description: def.description,
+			updatedAt: row?.updatedAt ?? null,
+			updatedBy: row?.updatedBy ?? null,
+		}
+		if (def.type === "emails") {
+			return {
+				...base,
+				type: def.type,
+				value: row ? (row.value as string[]) : [...def.default],
+				defaultValue: [...def.default],
+			}
+		}
+		return {
+			...base,
 			type: def.type,
 			min: def.min,
 			max: def.max,
 			unit: def.unit,
 			value: row ? (row.value as number) : def.default,
 			defaultValue: def.default,
-			updatedAt: row?.updatedAt ?? null,
-			updatedBy: row?.updatedBy ?? null,
 		}
 	}
 }

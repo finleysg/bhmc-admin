@@ -37,7 +37,7 @@ describe("updateSetting", () => {
 	it("sends the value as a number and revalidates the page", async () => {
 		fetchMock.mockReturnValueOnce(respond(200, {}))
 
-		const result = await updateSetting("readiness.alertLeadDays", idle, form(" 10 "))
+		const result = await updateSetting("readiness.alertLeadDays", "integer", idle, form(" 10 "))
 
 		expect(result).toEqual({ status: "success", message: "Setting saved" })
 		expect(fetchMock).toHaveBeenCalledWith(
@@ -52,9 +52,48 @@ describe("updateSetting", () => {
 		["not a number", "ten", "Enter a whole number"],
 		["fractional", "7.5", "Enter a whole number"],
 	])("rejects a %s value without calling the API", async (_, value, message) => {
-		const result = await updateSetting("readiness.alertLeadDays", idle, form(value))
+		const result = await updateSetting("readiness.alertLeadDays", "integer", idle, form(value))
 
 		expect(result).toEqual({ status: "error", message })
+		expect(fetchMock).not.toHaveBeenCalled()
+	})
+
+	it("sends an email list as addresses, however they are separated", async () => {
+		fetchMock.mockReturnValueOnce(respond(200, {}))
+
+		const result = await updateSetting(
+			"closeout.unclosedAlertRecipients",
+			"emails",
+			idle,
+			form("treasurer@example.com\n pro@example.com, \n"),
+		)
+
+		expect(result.status).toBe("success")
+		expect(fetchMock).toHaveBeenCalledWith(
+			"http://api.test/settings/closeout.unclosedAlertRecipients",
+			expect.objectContaining({
+				body: JSON.stringify({ value: ["treasurer@example.com", "pro@example.com"] }),
+			}),
+		)
+	})
+
+	it("saves an empty email list", async () => {
+		fetchMock.mockReturnValueOnce(respond(200, {}))
+		await updateSetting("closeout.unclosedAlertRecipients", "emails", idle, form("  "))
+		expect(fetchMock).toHaveBeenCalledWith(
+			expect.any(String),
+			expect.objectContaining({ body: JSON.stringify({ value: [] }) }),
+		)
+	})
+
+	it("rejects an invalid address without calling the API", async () => {
+		const result = await updateSetting(
+			"closeout.unclosedAlertRecipients",
+			"emails",
+			idle,
+			form("treasurer@example.com\nnot-an-email"),
+		)
+		expect(result).toEqual({ status: "error", message: '"not-an-email" is not an email address' })
 		expect(fetchMock).not.toHaveBeenCalled()
 	})
 
@@ -63,7 +102,7 @@ describe("updateSetting", () => {
 			respond(400, { message: "Readiness alert lead time must be between 1 and 60" }),
 		)
 
-		const result = await updateSetting("readiness.alertLeadDays", idle, form("90"))
+		const result = await updateSetting("readiness.alertLeadDays", "integer", idle, form("90"))
 
 		expect(result).toEqual({
 			status: "error",

@@ -12,6 +12,19 @@ interface IntegerSetting {
 	default: number
 }
 
+interface EmailListSetting {
+	label: string
+	description: string
+	type: "emails"
+	default: readonly string[]
+}
+
+type SettingDefinition = IntegerSetting | EmailListSetting
+
+/** At most this many addresses in an email list. */
+const MAX_EMAILS = 20
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
 export const SETTING_DEFINITIONS = {
 	"readiness.alertLeadDays": {
 		label: "Readiness alert lead time",
@@ -33,9 +46,33 @@ export const SETTING_DEFINITIONS = {
 		unit: "days",
 		default: 1,
 	},
-} as const satisfies Record<string, IntegerSetting>
+	"closeout.unclosedAlertDays": {
+		label: "Results not closed alert",
+		description:
+			"How many days after results are imported to start emailing about an event that hasn't been closed. Closing it confirms its payouts.",
+		type: "integer",
+		min: 1,
+		max: 30,
+		unit: "days",
+		default: 3,
+	},
+	"closeout.unclosedAlertRecipients": {
+		label: "Results not closed alert recipients",
+		description:
+			"Email addresses, one per line, that get the results not closed alert. When empty, it goes to Event Admins.",
+		type: "emails",
+		default: [],
+	},
+} as const satisfies Record<string, SettingDefinition>
 
 export type SettingKey = keyof typeof SETTING_DEFINITIONS
+
+/** The value a setting holds: a number, or a list of email addresses. */
+export type SettingValue<K extends SettingKey> = (typeof SETTING_DEFINITIONS)[K] extends {
+	type: "emails"
+}
+	? string[]
+	: number
 
 export function isSettingKey(key: string): key is SettingKey {
 	return Object.hasOwn(SETTING_DEFINITIONS, key)
@@ -43,7 +80,19 @@ export function isSettingKey(key: string): key is SettingKey {
 
 /** An error message if `value` is not valid for the setting, otherwise null. */
 export function validateSetting(key: SettingKey, value: unknown): string | null {
-	const def: IntegerSetting = SETTING_DEFINITIONS[key]
+	const def: SettingDefinition = SETTING_DEFINITIONS[key]
+	if (def.type === "emails") {
+		if (!Array.isArray(value) || !value.every((v) => typeof v === "string")) {
+			return `${def.label} must be a list of email addresses`
+		}
+		const invalid = value.find((v) => !EMAIL.test(v))
+		if (invalid !== undefined) return `"${invalid}" is not an email address`
+		if (value.length > MAX_EMAILS) return `${def.label} can have at most ${MAX_EMAILS} addresses`
+		if (new Set(value.map((v) => v.toLowerCase())).size !== value.length) {
+			return `${def.label} lists an address twice`
+		}
+		return null
+	}
 	if (typeof value !== "number" || !Number.isInteger(value)) {
 		return `${def.label} must be a whole number`
 	}

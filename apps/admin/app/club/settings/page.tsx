@@ -14,15 +14,20 @@ function formatUpdatedAt(updatedAt: string): string {
 	})
 }
 
+/** The default as text: "7 days", or an email list ("none" when empty). */
+function defaultText(setting: AdminSettingView): string {
+	if (setting.type === "emails") return setting.defaultValue.join(", ") || "none"
+	return setting.defaultValue + (setting.unit ? ` ${setting.unit}` : "")
+}
+
 function History({ setting }: { setting: AdminSettingView }) {
-	const unit = setting.unit ? ` ${setting.unit}` : ""
 	if (!setting.updatedAt) {
-		return <>Using the default ({setting.defaultValue + unit}).</>
+		return <>Using the default ({defaultText(setting)}).</>
 	}
 	return (
 		<>
 			Changed by {setting.updatedBy} on {formatUpdatedAt(setting.updatedAt)}. Default is{" "}
-			{setting.defaultValue + unit}.
+			{defaultText(setting)}.
 		</>
 	)
 }

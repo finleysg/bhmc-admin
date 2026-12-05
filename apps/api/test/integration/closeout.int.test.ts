@@ -2,8 +2,10 @@ import { eq } from "drizzle-orm"
 
 import type { EventCloseout } from "@repo/domain/types"
 
+import { UnclosedAlertSource } from "../../src/closeout"
 import {
 	adminAuditEntry,
+	adminSetting,
 	integrationLog,
 	round,
 	tournament,
@@ -197,6 +199,74 @@ describe("results and closeout", () => {
 		const close = (res.body as EventCloseout).steps.find((s) => s.key === "close")
 		expect(close?.state).toBe("todo")
 		expect(close?.failed?.message).toContain("no tournaments")
+	})
+
+	describe("results not closed alert", () => {
+		const DAY = 86_400_000
+		const daysAgo = (n: number) => new Date(Date.now() - n * DAY)
+
+		async function resultsImported(eventId: number, at: Date) {
+			await testDb()
+				.insert(integrationLog)
+				.values({
+					actionName: "Import Results",
+					actionDate: at,
+					finishedAt: at,
+					runId: `run-${eventId}-${at.getTime()}`,
+					eventId,
+					isSuccessful: 1,
+					status: "complete",
+				})
+		}
+
+		it("alerts Event Admins about an event not closed days after its results", async () => {
+			const { evt } = await playedWeeknight()
+			await resultsImported(evt.id, daysAgo(4))
+
+			const alerts = await t.app.get(UnclosedAlertSource).findings(new Date())
+
+			expect(alerts).toEqual([
+				expect.objectContaining({
+					source: "Results not closed",
+					title: expect.stringContaining("more than 3 days ago") as string,
+					recipients: [{ role: "event-admin" }],
+				}),
+			])
+		})
+
+		it("waits the configured days, and leaves closed events alone", async () => {
+			const { evt: recent } = await playedWeeknight()
+			await resultsImported(recent.id, daysAgo(1))
+			const { evt: closed } = await playedWeeknight("3 Ball Fivesome")
+			await resultsImported(closed.id, daysAgo(10))
+			await t.http(admin).post(`/events/${closed.id}/close`).expect(201)
+
+			expect(await t.app.get(UnclosedAlertSource).findings(new Date())).toEqual([])
+		})
+
+		it("alerts again when results are imported after the close, to the configured recipients", async () => {
+			const { evt, tournamentId } = await playedWeeknight()
+			await t.http(admin).post(`/events/${evt.id}/close`).expect(201)
+			await result(tournamentId, await createUser(), "Pending")
+			await resultsImported(evt.id, daysAgo(5))
+			await testDb()
+				.insert(adminSetting)
+				.values({
+					key: "closeout.unclosedAlertRecipients",
+					value: ["treasurer@example.com"],
+					updatedAt: "2026-12-01 00:00:00",
+					updatedById: admin.id,
+				})
+
+			const alerts = await t.app.get(UnclosedAlertSource).findings(new Date())
+
+			expect(alerts).toEqual([
+				expect.objectContaining({
+					title: expect.stringContaining("imported again after it was closed") as string,
+					recipients: [{ email: "treasurer@example.com" }],
+				}),
+			])
+		})
 	})
 
 	it("requires Event Admin", async () => {

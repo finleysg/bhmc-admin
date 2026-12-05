@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common"
 
+import { CloseoutModule, UnclosedAlertSource } from "../closeout"
 import { DatabaseModule } from "../database/database.module"
 import { MailModule } from "../mail/mail.module"
 import { PlayAlertSource, ReadinessAlertSource, ReadinessModule } from "../readiness"
@@ -11,7 +12,7 @@ import { AlertsService } from "./alerts.service"
 import { ALERT_SOURCES, type AlertSource } from "./alerts.types"
 
 @Module({
-	imports: [DatabaseModule, MailModule, ReadinessModule],
+	imports: [DatabaseModule, MailModule, ReadinessModule, CloseoutModule],
 	controllers: [AlertsController],
 	providers: [
 		AlertRecipientsRepository,
@@ -20,11 +21,12 @@ import { ALERT_SOURCES, type AlertSource } from "./alerts.types"
 		// Each alert source is added to this list.
 		{
 			provide: ALERT_SOURCES,
-			useFactory: (readiness: ReadinessAlertSource, play: PlayAlertSource): AlertSource[] => [
-				readiness,
-				play,
-			],
-			inject: [ReadinessAlertSource, PlayAlertSource],
+			useFactory: (
+				readiness: ReadinessAlertSource,
+				play: PlayAlertSource,
+				unclosed: UnclosedAlertSource,
+			): AlertSource[] => [readiness, play, unclosed],
+			inject: [ReadinessAlertSource, PlayAlertSource, UnclosedAlertSource],
 		},
 	],
 	exports: [AlertsService],

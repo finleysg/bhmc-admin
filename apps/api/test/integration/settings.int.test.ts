@@ -42,7 +42,58 @@ describe("/settings", () => {
 				value: 1,
 				defaultValue: 1,
 			}),
+			expect.objectContaining({
+				key: "closeout.unclosedAlertDays",
+				type: "integer",
+				value: 3,
+				defaultValue: 3,
+			}),
+			expect.objectContaining({
+				key: "closeout.unclosedAlertRecipients",
+				type: "emails",
+				value: [],
+				defaultValue: [],
+			}),
 		])
+	})
+
+	describe("an email list", () => {
+		const LIST = "closeout.unclosedAlertRecipients"
+
+		it("saves and audits a list of addresses", async () => {
+			const put = await t
+				.http(clubAdmin)
+				.put(`/settings/${LIST}`)
+				.send({ value: ["treasurer@example.com", "pro@example.com"] })
+
+			expect(put.status).toBe(200)
+			expect(put.body).toMatchObject({ value: ["treasurer@example.com", "pro@example.com"] })
+			const entries = await testDb().select().from(adminAuditEntry)
+			expect(entries.map((e) => e.changes)).toEqual([
+				{ [LIST]: { before: [], after: ["treasurer@example.com", "pro@example.com"] } },
+			])
+		})
+
+		it("does not audit saving the same list again", async () => {
+			await t
+				.http(clubAdmin)
+				.put(`/settings/${LIST}`)
+				.send({ value: ["a@example.com"] })
+			await t
+				.http(clubAdmin)
+				.put(`/settings/${LIST}`)
+				.send({ value: ["a@example.com"] })
+			expect(await testDb().select().from(adminAuditEntry)).toHaveLength(1)
+		})
+
+		it.each([
+			["not a list", "a@example.com"],
+			["an invalid address", ["a@example.com", "not-an-email"]],
+			["a repeated address", ["a@example.com", "A@example.com"]],
+		])("rejects %s", async (_, value) => {
+			const res = await t.http(clubAdmin).put(`/settings/${LIST}`).send({ value })
+			expect(res.status).toBe(400)
+		})
 	})
 
 	it("saves a new value and reports who changed it", async () => {
