@@ -6,7 +6,9 @@ import { UnclosedAlertSource } from "../../src/closeout"
 import {
 	adminAuditEntry,
 	adminSetting,
+	champion,
 	integrationLog,
+	lowScore,
 	round,
 	tournament,
 	tournamentResult,
@@ -267,6 +269,47 @@ describe("results and closeout", () => {
 				}),
 			])
 		})
+	})
+
+	it("logs Import Low Scores and Import Champions for the checklist", async () => {
+		const { evt } = await playedWeeknight()
+
+		await t.http(admin).post(`/golfgenius/events/${evt.id}/import-low-scores`).expect(201)
+		await t.http(admin).post(`/golfgenius/events/${evt.id}/import-champions`).expect(201)
+
+		const res = await t.http(admin).get(`/events/${evt.id}/closeout`).expect(200)
+		const states = Object.fromEntries(
+			(res.body as EventCloseout).steps.map((s) => [s.key, s.state]),
+		)
+		expect(states).toMatchObject({ "import-low-scores": "done", "import-champions": "done" })
+	})
+
+	it("lists a season's low scores and an event's champions with player names", async () => {
+		const { evt } = await playedWeeknight()
+		const pat = await createUser()
+		await testDb()
+			.insert(lowScore)
+			.values({ season: 2026, courseName: "East", score: 33, playerId: pat.playerId, isNet: 0 })
+		await testDb().insert(champion).values({
+			season: 2026,
+			eventName: "Net LG/LN - East",
+			flight: "A",
+			score: 30,
+			playerId: pat.playerId,
+			isNet: 1,
+			eventId: evt.id,
+		})
+		const name = `${pat.firstName} ${pat.lastName}`
+
+		const lows = await t.http(admin).get("/seasons/2026/low-scores").expect(200)
+		expect(lows.body).toEqual([
+			expect.objectContaining({ courseName: "East", isNet: false, score: 33, playerName: name }),
+		])
+		const champs = await t.http(admin).get(`/champions?eventId=${evt.id}`).expect(200)
+		expect(champs.body).toEqual([
+			expect.objectContaining({ eventName: "Net LG/LN - East", flight: "A", playerName: name }),
+		])
+		await t.http(admin).get("/champions").expect(400)
 	})
 
 	it("requires Event Admin", async () => {

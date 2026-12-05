@@ -9,15 +9,11 @@ import {
 	ParseIntPipe,
 	Post,
 	Query,
-	UseInterceptors,
 } from "@nestjs/common"
 
 import { EventAdmin } from "../auth"
 
-import { LogIntegrationInterceptor } from "./interceptors/log-integration.interceptor"
-import { ImportChampionsService } from "./services/import-champions.service"
 import { IntegrationLogRepository } from "./integration-log.repository"
-import { LowScoresImportService } from "./services/low-scores-import.service"
 import { MemberSyncService } from "./services/member-sync.service"
 import { GolfGeniusJobsService, isGolfGeniusJob } from "./services/golf-genius-jobs.service"
 import { RosterExportService } from "./services/roster-export.service"
@@ -30,8 +26,6 @@ export class GolfgeniusController {
 	constructor(
 		@Inject(MemberSyncService) private readonly memberSync: MemberSyncService,
 		@Inject(RosterExportService) private readonly rosterExport: RosterExportService,
-		@Inject(ImportChampionsService) private readonly champions: ImportChampionsService,
-		@Inject(LowScoresImportService) private readonly lowScoresImport: LowScoresImportService,
 		@Inject(IntegrationLogRepository) private readonly integrationLog: IntegrationLogRepository,
 		@Inject(GolfGeniusJobsService) private readonly jobs: GolfGeniusJobsService,
 	) {}
@@ -53,16 +47,16 @@ export class GolfgeniusController {
 		return this.jobs.syncEvent(eventId)
 	}
 
+	/** Logged as Import Low Scores by the jobs service (also used by MCP), not an interceptor. */
 	@Post("events/:eventId/import-low-scores")
-	@UseInterceptors(LogIntegrationInterceptor)
 	async importLowScores(@Param("eventId", ParseIntPipe) eventId: number) {
-		return this.lowScoresImport.importLowScores(eventId)
+		return this.jobs.importLowScores(eventId)
 	}
 
+	/** Logged as Import Champions by the jobs service (also used by MCP), not an interceptor. */
 	@Post("events/:eventId/import-champions")
-	@UseInterceptors(LogIntegrationInterceptor)
 	async importChampions(@Param("eventId", ParseIntPipe) eventId: number) {
-		return this.champions.importChampions(eventId)
+		return this.jobs.importChampions(eventId)
 	}
 
 	@Get("/events/:id/logs")

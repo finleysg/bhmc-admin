@@ -1,13 +1,16 @@
-import { and, count, eq, inArray, lte, sql } from "drizzle-orm"
+import { and, asc, count, eq, inArray, lte, sql, type SQL } from "drizzle-orm"
 import type { MySql2Database } from "drizzle-orm/mysql2"
 
 import { Inject, Injectable, NotFoundException } from "@nestjs/common"
-import type { IntegrationActionName } from "@repo/domain/types"
+import type { ChampionView, IntegrationActionName, LowScoreView } from "@repo/domain/types"
 
 import {
+	champion,
 	DrizzleService,
 	event,
 	integrationLog,
+	lowScore,
+	player,
 	toDbString,
 	tournament,
 	tournamentResult,
@@ -158,5 +161,49 @@ export class CloseoutRepository {
 				),
 			)
 		return rows.length
+	}
+
+	/** A season's low scores on each course, gross and net, with who holds them. */
+	async lowScores(season: number): Promise<LowScoreView[]> {
+		const rows = await this.drizzle.db
+			.select({ lowScore, firstName: player.firstName, lastName: player.lastName })
+			.from(lowScore)
+			.innerJoin(player, eq(player.id, lowScore.playerId))
+			.where(eq(lowScore.season, season))
+			.orderBy(asc(lowScore.courseName), asc(lowScore.isNet), asc(lowScore.score))
+		return rows.map(({ lowScore: l, firstName, lastName }) => ({
+			id: l.id,
+			season: l.season,
+			courseName: l.courseName,
+			isNet: Boolean(l.isNet),
+			score: l.score,
+			playerId: l.playerId,
+			playerName: `${firstName} ${lastName}`,
+		}))
+	}
+
+	/** Champions for a season, an event, or both, with who won. */
+	async champions(filter: { season?: number; eventId?: number }): Promise<ChampionView[]> {
+		const where: SQL[] = []
+		if (filter.season !== undefined) where.push(eq(champion.season, filter.season))
+		if (filter.eventId !== undefined) where.push(eq(champion.eventId, filter.eventId))
+		const rows = await this.drizzle.db
+			.select({ champion, firstName: player.firstName, lastName: player.lastName })
+			.from(champion)
+			.innerJoin(player, eq(player.id, champion.playerId))
+			.where(and(...where))
+			.orderBy(asc(champion.eventName), asc(champion.flight), asc(champion.isNet))
+		return rows.map(({ champion: c, firstName, lastName }) => ({
+			id: c.id,
+			season: c.season,
+			eventId: c.eventId,
+			eventName: c.eventName,
+			flight: c.flight,
+			isNet: Boolean(c.isNet),
+			score: c.score,
+			playerId: c.playerId,
+			playerName: `${firstName} ${lastName}`,
+			teamId: c.teamId,
+		}))
 	}
 }

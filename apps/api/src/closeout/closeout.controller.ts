@@ -1,5 +1,14 @@
-import { Controller, Get, Inject, Param, ParseIntPipe, Post } from "@nestjs/common"
-import type { EventCloseout } from "@repo/domain/types"
+import {
+	BadRequestException,
+	Controller,
+	Get,
+	Inject,
+	Param,
+	ParseIntPipe,
+	Post,
+	Query,
+} from "@nestjs/common"
+import type { ChampionView, EventCloseout, LowScoreView } from "@repo/domain/types"
 
 import { Audit, type AuditContext } from "../audit"
 import { EventAdmin } from "../auth"
@@ -26,4 +35,26 @@ export class CloseoutController {
 	): Promise<EventCloseout> {
 		return this.service.close(eventId, audit)
 	}
+
+	/** The season's low scores on each course, gross and net. */
+	@Get("seasons/:season/low-scores")
+	async lowScores(@Param("season", ParseIntPipe) season: number): Promise<LowScoreView[]> {
+		return this.service.lowScores(season)
+	}
+
+	/** Champions for a season (`season`), an event (`eventId`), or both. */
+	@Get("champions")
+	async champions(
+		@Query("season") season?: string,
+		@Query("eventId") eventId?: string,
+	): Promise<ChampionView[]> {
+		return this.service.champions({ season: optionalInt(season), eventId: optionalInt(eventId) })
+	}
+}
+
+function optionalInt(value: string | undefined): number | undefined {
+	if (value === undefined || value === "") return undefined
+	const n = Number(value)
+	if (!Number.isInteger(n)) throw new BadRequestException(`"${value}" is not a whole number`)
+	return n
 }

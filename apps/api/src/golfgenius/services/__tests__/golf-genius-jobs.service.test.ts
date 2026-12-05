@@ -8,6 +8,8 @@ function createService() {
 	const teesheetImport = { importTeesheet: jest.fn() }
 	const progressTracker = { getActiveRun: jest.fn().mockReturnValue(null) }
 	const integrationLog = { createLogEntry: jest.fn().mockResolvedValue({}), findRun: jest.fn() }
+	const lowScores = { importLowScores: jest.fn() }
+	const champions = { importChampions: jest.fn() }
 	const service = new GolfGeniusJobsService(
 		eventSync as never,
 		rosterExport as never,
@@ -15,10 +17,21 @@ function createService() {
 		{} as never,
 		{} as never,
 		{} as never,
+		lowScores as never,
+		champions as never,
 		progressTracker as never,
 		integrationLog as never,
 	)
-	return { service, eventSync, rosterExport, teesheetImport, progressTracker, integrationLog }
+	return {
+		service,
+		eventSync,
+		rosterExport,
+		teesheetImport,
+		progressTracker,
+		integrationLog,
+		lowScores,
+		champions,
+	}
 }
 
 describe("GolfGeniusJobsService", () => {
@@ -46,6 +59,37 @@ describe("GolfGeniusJobsService", () => {
 			await expect(failure).rejects.toThrow(/No Golf Genius events found/)
 			expect(integrationLog.createLogEntry).toHaveBeenCalledWith(
 				expect.objectContaining({ actionName: "Sync Event", isSuccessful: 0 }),
+			)
+		})
+	})
+
+	describe("importLowScores and importChampions", () => {
+		it("logs what the import did", async () => {
+			const { service, lowScores, integrationLog } = createService()
+			lowScores.importLowScores.mockResolvedValue({ East: 1 })
+
+			expect(await service.importLowScores(721)).toEqual({ East: 1 })
+			expect(integrationLog.createLogEntry).toHaveBeenCalledWith(
+				expect.objectContaining({
+					actionName: "Import Low Scores",
+					eventId: 721,
+					isSuccessful: 1,
+					details: JSON.stringify({ East: 1 }, null, 2),
+				}),
+			)
+		})
+
+		it("logs a failure with its message and refuses", async () => {
+			const { service, champions, integrationLog } = createService()
+			champions.importChampions.mockRejectedValue(new Error("Event 721 has no tournaments"))
+
+			await expect(service.importChampions(721)).rejects.toBeInstanceOf(BadRequestException)
+			expect(integrationLog.createLogEntry).toHaveBeenCalledWith(
+				expect.objectContaining({
+					actionName: "Import Champions",
+					isSuccessful: 0,
+					details: JSON.stringify({ error: "Event 721 has no tournaments" }, null, 2),
+				}),
 			)
 		})
 	})

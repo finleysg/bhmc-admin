@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common"
 
+import { CloseoutModule } from "../closeout"
 import { ContentModule } from "../content"
 import { DocumentsModule } from "../documents"
 import { EventsModule } from "../events/events.module"
@@ -11,6 +12,7 @@ import { PublicSiteModule } from "../public-site"
 import { ReadinessModule } from "../readiness"
 import { RecordsModule } from "../records"
 import { RegistrationModule } from "../registration/registration.module"
+import { ReportsModule } from "../reports"
 
 import { McpAuthGuard } from "./mcp-auth.guard"
 import { McpController } from "./mcp.controller"
@@ -18,6 +20,7 @@ import { McpTools } from "./mcp-tools"
 
 @Module({
 	imports: [
+		CloseoutModule,
 		ContentModule,
 		DocumentsModule,
 		EventsModule,
@@ -29,6 +32,7 @@ import { McpTools } from "./mcp-tools"
 		ReadinessModule,
 		RecordsModule,
 		RegistrationModule,
+		ReportsModule,
 	],
 	controllers: [McpController],
 	providers: [McpAuthGuard, McpTools],

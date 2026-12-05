@@ -7,7 +7,7 @@
 - **claude.ai:** Customize → Connectors → Add custom connector, URL `https://<api host>/mcp`. Leave the OAuth settings at their defaults. Connect, then sign in with your bhmc.org email and password. Connectors added on claude.ai are also available in the Claude mobile app.
 - **Claude Code:** `claude mcp add --transport http bhmc https://<api host>/mcp` (locally `http://localhost:3333/mcp`). Then run `/mcp` to sign in.
 
-Only Event Admins, Club Admins, Board members, and superusers can connect, and each sees only the tools their roles allow. Board alone gets `whoami` and the library tools. Club content tools (documents, club documents, photos, tags) live in `club-tools.ts`; club records (aces, board members, Dam Cup, fee types, policies) and `find_players` in `record-tools.ts`.
+Only Event Admins, Club Admins, Board members, and superusers can connect, and each sees only the tools their roles allow. Board alone gets `whoami` and the library tools. Club content tools (documents, club documents, photos, tags) live in `club-tools.ts`; club records (aces, board members, Dam Cup, fee types, policies) and `find_players` in `record-tools.ts`; pre-event preparation in `golf-genius-tools.ts`; results and closeout in `closeout-tools.ts`.
 
 ## Tools
 
@@ -24,6 +24,11 @@ Only Event Admins, Club Admins, Board members, and superusers can connect, and e
 | `sync_golf_genius_roster`                                               | Event Admin             | `gg roster`                                     |
 | `import_golf_genius_tee_sheet`                                          | Event Admin             | `gg teesheet`                                   |
 | `get_golf_genius_run`                                                   | Event Admin             | `gg run`                                        |
+| `get_event_closeout`                                                    | Event Admin             | `closeout`                                      |
+| `import_golf_genius_results`                                            | Event Admin             | `gg import`                                     |
+| `close_event`                                                           | Event Admin             | `close`                                         |
+| `get_event_results`, `get_event_points`                                 | Event Admin             | `results`, `points`                             |
+| `list_low_scores`, `list_champions`                                     | Event Admin             | `low-scores`, `champions`                       |
 | `list_library_folders`, `list_library_folder`                           | Board                   | `library folders`, `ls`                         |
 | `get_library_file`, `get_library_file_text`                             | Board                   | `library file`, `text`                          |
 | `search_library`, `list_library_tags`                                   | Board                   | `library search`, `tags`                        |

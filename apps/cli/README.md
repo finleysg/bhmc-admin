@@ -23,6 +23,15 @@ pnpm -s bhmc gg roster 721 --apply --plan <planId> [--wait]   # apply exactly th
 pnpm -s bhmc gg teesheet 721 [--apply] [--wait] # import the tee sheet from Golf Genius
 pnpm -s bhmc gg run <runId> [--wait]            # a job's status, progress, and result
 pnpm -s bhmc documents post 721 ~/Documents/bhmc/Testing [--apply]   # post the tee sheet and flights PDFs: filed in the library, published
+
+# Results and closeout (Event Admin). Wrong results are fixed in Golf Genius and imported again.
+pnpm -s bhmc closeout 721                       # the imports that apply, each step's state and errors, and pending payouts
+pnpm -s bhmc gg import 721 results [--apply] [--wait]   # scores, points, results (jobs), low-scores, or champions
+pnpm -s bhmc close 721 [--apply]                # close after the challenge period: confirms pending payouts
+pnpm -s bhmc results 721                        # the imported results, a section per tournament
+pnpm -s bhmc points 721                         # the points the event awarded
+pnpm -s bhmc low-scores 2026                    # the season's low scores on each course
+pnpm -s bhmc champions --season 2026 [--event 721]       # champions for a season or an event
 pnpm -s bhmc season roll-forward --from 2026 [--to 2027] [--drop 720,715] [--date 667=2027-01-16] [--name 667="2027 Season Registration"] [--apply]
                                               # next season's events from 2026's (dry run lists each event's issues)
 pnpm -s bhmc fees change --season 2027 --fee-type "Cart Fee" --from 14 --to 15 [--event-type N] [--apply]

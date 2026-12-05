@@ -1,6 +1,7 @@
 import { ConflictException } from "@nestjs/common"
 import type { DjangoUser } from "@repo/domain/types"
 
+import type { CloseoutService } from "../../closeout"
 import type { ContentService } from "../../content"
 import type { DocumentsService } from "../../documents"
 import type { EventSetupService } from "../../events/setup/event-setup.service"
@@ -14,6 +15,7 @@ import type { LibraryService } from "../../library"
 import type { PhotosService } from "../../photos"
 import type { FeeTypesService, PoliciesService, RecordsService } from "../../records"
 import type { PlayerService } from "../../registration"
+import type { ReportsService } from "../../reports"
 import type { InspectorService } from "../../registration/inspector/inspector.service"
 import { McpTools, type ToolContext } from "../mcp-tools"
 
@@ -108,8 +110,21 @@ describe("McpTools", () => {
 		delete: jest.fn(),
 	}
 	const preparation = { forEvent: jest.fn() }
-	const golfGeniusJobs = { start: jest.fn(), run: jest.fn(), syncEvent: jest.fn() }
+	const golfGeniusJobs = {
+		start: jest.fn(),
+		run: jest.fn(),
+		syncEvent: jest.fn(),
+		importLowScores: jest.fn(),
+		importChampions: jest.fn(),
+	}
 	const rosterExport = { previewRosterSync: jest.fn() }
+	const closeout = {
+		forEvent: jest.fn(),
+		close: jest.fn(),
+		lowScores: jest.fn(),
+		champions: jest.fn(),
+	}
+	const reports = { getEventResultsReport: jest.fn(), getPointsReport: jest.fn() }
 	const tools = new McpTools(
 		readiness as unknown as ReadinessService,
 		{} as InspectorService,
@@ -128,6 +143,8 @@ describe("McpTools", () => {
 		preparation as unknown as PreparationService,
 		golfGeniusJobs as unknown as GolfGeniusJobsService,
 		rosterExport as unknown as RosterExportService,
+		closeout as unknown as CloseoutService,
+		reports as unknown as ReportsService,
 	)
 	const ctx: ToolContext = { user: user(["Event Admin"]), audit: { actorId: 7, client: "mcp" } }
 	const byName = (name: string) => tools.all.find((t) => t.name === name)!
@@ -412,6 +429,114 @@ describe("McpTools", () => {
 				status: "complete",
 				result: { created: 8, removed: 5, errors: [] },
 			})
+		})
+	})
+
+	describe("results and closeout", () => {
+		const text = (result: { content: { text: string }[] }) =>
+			JSON.parse(result.content[0].text) as Record<string, unknown>
+		const state = {
+			eventId: 721,
+			applies: true,
+			closed: false,
+			pendingPayouts: 12,
+			steps: [
+				{ key: "import-scores", title: "Import Scores", state: "done" },
+				{ key: "import-results", title: "Import Results", state: "todo" },
+				{ key: "import-champions", title: "Import Champions", state: "todo" },
+				{ key: "close", title: "Close Event", state: "todo" },
+			],
+		}
+
+		beforeEach(() => closeout.forEvent.mockResolvedValue(state))
+
+		it("is for Event Admins only", () => {
+			const names = (u: DjangoUser) => tools.forUser(u).map((t) => t.name)
+			const closeoutTools = [
+				"get_event_closeout",
+				"import_golf_genius_results",
+				"close_event",
+				"get_event_results",
+				"get_event_points",
+				"list_low_scores",
+				"list_champions",
+			]
+			expect(names(user(["Event Admin"]))).toEqual(expect.arrayContaining(closeoutTools))
+			expect(names(user(["Club Admin"]))).not.toContain("close_event")
+		})
+
+		it("previews an import, and refuses one that doesn't apply", async () => {
+			expect(
+				text(await run("import_golf_genius_results", { eventId: 721, import: "results" })),
+			).toMatchObject({ dryRun: true, wouldImport: "Import Results" })
+
+			const refused = await run("import_golf_genius_results", { eventId: 721, import: "points" })
+			expect(refused).toMatchObject({ isError: true })
+			expect(golfGeniusJobs.start).not.toHaveBeenCalled()
+		})
+
+		it("starts a job for scores, points, and results, and runs low scores and champions at once", async () => {
+			golfGeniusJobs.start.mockResolvedValue("run-5")
+			golfGeniusJobs.importChampions.mockResolvedValue({ championsCreated: 28, errors: [] })
+
+			expect(
+				text(
+					await run("import_golf_genius_results", {
+						eventId: 721,
+						import: "results",
+						apply: true,
+					}),
+				),
+			).toEqual({ runId: "run-5" })
+			expect(golfGeniusJobs.start).toHaveBeenCalledWith(721, "import-results")
+
+			expect(
+				text(
+					await run("import_golf_genius_results", {
+						eventId: 721,
+						import: "champions",
+						apply: true,
+					}),
+				),
+			).toEqual({ championsCreated: 28, errors: [] })
+			expect(golfGeniusJobs.importChampions).toHaveBeenCalledWith(721)
+		})
+
+		it("previews closing with what it would confirm, and closes with apply", async () => {
+			closeout.close.mockResolvedValue({ ...state, closed: true })
+
+			expect(text(await run("close_event", { eventId: 721 }))).toEqual({
+				dryRun: true,
+				closed: false,
+				wouldConfirm: 12,
+			})
+			expect(closeout.close).not.toHaveBeenCalled()
+
+			await run("close_event", { eventId: 721, apply: true })
+			expect(closeout.close).toHaveBeenCalledWith(721, ctx.audit)
+		})
+
+		it("reads results, points, low scores, and champions", async () => {
+			reports.getEventResultsReport.mockResolvedValue({
+				eventName: "Individual LG/LN",
+				sections: [{ title: "Net" }],
+				emptyRow: {},
+			})
+			reports.getPointsReport.mockResolvedValue([{ fullName: "Pat Smith", points: 25 }])
+			closeout.lowScores.mockResolvedValue([])
+			closeout.champions.mockResolvedValue([])
+
+			expect(text(await run("get_event_results", { eventId: 721 }))).toEqual({
+				eventName: "Individual LG/LN",
+				sections: [{ title: "Net" }],
+			})
+			await run("get_event_points", { eventId: 721 })
+			await run("list_low_scores", { season: 2026 })
+			await run("list_champions", { eventId: 721 })
+
+			expect(reports.getPointsReport).toHaveBeenCalledWith(721)
+			expect(closeout.lowScores).toHaveBeenCalledWith(2026)
+			expect(closeout.champions).toHaveBeenCalledWith({ season: undefined, eventId: 721 })
 		})
 	})
 

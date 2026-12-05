@@ -1,6 +1,6 @@
 import { BadRequestException, Inject, Injectable } from "@nestjs/common"
 import { clubWallClock } from "@repo/domain/functions"
-import type { EventCloseout } from "@repo/domain/types"
+import type { ChampionView, EventCloseout, LowScoreView } from "@repo/domain/types"
 
 import { AuditService, type AuditContext } from "../audit"
 import { DrizzleService } from "../database"
@@ -30,6 +30,7 @@ export class CloseoutService {
 			eventId,
 			applies: closeoutApplies(snapshot.event, clubWallClock(now.toISOString()).date),
 			closed: close?.state === "done",
+			pendingPayouts: snapshot.pendingPayouts,
 			steps,
 		}
 	}
@@ -66,6 +67,18 @@ export class CloseoutService {
 			throw error
 		}
 		return this.forEvent(eventId)
+	}
+
+	lowScores(season: number): Promise<LowScoreView[]> {
+		return this.repository.lowScores(season)
+	}
+
+	/** Champions for a season or an event (at least one is required). */
+	champions(filter: { season?: number; eventId?: number }): Promise<ChampionView[]> {
+		if (filter.season === undefined && filter.eventId === undefined) {
+			throw new BadRequestException("Give a season or an event")
+		}
+		return this.repository.champions(filter)
 	}
 
 	private async log(eventId: number, ok: boolean, details: Record<string, unknown>) {

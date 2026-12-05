@@ -12,6 +12,8 @@ import type { IntegrationLogRow } from "../../database"
 import { IntegrationLogRepository } from "../integration-log.repository"
 import { EventSyncService } from "./event-sync.service"
 import { ImportAllResultsService } from "./import-all-results.service"
+import { ImportChampionsService } from "./import-champions.service"
+import { LowScoresImportService } from "./low-scores-import.service"
 import { PointsImportService } from "./points-import.service"
 import { ProgressTracker } from "./progress-tracker"
 import { RosterExportService } from "./roster-export.service"
@@ -45,6 +47,8 @@ export class GolfGeniusJobsService {
 		@Inject(ScoresImportService) private readonly scoresImport: ScoresImportService,
 		@Inject(PointsImportService) private readonly pointsImport: PointsImportService,
 		@Inject(ImportAllResultsService) private readonly importAllResults: ImportAllResultsService,
+		@Inject(LowScoresImportService) private readonly lowScores: LowScoresImportService,
+		@Inject(ImportChampionsService) private readonly champions: ImportChampionsService,
 		@Inject(ProgressTracker) private readonly progressTracker: ProgressTracker,
 		@Inject(IntegrationLogRepository) private readonly integrationLog: IntegrationLogRepository,
 	) {}
@@ -118,6 +122,52 @@ export class GolfGeniusJobsService {
 				isSuccessful: 0,
 			})
 			// Golf Genius's answer ("no event on that date") is the operator's to fix: say it.
+			if (error instanceof HttpException) throw error
+			throw new BadRequestException(message)
+		}
+	}
+
+	/**
+	 * Records the season's new low scores on each course from the event's imported scores. Logged
+	 * as Import Low Scores, whether it works or not.
+	 */
+	async importLowScores(eventId: number) {
+		return this.logged("Import Low Scores", eventId, () => this.lowScores.importLowScores(eventId))
+	}
+
+	/**
+	 * Replaces the event's champions with each tournament's winners. Logged as Import Champions,
+	 * whether it works or not.
+	 */
+	async importChampions(eventId: number) {
+		return this.logged("Import Champions", eventId, () => this.champions.importChampions(eventId))
+	}
+
+	/** Runs a one-step action and logs its result, or its error (which is then rethrown). */
+	private async logged<T>(
+		actionName: IntegrationActionName,
+		eventId: number,
+		action: () => Promise<T>,
+	): Promise<T> {
+		try {
+			const result = await action()
+			await this.integrationLog.createLogEntry({
+				actionName,
+				actionDate: new Date(),
+				details: JSON.stringify(result, null, 2),
+				eventId,
+				isSuccessful: 1,
+			})
+			return result
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error)
+			await this.integrationLog.createLogEntry({
+				actionName,
+				actionDate: new Date(),
+				details: JSON.stringify({ error: message }, null, 2),
+				eventId,
+				isSuccessful: 0,
+			})
 			if (error instanceof HttpException) throw error
 			throw new BadRequestException(message)
 		}

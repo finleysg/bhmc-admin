@@ -15,6 +15,16 @@ import {
 	whoami,
 } from "./commands"
 import { loadConfig } from "./config"
+import {
+	champions,
+	closeEvent,
+	closeoutStatus,
+	eventPoints,
+	eventResults,
+	ggImport,
+	IMPORTS,
+	lowScores,
+} from "./closeout"
 import { documentsPost, ggRoster, ggRun, ggSyncEvent, ggTeesheet, prepStatus } from "./preparation"
 import { CredentialStore } from "./credentials"
 import { CliError } from "./errors"
@@ -757,7 +767,7 @@ program
 
 const gg = program
 	.command("gg")
-	.description("Golf Genius: sync an event, its roster, and its tee sheet")
+	.description("Golf Genius: sync an event, its roster, and its tee sheet; import its results")
 
 gg.command("sync-event <eventId>")
 	.description(
@@ -793,5 +803,52 @@ gg.command("run <runId>")
 	.action((runId: string, options: { wait?: boolean }) =>
 		run((ctx) => ggRun(ctx, runId, options))(),
 	)
+
+gg.command("import <eventId> <import>")
+	.description(
+		`Run a closeout import: ${IMPORTS.join(", ")} (dry run unless --apply). scores, points, and results run as jobs`,
+	)
+	.option("--apply", "import it")
+	.option("--wait", "wait for a job to finish")
+	.action((eventId: string, which: string, options: { apply?: boolean; wait?: boolean }) =>
+		run((ctx) => ggImport(ctx, eventId, which, options))(),
+	)
+
+program
+	.command("closeout <eventId>")
+	.description("Results and closeout: the imports that apply to an event, then closing it")
+	.action((eventId: string) => run((ctx) => closeoutStatus(ctx, eventId))())
+
+program
+	.command("close <eventId>")
+	.description(
+		"Close an event after the challenge period, confirming its pending payouts (dry run unless --apply)",
+	)
+	.option("--apply", "close it")
+	.action((eventId: string, options: { apply?: boolean }) =>
+		run((ctx) => closeEvent(ctx, eventId, options))(),
+	)
+
+program
+	.command("results <eventId>")
+	.description("An event's imported results, a section per tournament")
+	.action((eventId: string) => run((ctx) => eventResults(ctx, eventId))())
+
+program
+	.command("points <eventId>")
+	.description("The season points an event awarded")
+	.action((eventId: string) => run((ctx) => eventPoints(ctx, eventId))())
+
+program
+	.command("low-scores <season>")
+	.description("A season's low scores on each course, gross and net")
+	.action((season: string) => run((ctx) => lowScores(ctx, season))())
+
+program
+	.command("champions")
+	.description("Champions for a season, an event, or both")
+	.option("--season <season>", "the season")
+	.option("--event <eventId>", "the event")
+	.action((options: { season?: string; event?: string }) => run((ctx) => champions(ctx, options))())
 
 void program.parseAsync()

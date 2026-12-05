@@ -31,5 +31,32 @@ export interface EventCloseout {
 	applies: boolean
 	/** True once Close Event has run and no results are waiting for it since. */
 	closed: boolean
+	/** Results imported and not yet confirmed: what closing the event would confirm. */
+	pendingPayouts: number
 	steps: CloseoutStep[]
+}
+
+/** A season low score on one course, gross or net, with the player who holds it. */
+export interface LowScoreView {
+	id: number
+	season: number
+	courseName: string
+	isNet: boolean
+	score: number
+	playerId: number
+	playerName: string
+}
+
+/** A champion: a tournament (or event) winner, by flight. */
+export interface ChampionView {
+	id: number
+	season: number
+	eventId: number | null
+	eventName: string
+	flight: string
+	isNet: boolean
+	score: number
+	playerId: number
+	playerName: string
+	teamId: string | null
 }

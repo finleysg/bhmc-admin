@@ -12,6 +12,7 @@ import {
 } from "@repo/domain/types"
 
 import { toCurrentUser } from "../auth"
+import { CloseoutService } from "../closeout"
 import { EventSetupService } from "../events/setup/event-setup.service"
 import { SeasonFeeChangeService } from "../events/setup/season-fee-change.service"
 import { SeasonRollForwardService } from "../events/setup/season-roll-forward.service"
@@ -27,7 +28,9 @@ import { DocumentsService } from "../documents"
 import { PhotosService } from "../photos"
 import { FeeTypesService, PoliciesService, RecordsService } from "../records"
 import { PlayerService } from "../registration"
+import { ReportsService } from "../reports"
 
+import { closeoutTools } from "./closeout-tools"
 import { clubTools } from "./club-tools"
 import { golfGeniusTools } from "./golf-genius-tools"
 import { recordTools } from "./record-tools"
@@ -87,6 +90,8 @@ export class McpTools {
 		@Inject(PreparationService) private readonly preparation: PreparationService,
 		@Inject(GolfGeniusJobsService) private readonly golfGeniusJobs: GolfGeniusJobsService,
 		@Inject(RosterExportService) private readonly rosterExport: RosterExportService,
+		@Inject(CloseoutService) private readonly closeout: CloseoutService,
+		@Inject(ReportsService) private readonly reports: ReportsService,
 	) {
 		this.all = this.define()
 	}
@@ -603,6 +608,11 @@ export class McpTools {
 				preparation: this.preparation,
 				jobs: this.golfGeniusJobs,
 				rosterExport: this.rosterExport,
+			}),
+			...closeoutTools({
+				closeout: this.closeout,
+				jobs: this.golfGeniusJobs,
+				reports: this.reports,
 			}),
 			...recordTools({
 				records: this.records,

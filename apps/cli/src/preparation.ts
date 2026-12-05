@@ -17,7 +17,7 @@ const MAX_DOCUMENTS = 12
 const MAX_FILE_BYTES = 50 * 1024 * 1024
 const POLL_MS = 1500
 
-function eventIdOf(value: string): number {
+export function eventIdOf(value: string): number {
 	const n = Number(value)
 	if (!Number.isInteger(n) || n <= 0) throw new CliError(`Not an event id: ${value}`)
 	return n
@@ -74,7 +74,7 @@ export async function ggRun(ctx: CommandContext, runId: string, options: { wait?
 	}
 }
 
-async function startJob(
+export async function startJob(
 	ctx: CommandContext,
 	eventId: number,
 	job: string,

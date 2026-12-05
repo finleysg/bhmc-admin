@@ -55,6 +55,8 @@ const RESET_TABLES = [
 	"core_readinessdismissal",
 	"core_golfgeniusintegrationlog",
 	"events_eventpairing",
+	"core_lowscore",
+	"core_majorchampion",
 	"events_tournamentresult",
 	"events_tournament",
 	"events_round",
