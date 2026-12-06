@@ -97,3 +97,48 @@ export interface SwapPlayersResult {
 export interface UpdateGroupNotesInput {
 	notes: string | null
 }
+
+/** A fee in a preview: whose it is, what it is, and its amount in dollars. */
+export interface PlannedFee {
+	feeId: number
+	player: string
+	feeTypeName: string
+	amount: number
+}
+
+/** What a drop would do. */
+export interface DropPlayersPlan {
+	registrationId: number
+	players: string[]
+	/** The dropped slots open up ("available") or go away ("removed", events without slots to choose). */
+	slotsBecome: "available" | "removed"
+	/** Dropping from the season registration ends the players' membership. */
+	endsMembership: boolean
+	refunds: PlannedFee[]
+	refundTotal: number
+	/** Paid fees on the dropped players that won't be refunded: not chosen, $0, or paid outside Stripe (settle those directly). */
+	notRefunded: PlannedFee[]
+}
+
+/** What a move would do. */
+export interface MovePlayersPlan {
+	players: string[]
+	from: string
+	to: string
+	/** Moving to another course puts the players in a new group there. */
+	newGroup: boolean
+}
+
+/** What a replace would do. */
+export interface ReplacePlayerPlan {
+	slotId: number
+	from: string
+	to: string
+	greenFeeDifference: number | null
+}
+
+/** What a swap would do: each player's start before and after. */
+export interface SwapPlayersPlan {
+	playerA: { name: string; from: string; to: string }
+	playerB: { name: string; from: string; to: string }
+}

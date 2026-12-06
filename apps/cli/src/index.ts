@@ -16,6 +16,16 @@ import {
 } from "./commands"
 import { loadConfig } from "./config"
 import {
+	eventPlayersList,
+	groupDrop,
+	groupMove,
+	groupNotes,
+	groupReplace,
+	groupShow,
+	openSpots,
+	swapPlayers,
+} from "./event-players"
+import {
 	champions,
 	closeEvent,
 	closeoutStatus,
@@ -862,5 +872,100 @@ program
 	.option("--season <season>", "the season")
 	.option("--event <eventId>", "the event")
 	.action((options: { season?: string; event?: string }) => run((ctx) => champions(ctx, options))())
+
+// Event player management: an event's players and groups, and changes to them.
+
+program
+	.command("event-players <eventId>")
+	.description("An event's players by name, with their group, slot, start, and what they've paid")
+	.option("--search <words>", "only players matching a name, email, or GHIN")
+	.option("--page <n>", "the page, from 1")
+	.option("--page-size <n>", "25 (default), 50, or 100")
+	.action((eventId: string, options: ListOpts) =>
+		run((ctx) => eventPlayersList(ctx, eventId, options))(),
+	)
+
+program
+	.command("open-spots <eventId>")
+	.description("The starts on a course with room for a number of players")
+	.option("--course <id>", "the course")
+	.option("--players <n>", "how many players need room")
+	.action((eventId: string, options: { course?: string; players?: string }) =>
+		run((ctx) => openSpots(ctx, eventId, options))(),
+	)
+
+const group = program.command("group").description("One group (registration) of an event")
+
+group
+	.command("show <eventId> <groupId>")
+	.description("A group's start, notes, and slots with their players and fees")
+	.action((eventId: string, groupId: string) => run((ctx) => groupShow(ctx, eventId, groupId))())
+
+group
+	.command("drop <eventId> <groupId>")
+	.description(
+		"Drop players from the group, refunding the given Stripe fees first (dry run unless --apply)",
+	)
+	.option("--slots <ids>", "the players' slot ids, comma-separated")
+	.option("--refund <feeIds>", "fees to refund through Stripe, comma-separated")
+	.option("--apply", "drop them")
+	.action(
+		(
+			eventId: string,
+			groupId: string,
+			options: { slots?: string; refund?: string; apply?: boolean },
+		) => run((ctx) => groupDrop(ctx, eventId, groupId, options))(),
+	)
+
+group
+	.command("move <eventId> <groupId>")
+	.description("Move players to another start with room for them (dry run unless --apply)")
+	.option("--slots <ids>", "the players' slot ids, comma-separated")
+	.option("--hole <id>", "the start's hole id (see open-spots)")
+	.option("--order <n>", "the start's order (see open-spots)")
+	.option("--apply", "move them")
+	.action(
+		(
+			eventId: string,
+			groupId: string,
+			options: { slots?: string; hole?: string; order?: string; apply?: boolean },
+		) => run((ctx) => groupMove(ctx, eventId, groupId, options))(),
+	)
+
+group
+	.command("replace <eventId> <groupId>")
+	.description("Put another player in a slot of the group (dry run unless --apply)")
+	.option("--slot <id>", "the slot")
+	.option("--player <id>", "the replacement (see players find)")
+	.option("--apply", "replace")
+	.action(
+		(
+			eventId: string,
+			groupId: string,
+			options: { slot?: string; player?: string; apply?: boolean },
+		) => run((ctx) => groupReplace(ctx, eventId, groupId, options))(),
+	)
+
+group
+	.command("notes <eventId> <groupId>")
+	.description("Set or clear the group's notes (dry run unless --apply)")
+	.option("--text <notes>", "the notes")
+	.option("--clear", "clear them")
+	.option("--apply", "save")
+	.action(
+		(
+			eventId: string,
+			groupId: string,
+			options: { text?: string; clear?: boolean; apply?: boolean },
+		) => run((ctx) => groupNotes(ctx, eventId, groupId, options))(),
+	)
+
+program
+	.command("swap <eventId> <slotA> <slotB>")
+	.description("Swap the players of two slots in different groups (dry run unless --apply)")
+	.option("--apply", "swap them")
+	.action((eventId: string, slotA: string, slotB: string, options: { apply?: boolean }) =>
+		run((ctx) => swapPlayers(ctx, eventId, slotA, slotB, options))(),
+	)
 
 void program.parseAsync()

@@ -40,6 +40,16 @@ pnpm -s bhmc fees change --season 2027 --fee-type "Cart Fee" --from 14 --to 15 [
 pnpm -s bhmc inspect registration --event 742 [--player smith]  # the event's registrations, or a player's (name, GHIN, or email)
 pnpm -s bhmc inspect registration 51234 --event 742              # one registration: slots, fees, payments, live Stripe check, change log
 
+# Event player management (Event Admin). Changes are dry runs that show what would happen until --apply.
+pnpm -s bhmc event-players 721 [--search lee]   # the event's players with their group (registration) and slot ids
+pnpm -s bhmc group show 721 47433               # a group's start, notes, and slots with players and fees (refundable = paid through Stripe)
+pnpm -s bhmc open-spots 721 --course 3 --players 2   # starts with room, each with its hole id and order
+pnpm -s bhmc group drop 721 47433 --slots 142630 [--refund 113624] [--apply]   # drop players, refunding the given Stripe fees first
+pnpm -s bhmc group move 721 47433 --slots 142629,142630 --hole 19 --order 5 [--apply]   # move to a start with room
+pnpm -s bhmc group replace 721 47433 --slot 142630 --player 227 [--apply]   # put another player (see players find) in a slot
+pnpm -s bhmc group notes 721 47433 --text "Needs a cart" [--apply]           # or --clear
+pnpm -s bhmc swap 721 142630 142524 [--apply]   # swap the players of two slots in different groups
+
 # Document library (Board role). Folders are ids, or "root" for the top level.
 pnpm -s bhmc library folders                 # every folder you can see
 pnpm -s bhmc library ls [folderId]           # a folder's subfolders and files

@@ -13,12 +13,16 @@ import {
 } from "@nestjs/common"
 import type {
 	AvailableSlotGroup,
+	DropPlayersPlan,
 	DropPlayersResult,
 	EventGroup,
 	EventPlayerRow,
+	MovePlayersPlan,
 	MovePlayersResult,
 	Page,
+	ReplacePlayerPlan,
 	ReplacePlayerResult,
+	SwapPlayersPlan,
 	SwapPlayersResult,
 } from "@repo/domain/types"
 
@@ -69,6 +73,47 @@ export class EventPlayersController {
 		return this.service.openSpots(eventId, courseId, players)
 	}
 
+	// Previews (dry runs, for the CLI): what each change would do, changing nothing.
+
+	@Post("groups/:registrationId/drop/preview")
+	@HttpCode(200)
+	previewDrop(
+		@Param("eventId", ParseIntPipe) eventId: number,
+		@Param("registrationId", ParseIntPipe) registrationId: number,
+		@Body() body: unknown,
+	): Promise<DropPlayersPlan> {
+		return this.service.planDrop(eventId, registrationId, parseBody(dropSchema, body))
+	}
+
+	@Post("groups/:registrationId/move/preview")
+	@HttpCode(200)
+	previewMove(
+		@Param("eventId", ParseIntPipe) eventId: number,
+		@Param("registrationId", ParseIntPipe) registrationId: number,
+		@Body() body: unknown,
+	): Promise<MovePlayersPlan> {
+		return this.service.planMove(eventId, registrationId, parseBody(moveSchema, body))
+	}
+
+	@Post("groups/:registrationId/replace/preview")
+	@HttpCode(200)
+	previewReplace(
+		@Param("eventId", ParseIntPipe) eventId: number,
+		@Param("registrationId", ParseIntPipe) registrationId: number,
+		@Body() body: unknown,
+	): Promise<ReplacePlayerPlan> {
+		return this.service.planReplace(eventId, registrationId, parseBody(replaceSchema, body))
+	}
+
+	@Post("swap/preview")
+	@HttpCode(200)
+	previewSwap(
+		@Param("eventId", ParseIntPipe) eventId: number,
+		@Body() body: unknown,
+	): Promise<SwapPlayersPlan> {
+		return this.service.planSwap(eventId, parseBody(swapSchema, body))
+	}
+
 	@Post("groups/:registrationId/drop")
 	@UseInterceptors(RevalidatePublicEventsInterceptor)
 	drop(
@@ -112,15 +157,15 @@ export class EventPlayersController {
 	}
 
 	@Put("groups/:registrationId/notes")
-	@HttpCode(204)
 	async notes(
 		@Param("eventId", ParseIntPipe) eventId: number,
 		@Param("registrationId", ParseIntPipe) registrationId: number,
 		@Body() body: unknown,
 		@Audit() audit: AuditContext,
-	): Promise<void> {
+	): Promise<{ registrationId: number; notes: string | null }> {
 		const { notes } = parseBody(notesSchema, body)
 		await this.service.updateNotes(eventId, registrationId, notes, audit)
+		return { registrationId, notes }
 	}
 
 	@Post("swap")

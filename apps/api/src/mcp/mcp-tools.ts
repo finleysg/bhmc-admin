@@ -27,12 +27,13 @@ import { ContentService } from "../content"
 import { DocumentsService } from "../documents"
 import { PhotosService } from "../photos"
 import { FeeTypesService, PoliciesService, RecordsService } from "../records"
-import { PlayerService } from "../registration"
+import { EventPlayerService, PlayerService } from "../registration"
 import { ReportsService } from "../reports"
 
 import { closeoutTools } from "./closeout-tools"
 import { clubTools } from "./club-tools"
 import { golfGeniusTools } from "./golf-genius-tools"
+import { playerTools } from "./player-tools"
 import { recordTools } from "./record-tools"
 
 import {
@@ -93,6 +94,7 @@ export class McpTools {
 		@Inject(CloseoutService) private readonly closeout: CloseoutService,
 		@Inject(ReportsService) private readonly reports: ReportsService,
 		@Inject(ResultsPdfService) private readonly resultsPdf: ResultsPdfService,
+		@Inject(EventPlayerService) private readonly eventPlayers: EventPlayerService,
 	) {
 		this.all = this.define()
 	}
@@ -616,6 +618,7 @@ export class McpTools {
 				jobs: this.golfGeniusJobs,
 				reports: this.reports,
 			}),
+			...playerTools({ eventPlayers: this.eventPlayers, publicSite: this.publicSite }),
 			...recordTools({
 				records: this.records,
 				players: this.players,

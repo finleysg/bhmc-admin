@@ -1,18 +1,19 @@
 import { z } from "zod"
 
 const id = z.number().int().positive()
-const ids = z
+/** Slot ids, one per player, each given once. */
+export const slotIdsSchema = z
 	.array(id)
 	.min(1, "Choose at least one player")
 	.refine((v) => new Set(v).size === v.length, "Each slot may be given once")
 
 export const dropSchema = z.object({
-	slotIds: ids,
+	slotIds: slotIdsSchema,
 	refundFeeIds: z.array(id).default([]),
 })
 
 export const moveSchema = z.object({
-	slotIds: ids,
+	slotIds: slotIdsSchema,
 	holeId: id,
 	startingOrder: z.number().int().nonnegative(),
 })
@@ -32,7 +33,7 @@ export const notesSchema = z.object({
 })
 
 /** A member drops players of their own group; the server decides any refund. */
-export const memberDropSchema = z.object({ slotIds: ids })
+export const memberDropSchema = z.object({ slotIds: slotIdsSchema })
 
 /** A member moves their whole group. */
 export const memberMoveSchema = z.object({

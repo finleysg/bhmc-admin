@@ -9,7 +9,6 @@ import {
 	RegistrationStatusChoices,
 	StartTypeChoices,
 	type ClubEvent,
-	type RegistrationSlot,
 	type SlotGroup,
 	type SlotGroupSlot,
 } from "@repo/domain/types"
@@ -38,7 +37,7 @@ export function groupLabel(event: ClubEvent, group: SlotGroup): string {
 		return `Hole ${group.holeNumber}${group.startingOrder === 0 ? "A" : "B"}`
 	}
 	try {
-		return calculateTeeTime(event, { startingOrder: group.startingOrder } as RegistrationSlot)
+		return calculateTeeTime(event, { startingOrder: group.startingOrder })
 	} catch {
 		return `Tee time ${group.startingOrder + 1}`
 	}

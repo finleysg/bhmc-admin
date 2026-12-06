@@ -128,6 +128,80 @@ describe("Event player management (admin)", () => {
 		})
 	})
 
+	describe("previews", () => {
+		it("previews a drop's refunds and the paid fees it won't refund, changing nothing", async () => {
+			const { evt, me, partner, reg } = await teesheet()
+			const stripeFee = await payFee(evt.id, partner, reg.slotIds[1])
+			const cash = await payFee(evt.id, me, reg.slotIds[0], { code: "Cash" })
+
+			const res = await t
+				.http(admin)
+				.post(`/events/${evt.id}/groups/${reg.id}/drop/preview`)
+				.send({ slotIds: reg.slotIds, refundFeeIds: [stripeFee.feeId] })
+
+			expect(res.status).toBe(200)
+			expect(res.body).toMatchObject({
+				registrationId: reg.id,
+				slotsBecome: "available",
+				endsMembership: false,
+				refunds: [{ feeId: stripeFee.feeId, amount: 15 }],
+				refundTotal: 15,
+				notRefunded: [{ feeId: cash.feeId }],
+			})
+			expect(t.stripe.createRefund).not.toHaveBeenCalled()
+			expect(await slot(reg.slotIds[1])).toMatchObject({ playerId: partner.playerId })
+			expect(await audits()).toHaveLength(0)
+		})
+
+		it("refuses a move preview to a start without room", async () => {
+			const { evt, reg, hole: h } = await teesheet()
+
+			const res = await t
+				.http(admin)
+				.post(`/events/${evt.id}/groups/${reg.id}/move/preview`)
+				.send({ slotIds: reg.slotIds, holeId: h.id, startingOrder: 7 })
+
+			expect(res.status).toBe(409)
+		})
+
+		it("previews a move, a replace, and a swap", async () => {
+			const { evt, me, partner, reg, hole: h } = await teesheet()
+			const sub = await createUser()
+			const other = await createUser()
+			const theirs = await createRegistration(evt.id, [other])
+
+			const move = await t
+				.http(admin)
+				.post(`/events/${evt.id}/groups/${reg.id}/move/preview`)
+				.send({ slotIds: reg.slotIds, holeId: h.id, startingOrder: 1 })
+			expect(move.status).toBe(200)
+			expect(move.body).toMatchObject({
+				newGroup: false,
+				players: [`${me.firstName} ${me.lastName}`, `${partner.firstName} ${partner.lastName}`],
+			})
+
+			const replace = await t
+				.http(admin)
+				.post(`/events/${evt.id}/groups/${reg.id}/replace/preview`)
+				.send({ slotId: reg.slotIds[1], playerId: sub.playerId })
+			expect(replace.body).toMatchObject({ to: `${sub.firstName} ${sub.lastName}` })
+
+			const taken = await t
+				.http(admin)
+				.post(`/events/${evt.id}/groups/${reg.id}/replace/preview`)
+				.send({ slotId: reg.slotIds[1], playerId: other.playerId })
+			expect(taken.status).toBe(409)
+
+			const swap = await t
+				.http(admin)
+				.post(`/events/${evt.id}/swap/preview`)
+				.send({ slotAId: reg.slotIds[0], slotBId: theirs.slotIds[0] })
+			expect(swap.status).toBe(200)
+			expect(swap.body).toMatchObject({ playerA: { name: `${me.firstName} ${me.lastName}` } })
+			expect(await audits()).toHaveLength(0)
+		})
+	})
+
 	describe("POST .../drop", () => {
 		it("frees the slot, refunds the chosen Stripe fee, and records the drop", async () => {
 			const { evt, partner, reg } = await teesheet()
@@ -302,6 +376,20 @@ describe("Event player management (admin)", () => {
 			expect(res.status).toBe(201)
 			expect(t.stripe.createRefund).not.toHaveBeenCalled()
 			expect(await slot(reg.slotIds[1])).toMatchObject({ playerId: null })
+		})
+
+		it("refuses a slot given twice", async () => {
+			const { evt, reg } = await teesheet()
+
+			const res = await t
+				.http(admin)
+				.post(`/events/${evt.id}/groups/${reg.id}/drop`)
+				.send({ slotIds: [reg.slotIds[1], reg.slotIds[1]] })
+
+			expect(res.status).toBe(400)
+			expect(await slot(reg.slotIds[1])).toMatchObject({
+				status: RegistrationStatusChoices.RESERVED,
+			})
 		})
 
 		it("refuses a slot of another group", async () => {
@@ -487,7 +575,8 @@ describe("Event player management (admin)", () => {
 				.put(`/events/${evt.id}/groups/${reg.id}/notes`)
 				.send({ notes: "Needs a cart" })
 
-			expect(res.status).toBe(204)
+			expect(res.status).toBe(200)
+			expect(res.body).toEqual({ registrationId: reg.id, notes: "Needs a cart" })
 			const [row] = await db().select().from(registration).where(eq(registration.id, reg.id))
 			expect(row.notes).toBe("Needs a cart")
 			expect((await audits())[0]).toMatchObject({ operation: "registration.notes.update" })

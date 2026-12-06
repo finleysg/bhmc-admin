@@ -14,7 +14,7 @@ import type { PreparationService, ReadinessService } from "../../readiness"
 import type { LibraryService } from "../../library"
 import type { PhotosService } from "../../photos"
 import type { FeeTypesService, PoliciesService, RecordsService } from "../../records"
-import type { PlayerService } from "../../registration"
+import type { EventPlayerService, PlayerService } from "../../registration"
 import type { ReportsService } from "../../reports"
 import type { InspectorService } from "../../registration/inspector/inspector.service"
 import { McpTools, type ToolContext } from "../mcp-tools"
@@ -126,6 +126,20 @@ describe("McpTools", () => {
 	}
 	const reports = { getEventResultsReport: jest.fn(), getPointsReport: jest.fn() }
 	const resultsPdf = { layout: jest.fn(), post: jest.fn() }
+	const eventPlayers = {
+		list: jest.fn(),
+		group: jest.fn(),
+		openSpots: jest.fn(),
+		planDrop: jest.fn(),
+		drop: jest.fn(),
+		planMove: jest.fn(),
+		move: jest.fn(),
+		planReplace: jest.fn(),
+		replace: jest.fn(),
+		planSwap: jest.fn(),
+		swap: jest.fn(),
+		updateNotes: jest.fn(),
+	}
 	const tools = new McpTools(
 		readiness as unknown as ReadinessService,
 		{} as InspectorService,
@@ -147,6 +161,7 @@ describe("McpTools", () => {
 		closeout as unknown as CloseoutService,
 		reports as unknown as ReportsService,
 		resultsPdf as unknown as ResultsPdfService,
+		eventPlayers as unknown as EventPlayerService,
 	)
 	const ctx: ToolContext = { user: user(["Event Admin"]), audit: { actorId: 7, client: "mcp" } }
 	const byName = (name: string) => tools.all.find((t) => t.name === name)!
@@ -575,6 +590,81 @@ describe("McpTools", () => {
 			expect(reports.getPointsReport).toHaveBeenCalledWith(721)
 			expect(closeout.lowScores).toHaveBeenCalledWith(2026)
 			expect(closeout.champions).toHaveBeenCalledWith({ season: undefined, eventId: 721 })
+		})
+	})
+
+	describe("event player management", () => {
+		const text = (result: { content: { text: string }[] }) =>
+			JSON.parse(result.content[0].text) as unknown
+		it("is for Event Admins only", () => {
+			const names = (u: DjangoUser) => tools.forUser(u).map((t) => t.name)
+			const playerTools = [
+				"list_event_players",
+				"get_event_group",
+				"list_open_spots",
+				"drop_players",
+				"move_players",
+				"replace_player",
+				"swap_players",
+				"set_group_notes",
+			]
+			expect(names(user(["Event Admin"]))).toEqual(expect.arrayContaining(playerTools))
+			expect(names(user(["Club Admin"]))).not.toContain("drop_players")
+		})
+
+		it("previews a drop without apply, then drops as the operator from MCP", async () => {
+			const plan = { registrationId: 9, players: ["Ann Lee"], refunds: [], refundTotal: 0 }
+			eventPlayers.planDrop.mockResolvedValue(plan)
+			eventPlayers.drop.mockResolvedValue({ droppedCount: 1, refunds: [] })
+			const args = { eventId: 721, registrationId: 9, slotIds: [5], refundFeeIds: [11] }
+
+			expect(text(await run("drop_players", args))).toEqual({ dryRun: true, ...plan })
+			expect(eventPlayers.drop).not.toHaveBeenCalled()
+
+			await run("drop_players", { ...args, apply: true })
+			expect(eventPlayers.drop).toHaveBeenCalledWith(
+				721,
+				9,
+				{ slotIds: [5], refundFeeIds: [11] },
+				{ kind: "admin", audit: ctx.audit },
+			)
+			expect(publicSite.revalidate).toHaveBeenCalledWith(["events", "event-slots-721"])
+		})
+
+		it("refuses a slot given twice before calling the service", () => {
+			for (const name of ["drop_players", "move_players"]) {
+				const parsed = byName(name).inputSchema!.safeParse({
+					eventId: 721,
+					registrationId: 9,
+					slotIds: [5, 5],
+					holeId: 3,
+					startingOrder: 1,
+				})
+				expect(parsed.success).toBe(false)
+			}
+			expect(eventPlayers.planDrop).not.toHaveBeenCalled()
+			expect(eventPlayers.planMove).not.toHaveBeenCalled()
+		})
+
+		it("swaps only with apply", async () => {
+			eventPlayers.planSwap.mockResolvedValue({ playerA: {}, playerB: {} })
+
+			await run("swap_players", { eventId: 721, slotAId: 1, slotBId: 2 })
+			expect(eventPlayers.swap).not.toHaveBeenCalled()
+
+			await run("swap_players", { eventId: 721, slotAId: 1, slotBId: 2, apply: true })
+			expect(eventPlayers.swap).toHaveBeenCalledWith(721, { slotAId: 1, slotBId: 2 }, ctx.audit)
+		})
+
+		it("previews notes as before and after, and clears blank notes", async () => {
+			eventPlayers.group.mockResolvedValue({ notes: "Cart" })
+
+			expect(
+				text(await run("set_group_notes", { eventId: 721, registrationId: 9, notes: "  " })),
+			).toEqual({ dryRun: true, registrationId: 9, before: "Cart", after: null })
+
+			await run("set_group_notes", { eventId: 721, registrationId: 9, notes: "Walk", apply: true })
+			expect(eventPlayers.updateNotes).toHaveBeenCalledWith(721, 9, "Walk", ctx.audit)
 		})
 	})
 

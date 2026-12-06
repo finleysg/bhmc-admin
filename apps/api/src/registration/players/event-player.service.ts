@@ -13,19 +13,24 @@ import {
 	RegistrationStatusChoices,
 	type AvailableSlotGroup,
 	type ClubEvent,
+	type CompleteClubEvent,
 	type DropPlayersInput,
+	type DropPlayersPlan,
 	type DropPlayersResult,
 	type EventGroup,
 	type EventPlayerRow,
 	type Hole,
 	type MovePlayersInput,
+	type MovePlayersPlan,
 	type MovePlayersResult,
 	type Page,
 	type RegistrationSlot,
 	type RegistrationStatusValue,
 	type ReplacePlayerInput,
+	type ReplacePlayerPlan,
 	type ReplacePlayerResult,
 	type SwapPlayersInput,
+	type SwapPlayersPlan,
 	type SwapPlayersResult,
 } from "@repo/domain/types"
 
@@ -33,7 +38,12 @@ import { AuditService, type AuditContext } from "../../audit"
 import { toPage, type Paging } from "../../common"
 import { CoursesService } from "../../courses"
 import { toHole } from "../../courses/mappers"
-import { DrizzleService, toDbString, type RegistrationSlotRow } from "../../database"
+import {
+	DrizzleService,
+	toDbString,
+	type PlayerRow,
+	type RegistrationSlotRow,
+} from "../../database"
 import { EventsService } from "../../events"
 import { EventRegistrationWaveError } from "../errors/registration.errors"
 import { isPaymentIntentId } from "../inspector/stripe-check"
@@ -229,20 +239,11 @@ export class EventPlayerService {
 		input: DropPlayersInput,
 		actor: EventPlayerActor,
 	): Promise<DropPlayersResult> {
-		await this.findGroup(eventId, registrationId)
-		const event = await this.events.getCompleteClubEventById(eventId, false)
-		const groupSlots = await this.repository.findGroupSlots(registrationId)
-		// Who is in each slot, and where each fee to refund is, before refunding: the drop must
-		// find the same under its lock, or a change made meanwhile (a swap, say) would drop
-		// someone else.
-		const players = new Map(
-			this.assertDroppable(
-				groupSlots.map((s) => s.slot),
-				input.slotIds,
-			).map((s) => [s.id, s.playerId]),
+		const { event, players, toRefund, names } = await this.prepareDrop(
+			eventId,
+			registrationId,
+			input,
 		)
-		const toRefund = await this.feesToRefund(input)
-		const names = groupSlots.filter((s) => input.slotIds.includes(s.slot.id)).map(fullName)
 
 		const issued = toRefund.size
 			? await this.refunds.refundFees([...toRefund.keys()], actorId(actor))
@@ -328,29 +329,8 @@ export class EventPlayerService {
 		input: MovePlayersInput,
 		actor: EventPlayerActor,
 	): Promise<MovePlayersResult> {
-		const { registration } = await this.findGroup(eventId, registrationId)
-		const event = await this.events.getEventById(eventId)
-		if (!event.canChoose) {
-			throw new BadRequestException("Players don't choose a start for this event")
-		}
-		const destination = await this.repository.findHole(input.holeId)
-		if (!destination) throw new BadRequestException(`Hole ${input.holeId} not found`)
-		if (getRegistrationWindow(event) === "priority" && event.signupWaves) {
-			const wave = getStartingWave(event, input.startingOrder, destination.holeNumber)
-			if (wave > getCurrentWave(event)) throw new EventRegistrationWaveError(wave)
-		}
-
-		const groupSlots = await this.repository.findGroupSlots(registrationId)
-		const sources = this.assertDroppable(
-			groupSlots.map((s) => s.slot),
-			input.slotIds,
-		)
-		const candidateIds = (
-			await this.repository.findSlotIdsAtStart(eventId, input.holeId, input.startingOrder)
-		).filter((id) => !input.slotIds.includes(id))
-		const from = await this.startParts(event, toSlotStart(sources[0]), registration.courseId)
-		const to = await this.startParts(event, input, destination.courseId)
-		const crossCourse = registration.courseId !== destination.courseId
+		const { event, destination, groupSlots, sources, candidateIds, from, to, crossCourse } =
+			await this.prepareMove(eventId, registrationId, input)
 
 		const destinationId = await this.drizzle.db.transaction(async (tx) => {
 			const [group] = await this.repository.lockRegistrations(tx, [registrationId])
@@ -435,15 +415,7 @@ export class EventPlayerService {
 		input: ReplacePlayerInput,
 		actor: EventPlayerActor,
 	): Promise<ReplacePlayerResult> {
-		const { registration } = await this.findGroup(eventId, registrationId)
-		const event = await this.events.getCompleteClubEventById(eventId, false)
-		const groupSlots = await this.repository.findGroupSlots(registrationId)
-		const current = groupSlots.find((s) => s.slot.id === input.slotId)
-		if (!current) throw new BadRequestException(`Slot ${input.slotId} is not in this group`)
-		const [replacement] = await this.repository.findPlayers([input.playerId])
-		if (!replacement) throw new NotFoundException(`Player ${input.playerId} not found`)
-		const where = await this.startParts(event, toSlotStart(current.slot), registration.courseId)
-		const greens = event.eventFees.find((f) => f.feeType?.code === "GREENS")
+		const { event, replacement, where } = await this.prepareReplace(eventId, registrationId, input)
 
 		let greenFeeDifference: number | null = null
 		try {
@@ -466,12 +438,7 @@ export class EventPlayerService {
 				const [original] = await this.repository.findPlayers([slot.playerId])
 				await this.repository.setSlotPlayer(tx, slot.id, input.playerId)
 
-				if (greens) {
-					const date = new Date(event.startDate)
-					greenFeeDifference =
-						getAmount(greens, toPlayer(replacement), date) -
-						getAmount(greens, toPlayer(original), date)
-				}
+				greenFeeDifference = greenFeeDifferenceOf(event, original, replacement)
 				if (actor.kind === "admin") {
 					await this.audit.record(tx, actor.audit, {
 						operation: "registration.player.replace",
@@ -513,21 +480,10 @@ export class EventPlayerService {
 		input: SwapPlayersInput,
 		audit: AuditContext,
 	): Promise<SwapPlayersResult> {
-		const event = await this.events.getEventById(eventId)
-		const [a, b] = this.assertSwappable(
-			await this.repository.findSlots([input.slotAId, input.slotBId]),
+		const { event, a, b, regA, regB, playerA, playerB, nameA, nameB } = await this.prepareSwap(
 			eventId,
 			input,
 		)
-		const [regA, regB] = await Promise.all([
-			this.repository.findRegistration(a.registrationId!),
-			this.repository.findRegistration(b.registrationId!),
-		])
-		const players = await this.repository.findPlayers([a.playerId!, b.playerId!])
-		const playerA = players.find((p) => p.id === a.playerId)!
-		const playerB = players.find((p) => p.id === b.playerId)!
-		const nameA = fullName(playerA)
-		const nameB = fullName(playerB)
 
 		await this.drizzle.db.transaction(async (tx) => {
 			await this.repository.lockRegistrations(tx, [a.registrationId!, b.registrationId!])
@@ -622,6 +578,194 @@ export class EventPlayerService {
 		})
 	}
 
+	// ==================== PREVIEWS ====================
+	// What a change would do, with the same checks it makes, changing nothing (for the CLI's and
+	// MCP's dry runs). A change can still be refused if the group changes before it is made.
+
+	async planDrop(
+		eventId: number,
+		registrationId: number,
+		input: DropPlayersInput,
+	): Promise<DropPlayersPlan> {
+		const { event, groupSlots, toRefund, names, fees } = await this.prepareDrop(
+			eventId,
+			registrationId,
+			input,
+		)
+		const nameOf = (slotId: number | null) =>
+			fullName(groupSlots.find((s) => s.slot.id === slotId) ?? { firstName: "", lastName: "" })
+		const planned = (f: (typeof fees)[number]) => ({
+			feeId: f.fee.id,
+			player: nameOf(f.fee.registrationSlotId),
+			feeTypeName: f.feeTypeName,
+			amount: Number(f.fee.amount),
+		})
+		const refunds = fees.filter((f) => toRefund.has(f.fee.id)).map(planned)
+		return {
+			registrationId,
+			players: names,
+			slotsBecome: event.canChoose ? "available" : "removed",
+			endsMembership: event.eventType === EventTypeChoices.SEASON_REGISTRATION,
+			refunds,
+			refundTotal: refunds.reduce((sum, f) => sum + f.amount, 0),
+			notRefunded: fees.filter((f) => f.fee.isPaid && !toRefund.has(f.fee.id)).map(planned),
+		}
+	}
+
+	async planMove(
+		eventId: number,
+		registrationId: number,
+		input: MovePlayersInput,
+	): Promise<MovePlayersPlan> {
+		const { groupSlots, sources, candidateIds, from, to, crossCourse } = await this.prepareMove(
+			eventId,
+			registrationId,
+			input,
+		)
+		const open = (await this.repository.findSlots(candidateIds)).filter(
+			(s) => s.status === AVAILABLE,
+		)
+		if (open.length < sources.length) {
+			throw new ConflictException(
+				`That start has room for ${open.length}, not ${sources.length}. Choose another start.`,
+			)
+		}
+		return {
+			players: groupSlots.filter((s) => input.slotIds.includes(s.slot.id)).map(fullName),
+			from: label(from),
+			to: label(to),
+			newGroup: crossCourse,
+		}
+	}
+
+	async planReplace(
+		eventId: number,
+		registrationId: number,
+		input: ReplacePlayerInput,
+	): Promise<ReplacePlayerPlan> {
+		const { event, current, replacement } = await this.prepareReplace(
+			eventId,
+			registrationId,
+			input,
+		)
+		const { slot } = current
+		if (slot.status !== RESERVED || slot.playerId === null) {
+			throw new BadRequestException(`Slot ${slot.id} has no registered player`)
+		}
+		if (slot.playerId === input.playerId) {
+			throw new BadRequestException(`${fullName(replacement)} is already in that slot`)
+		}
+		if (await this.registrations.findRegistrationIdByEventAndPlayer(eventId, input.playerId)) {
+			throw new ConflictException(`${fullName(replacement)} is already registered for this event`)
+		}
+		const [original] = await this.repository.findPlayers([slot.playerId])
+		return {
+			slotId: slot.id,
+			from: fullName(original),
+			to: fullName(replacement),
+			greenFeeDifference: greenFeeDifferenceOf(event, original, replacement),
+		}
+	}
+
+	async planSwap(eventId: number, input: SwapPlayersInput): Promise<SwapPlayersPlan> {
+		const { event, a, b, regA, regB, nameA, nameB } = await this.prepareSwap(eventId, input)
+		const [startA, startB] = await Promise.all([
+			this.startParts(event, toSlotStart(a), regA?.registration.courseId ?? null),
+			this.startParts(event, toSlotStart(b), regB?.registration.courseId ?? null),
+		])
+		return {
+			playerA: { name: nameA, from: label(startA), to: label(startB) },
+			playerB: { name: nameB, from: label(startB), to: label(startA) },
+		}
+	}
+
+	// ==================== PREPARATION ====================
+	// Each change's checks before its transaction, shared with its preview.
+
+	private async prepareDrop(eventId: number, registrationId: number, input: DropPlayersInput) {
+		await this.findGroup(eventId, registrationId)
+		const event = await this.events.getCompleteClubEventById(eventId, false)
+		const groupSlots = await this.repository.findGroupSlots(registrationId)
+		// Who is in each slot, and where each fee to refund is, before refunding: the drop must
+		// find the same under its lock, or a change made meanwhile (a swap, say) would drop
+		// someone else.
+		const players = new Map(
+			this.assertDroppable(
+				groupSlots.map((s) => s.slot),
+				input.slotIds,
+			).map((s) => [s.id, s.playerId]),
+		)
+		const fees = await this.repository.findFeesOfSlots(input.slotIds)
+		const toRefund = this.feesToRefund(input, fees)
+		const names = groupSlots.filter((s) => input.slotIds.includes(s.slot.id)).map(fullName)
+		return { event, groupSlots, players, fees, toRefund, names }
+	}
+
+	private async prepareMove(eventId: number, registrationId: number, input: MovePlayersInput) {
+		const { registration } = await this.findGroup(eventId, registrationId)
+		const event = await this.events.getEventById(eventId)
+		if (!event.canChoose) {
+			throw new BadRequestException("Players don't choose a start for this event")
+		}
+		const destination = await this.repository.findHole(input.holeId)
+		if (!destination) throw new BadRequestException(`Hole ${input.holeId} not found`)
+		if (getRegistrationWindow(event) === "priority" && event.signupWaves) {
+			const wave = getStartingWave(event, input.startingOrder, destination.holeNumber)
+			if (wave > getCurrentWave(event)) throw new EventRegistrationWaveError(wave)
+		}
+		const groupSlots = await this.repository.findGroupSlots(registrationId)
+		const sources = this.assertDroppable(
+			groupSlots.map((s) => s.slot),
+			input.slotIds,
+		)
+		const candidateIds = (
+			await this.repository.findSlotIdsAtStart(eventId, input.holeId, input.startingOrder)
+		).filter((id) => !input.slotIds.includes(id))
+		const from = await this.startParts(event, toSlotStart(sources[0]), registration.courseId)
+		const to = await this.startParts(event, input, destination.courseId)
+		const crossCourse = registration.courseId !== destination.courseId
+		return { event, destination, groupSlots, sources, candidateIds, from, to, crossCourse }
+	}
+
+	private async prepareReplace(eventId: number, registrationId: number, input: ReplacePlayerInput) {
+		const { registration } = await this.findGroup(eventId, registrationId)
+		const event = await this.events.getCompleteClubEventById(eventId, false)
+		const groupSlots = await this.repository.findGroupSlots(registrationId)
+		const current = groupSlots.find((s) => s.slot.id === input.slotId)
+		if (!current) throw new BadRequestException(`Slot ${input.slotId} is not in this group`)
+		const [replacement] = await this.repository.findPlayers([input.playerId])
+		if (!replacement) throw new NotFoundException(`Player ${input.playerId} not found`)
+		const where = await this.startParts(event, toSlotStart(current.slot), registration.courseId)
+		return { event, current, replacement, where }
+	}
+
+	private async prepareSwap(eventId: number, input: SwapPlayersInput) {
+		const event = await this.events.getEventById(eventId)
+		const [a, b] = this.assertSwappable(
+			await this.repository.findSlots([input.slotAId, input.slotBId]),
+			eventId,
+			input,
+		)
+		const [regA, regB] = await Promise.all([
+			this.repository.findRegistration(a.registrationId!),
+			this.repository.findRegistration(b.registrationId!),
+		])
+		const players = await this.repository.findPlayers([a.playerId!, b.playerId!])
+		const playerA = players.find((p) => p.id === a.playerId)!
+		const playerB = players.find((p) => p.id === b.playerId)!
+		return {
+			event,
+			a,
+			b,
+			regA,
+			regB,
+			playerA,
+			playerB,
+			nameA: fullName(playerA),
+			nameB: fullName(playerB),
+		}
+	}
+
 	// ==================== HELPERS ====================
 
 	private async findGroup(eventId: number, registrationId: number) {
@@ -632,11 +776,17 @@ export class EventPlayerService {
 		return found
 	}
 
-	/** The group's slots being dropped or moved: each must be in the group, Reserved, with a player. */
+	/**
+	 * The group's slots being dropped or moved: each given once, in the group, Reserved, with a
+	 * player.
+	 */
 	private assertDroppable(
 		groupSlots: RegistrationSlotRow[],
 		slotIds: number[],
 	): RegistrationSlotRow[] {
+		if (new Set(slotIds).size !== slotIds.length) {
+			throw new BadRequestException("Each slot may be given once")
+		}
 		return slotIds.map((id) => {
 			const slot = groupSlots.find((s) => s.id === id)
 			if (!slot) throw new BadRequestException(`Slot ${id} is not in this group`)
@@ -658,10 +808,11 @@ export class EventPlayerService {
 	 * The fees to refund, by fee id, with the slot each is on. Each must be on a player being
 	 * dropped and paid through Stripe; a $0 fee needs no refund and is left out.
 	 */
-	private async feesToRefund(input: DropPlayersInput): Promise<Map<number, number>> {
+	private feesToRefund(
+		input: DropPlayersInput,
+		fees: Awaited<ReturnType<EventPlayerRepository["findFeesOfSlots"]>>,
+	): Map<number, number> {
 		const toRefund = new Map<number, number>()
-		if (input.refundFeeIds.length === 0) return toRefund
-		const fees = await this.repository.findFeesOfSlots(input.slotIds)
 		for (const id of input.refundFeeIds) {
 			const found = fees.find((f) => f.fee.id === id)
 			if (!found) throw new BadRequestException(`Fee ${id} is not on a player being dropped`)
@@ -711,6 +862,20 @@ export class EventPlayerService {
 		const start = startOf(event, slot, course.holes)
 		return start ? { course: course.name, start } : { course: course.name }
 	}
+}
+
+/** The replacement's greens fee less the original player's; null when the event has none. */
+function greenFeeDifferenceOf(
+	event: CompleteClubEvent,
+	original: PlayerRow,
+	replacement: PlayerRow,
+): number | null {
+	const greens = event.eventFees.find((f) => f.feeType?.code === "GREENS")
+	if (!greens) return null
+	const date = new Date(event.startDate)
+	return (
+		getAmount(greens, toPlayer(replacement), date) - getAmount(greens, toPlayer(original), date)
+	)
 }
 
 /** A fee that can be refunded through Stripe: paid, through Stripe, and more than $0. */

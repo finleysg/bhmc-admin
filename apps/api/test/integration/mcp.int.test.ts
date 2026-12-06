@@ -3,11 +3,11 @@ import { eq } from "drizzle-orm"
 import request from "supertest"
 import type { App } from "supertest/types"
 
-import { adminAuditEntry, eventFee, feeType } from "../../src/database"
+import { adminAuditEntry, eventFee, feeType, registrationSlot } from "../../src/database"
 import { LibraryService } from "../../src/library"
 import { createTestApp, TestApp } from "./support/app"
 import { closeTestDb, resetDb, testDb } from "./support/db"
-import { createEvent, createUser, TestUser } from "./support/factories"
+import { createEvent, createRegistration, createUser, TestUser } from "./support/factories"
 
 const REDIRECT = "https://claude.ai/api/mcp/auth_callback"
 const PASSWORD = "fairway-2027"
@@ -309,6 +309,46 @@ describe("MCP over OAuth", () => {
 		const audit = await testDb().select().from(adminAuditEntry)
 		expect(audit.length).toBeGreaterThan(0)
 		expect(audit.every((a) => a.client === "mcp" && a.actorId === user.id)).toBe(true)
+	})
+
+	it("previews replacing a player without apply and audits the replace as mcp", async () => {
+		const user = await createUser({ roles: ["event-admin"], password: PASSWORD })
+		const { tokens } = await tokensFor(user)
+		const ev = await createEvent()
+		const [me, partner, sub] = [await createUser(), await createUser(), await createUser()]
+		const reg = await createRegistration(ev.id, [me, partner])
+		const args = {
+			eventId: ev.id,
+			registrationId: reg.id,
+			slotId: reg.slotIds[1],
+			playerId: sub.playerId,
+		}
+		const playerIn = async () =>
+			(
+				await testDb()
+					.select()
+					.from(registrationSlot)
+					.where(eq(registrationSlot.id, reg.slotIds[1]))
+			)[0].playerId
+
+		const preview = await callTool(tokens.access_token, "replace_player", args)
+		expect(preview.isError).toBe(false)
+		expect(JSON.parse(preview.text)).toMatchObject({
+			dryRun: true,
+			from: `${partner.firstName} ${partner.lastName}`,
+			to: `${sub.firstName} ${sub.lastName}`,
+		})
+		expect(await playerIn()).toBe(partner.playerId)
+
+		const applied = await callTool(tokens.access_token, "replace_player", { ...args, apply: true })
+		expect(applied.isError).toBe(false)
+		expect(await playerIn()).toBe(sub.playerId)
+		const [audit] = await testDb().select().from(adminAuditEntry)
+		expect(audit).toMatchObject({
+			operation: "registration.player.replace",
+			client: "mcp",
+			actorId: user.id,
+		})
 	})
 
 	it("rotates refresh tokens, revokes the grant when an old one is reused", async () => {
