@@ -9,7 +9,7 @@ import {
 import { CompleteClubEvent, RegisteredPlayer, RosterSyncPreview } from "@repo/domain/types"
 
 import { EventsService } from "../../events/events.service"
-import { PlayerService } from "../../registration/services/player.service"
+import { EventRosterService } from "../../registration/services/event-roster.service"
 import { ApiClient } from "../api-client"
 import { GgMember } from "../api-data"
 import { ExportResult } from "../dto"
@@ -30,7 +30,7 @@ export class RosterExportService {
 
 	constructor(
 		@Inject(EventsService) private readonly events: EventsService,
-		@Inject(PlayerService) private readonly registration: PlayerService,
+		@Inject(EventRosterService) private readonly registration: EventRosterService,
 		@Inject(ApiClient) private readonly apiClient: ApiClient,
 		@Inject(ProgressTracker) private readonly progressTracker: ProgressTracker,
 		@Inject(RosterPlayerTransformer) private readonly playerTransformer: RosterPlayerTransformer,

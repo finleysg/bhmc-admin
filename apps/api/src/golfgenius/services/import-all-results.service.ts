@@ -7,7 +7,7 @@ import {
 } from "@repo/domain/types"
 
 import { EventsService } from "../../events/events.service"
-import { PlayerService } from "../../registration/services/player.service"
+import { EventRosterService } from "../../registration/services/event-roster.service"
 import { ApiClient } from "../api-client"
 import { ImportResult } from "../dto"
 import { toTournamentData } from "../dto/mappers"
@@ -40,7 +40,7 @@ export class ImportAllResultsService {
 		@Inject(ApiClient) private readonly apiClient: ApiClient,
 		@Inject(ProgressTracker) private readonly progressTracker: ProgressTracker,
 		@Inject(EventsService) private readonly eventsService: EventsService,
-		@Inject(PlayerService) private readonly registrationService: PlayerService,
+		@Inject(EventRosterService) private readonly registrationService: EventRosterService,
 	) {}
 
 	// ============= PUBLIC METHODS =============

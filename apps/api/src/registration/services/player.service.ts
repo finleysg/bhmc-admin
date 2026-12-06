@@ -1,25 +1,15 @@
-import { and, eq, inArray, isNotNull, ne } from "drizzle-orm"
+import { and, eq, inArray } from "drizzle-orm"
 
 import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common"
-import {
-	dummyCourse,
-	dummyHole,
-	getAmount,
-	getStart,
-	validateRegistration,
-} from "@repo/domain/functions"
+import { getAmount, getStart, validateRegistration } from "@repo/domain/functions"
 import {
 	AvailableSlotGroup,
 	Player,
-	PlayerMap,
-	PlayerRecord,
 	PlayerUpdate,
 	RegistrationSlot,
 	RegistrationStatusChoices,
 	PlayerQuery,
-	RegisteredPlayer,
 	CompleteRegistration,
-	CompleteRegistrationFee,
 	EventTypeChoices,
 	ReplacePlayerRequest,
 	ReplacePlayerResponse,
@@ -36,10 +26,7 @@ import { AuthUserRepository } from "../../auth"
 import { CoursesService } from "../../courses"
 import { toCourse, toHole } from "../../courses/mappers"
 import {
-	course,
 	DrizzleService,
-	eventFee,
-	feeType,
 	hole,
 	player,
 	registration,
@@ -54,7 +41,6 @@ import {
 	hydrateSlotsWithPlayerAndHole,
 	toPlayer,
 	toRegistration,
-	toRegistrationFeeWithEventFee,
 	toRegistrationSlot,
 } from "../mappers"
 import { RegistrationRepository } from "../repositories/registration.repository"
@@ -93,80 +79,6 @@ export class PlayerService {
 	async findPlayerByGhin(ghin: string): Promise<Player | undefined> {
 		const player = await this.repository.findPlayerByGhin(ghin)
 		return player ? toPlayer(player) : undefined
-	}
-
-	/** Get registered players with fees for an event. */
-	async getRegisteredPlayers(eventId: number): Promise<RegisteredPlayer[]> {
-		const rows = await this.drizzle.db
-			.select({
-				slot: registrationSlot,
-				player: player,
-				registration: registration,
-				course: course,
-				hole: hole,
-			})
-			.from(registrationSlot)
-			.leftJoin(registration, eq(registrationSlot.registrationId, registration.id))
-			.leftJoin(course, eq(registration.courseId, course.id))
-			.leftJoin(player, eq(registrationSlot.playerId, player.id))
-			.leftJoin(hole, eq(registrationSlot.holeId, hole.id))
-			.where(
-				and(
-					eq(registrationSlot.eventId, eventId),
-					eq(registrationSlot.status, RegistrationStatusChoices.RESERVED),
-					isNotNull(registrationSlot.playerId),
-				),
-			)
-
-		const slotsMap = new Map<number, RegisteredPlayer>()
-		const slotIds: number[] = []
-		for (const row of rows) {
-			this.logger.debug(`Processing slot ${row.slot.id} for player ${row.player?.id}`)
-			const sid = row.slot.id
-			slotIds.push(sid)
-			slotsMap.set(sid, {
-				slot: toRegistrationSlot(row.slot),
-				player: toPlayer(row.player!),
-				registration: toRegistration(row.registration!),
-				course: row.course ? toCourse(row.course) : dummyCourse(),
-				hole: row.hole ? toHole(row.hole) : dummyHole(),
-				fees: [],
-			})
-		}
-
-		if (slotIds.length === 0) return []
-
-		const feeRows = await this.drizzle.db
-			.select({
-				fee: registrationFee,
-				eventFee: eventFee,
-				feeType: feeType,
-			})
-			.from(registrationFee)
-			.leftJoin(eventFee, eq(registrationFee.eventFeeId, eventFee.id))
-			.leftJoin(feeType, eq(eventFee.feeTypeId, feeType.id))
-			.where(inArray(registrationFee.registrationSlotId, slotIds))
-
-		for (const frow of feeRows) {
-			const sid = frow.fee.registrationSlotId
-			if (!sid) continue
-
-			const parent = slotsMap.get(sid)
-			if (!parent || !parent.fees) continue
-
-			if (!frow.eventFee || !frow.feeType) continue
-
-			const fee = toRegistrationFeeWithEventFee({
-				fee: frow.fee,
-				eventFee: frow.eventFee,
-				feeType: frow.feeType,
-			})
-
-			parent.fees.push(fee as CompleteRegistrationFee)
-		}
-
-		const results = slotIds.map((id) => slotsMap.get(id)!)
-		return results
 	}
 
 	/** Return all members */
@@ -350,64 +262,6 @@ export class PlayerService {
 		return toPlayer(row)
 	}
 
-	/** Update slot's Golf Genius ID. */
-
-	/**
-	 * Record a slot's Golf Genius member id, and take that id off every other slot of the event.
-	 * After a move or swap the old slot still holds it, and results would map to the wrong player.
-	 */
-	async assignSlotGgId(eventId: number, slotId: number, ggId: string): Promise<void> {
-		await this.drizzle.db.transaction(async (tx) => {
-			await tx
-				.update(registrationSlot)
-				.set({ ggId: null })
-				.where(
-					and(
-						eq(registrationSlot.eventId, eventId),
-						eq(registrationSlot.ggId, ggId),
-						ne(registrationSlot.id, slotId),
-					),
-				)
-			await tx.update(registrationSlot).set({ ggId }).where(eq(registrationSlot.id, slotId))
-		})
-	}
-
-	/** Forget a Golf Genius member id removed from the event's roster. */
-	async clearSlotGgId(eventId: number, ggId: string): Promise<void> {
-		await this.drizzle.db
-			.update(registrationSlot)
-			.set({ ggId: null })
-			.where(and(eq(registrationSlot.eventId, eventId), eq(registrationSlot.ggId, ggId)))
-	}
-
-	/** Get ggId-to-player mapping for event. */
-	async getPlayerMapForEvent(eventId: number): Promise<PlayerMap> {
-		const playerRecords = await this.drizzle.db
-			.select({
-				ggId: registrationSlot.ggId,
-				id: player.id,
-				firstName: player.firstName,
-				lastName: player.lastName,
-				email: player.email,
-			})
-			.from(registrationSlot)
-			.innerJoin(player, eq(registrationSlot.playerId, player.id))
-			.where(eq(registrationSlot.eventId, eventId))
-
-		const playerMap = new Map<string, PlayerRecord>()
-		for (const record of playerRecords) {
-			if (record.ggId) {
-				playerMap.set(record.ggId, {
-					id: record.id,
-					firstName: record.firstName,
-					lastName: record.lastName,
-					email: record.email,
-				})
-			}
-		}
-		return playerMap
-	}
-
 	/** Get available slot groups for event/course. */
 	async getAvailableSlots(
 		eventId: number,
@@ -455,45 +309,6 @@ export class PlayerService {
 		}
 
 		return result
-	}
-
-	/** Reserve slots for a new registration. */
-	async reserveSlots(eventId: number, slotIds: number[]): Promise<number> {
-		const registrationId = await this.drizzle.db.transaction(async (tx) => {
-			const [registrationResult] = await tx.insert(registration).values({
-				eventId,
-				createdDate: toDbString(new Date()),
-			})
-			const regId = Number(registrationResult.insertId)
-
-			const updateResult = await tx
-				.update(registrationSlot)
-				.set({
-					registrationId: regId,
-					status: RegistrationStatusChoices.PENDING,
-				})
-				.where(
-					and(
-						inArray(registrationSlot.id, slotIds),
-						eq(registrationSlot.eventId, eventId),
-						eq(registrationSlot.status, RegistrationStatusChoices.AVAILABLE),
-					),
-				)
-
-			const updateResultAny = updateResult as unknown
-			this.logger.debug("Update result: " + JSON.stringify(updateResultAny))
-
-			if (
-				(updateResult as [{ affectedRows: number }, unknown])[0].affectedRows !== slotIds.length
-			) {
-				throw new BadRequestException("Not all requested slots are available!")
-			}
-
-			return regId
-		})
-
-		this.broadcast.notifyChange(eventId)
-		return registrationId
 	}
 
 	/** Remove players from a registration. */

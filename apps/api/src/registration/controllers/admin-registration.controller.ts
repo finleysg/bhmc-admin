@@ -39,6 +39,7 @@ import { ClubAdmin, EventAdmin, type AuthenticatedRequest, Roles } from "../../a
 import { EventsService } from "../../events"
 import { AdminRegistrationService } from "../services/admin-registration.service"
 import { ChangeLogService } from "../services/changelog.service"
+import { EventRosterService } from "../services/event-roster.service"
 import { PaymentsService } from "../services/payments.service"
 import { PlayerService } from "../services/player.service"
 import { RefundService } from "../services/refund.service"
@@ -74,6 +75,7 @@ export class AdminRegistrationController {
 		@Inject(RefundService) private readonly refundService: RefundService,
 		@Inject(RegistrationService) private readonly registrationService: RegistrationService,
 		@Inject(EventsService) private readonly events: EventsService,
+		@Inject(EventRosterService) private readonly roster: EventRosterService,
 	) {}
 
 	@Get("players")
@@ -164,7 +166,7 @@ export class AdminRegistrationController {
 	async getRegisteredPlayers(
 		@Param("eventId", ParseIntPipe) eventId: number,
 	): Promise<RegisteredPlayer[]> {
-		return await this.adminRegisterService.getRegisteredPlayers(eventId)
+		return await this.roster.getRegisteredPlayers(eventId)
 	}
 
 	@Get(":eventId/available-slots")
@@ -182,14 +184,6 @@ export class AdminRegistrationController {
 		@Param("eventId", ParseIntPipe) eventId: number,
 	): Promise<{ availableSpots: number; totalSpots: number }> {
 		return await this.registrationService.getAvailableSpots(eventId)
-	}
-
-	@Post(":eventId/reserve-admin-slots")
-	async reserveAdminSlots(
-		@Param("eventId", ParseIntPipe) eventId: number,
-		@Body() slotIds: number[],
-	) {
-		return this.adminRegisterService.reserveSlots(eventId, slotIds)
 	}
 
 	@Post(":eventId/drop-players")

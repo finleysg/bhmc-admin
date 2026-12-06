@@ -1,4 +1,17 @@
-import { and, asc, count, eq, inArray, isNotNull, or, like, lt, sql, type SQL } from "drizzle-orm"
+import {
+	and,
+	asc,
+	count,
+	eq,
+	inArray,
+	isNotNull,
+	ne,
+	or,
+	like,
+	lt,
+	sql,
+	type SQL,
+} from "drizzle-orm"
 import type { MySql2Database } from "drizzle-orm/mysql2"
 
 import { Inject, Injectable, Logger } from "@nestjs/common"
@@ -307,6 +320,66 @@ export class RegistrationRepository {
 					eq(hole.courseId, courseId),
 				),
 			)
+	}
+
+	// ==================== EVENT ROSTER ====================
+
+	/** The event's Reserved slots that have a player, with registration, course, and hole. */
+	async findRegisteredSlots(eventId: number) {
+		return this.drizzle.db
+			.select({ slot: registrationSlot, player, registration, course, hole })
+			.from(registrationSlot)
+			.leftJoin(registration, eq(registrationSlot.registrationId, registration.id))
+			.leftJoin(course, eq(registration.courseId, course.id))
+			.leftJoin(player, eq(registrationSlot.playerId, player.id))
+			.leftJoin(hole, eq(registrationSlot.holeId, hole.id))
+			.where(
+				and(
+					eq(registrationSlot.eventId, eventId),
+					eq(registrationSlot.status, RegistrationStatusChoices.RESERVED),
+					isNotNull(registrationSlot.playerId),
+				),
+			)
+	}
+
+	/** Each of the event's slots with a player, with the slot's Golf Genius member id. */
+	async findSlotGgIds(eventId: number) {
+		return this.drizzle.db
+			.select({
+				ggId: registrationSlot.ggId,
+				id: player.id,
+				firstName: player.firstName,
+				lastName: player.lastName,
+				email: player.email,
+			})
+			.from(registrationSlot)
+			.innerJoin(player, eq(registrationSlot.playerId, player.id))
+			.where(eq(registrationSlot.eventId, eventId))
+	}
+
+	/** Takes a Golf Genius member id off the event's slots, except `exceptSlotId` when given. */
+	async clearSlotGgId(
+		eventId: number,
+		ggId: string,
+		exceptSlotId?: number,
+		tx?: MySql2Database,
+	): Promise<void> {
+		const db = tx ?? this.drizzle.db
+		await db
+			.update(registrationSlot)
+			.set({ ggId: null })
+			.where(
+				and(
+					eq(registrationSlot.eventId, eventId),
+					eq(registrationSlot.ggId, ggId),
+					exceptSlotId === undefined ? undefined : ne(registrationSlot.id, exceptSlotId),
+				),
+			)
+	}
+
+	async setSlotGgId(slotId: number, ggId: string, tx?: MySql2Database): Promise<void> {
+		const db = tx ?? this.drizzle.db
+		await db.update(registrationSlot).set({ ggId }).where(eq(registrationSlot.id, slotId))
 	}
 
 	async updateRegistrationSlot(

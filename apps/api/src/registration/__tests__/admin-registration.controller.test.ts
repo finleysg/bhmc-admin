@@ -36,9 +36,7 @@ const createMockPlayerService = () => ({
 	searchPlayers: jest.fn(),
 	findGroups: jest.fn(),
 	findGroup: jest.fn(),
-	getRegisteredPlayers: jest.fn(),
 	getAvailableSlots: jest.fn(),
-	reserveSlots: jest.fn(),
 	replacePlayer: jest.fn(),
 	movePlayers: jest.fn(),
 	swapPlayers: jest.fn(),
@@ -91,6 +89,7 @@ function createController() {
 		refundService as any,
 		registrationService as any,
 		eventsService as any,
+		{ getRegisteredPlayers: jest.fn() } as any,
 	)
 
 	return {

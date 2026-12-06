@@ -3,7 +3,7 @@ import * as ExcelJS from "exceljs"
 import type { CoursesService } from "../../courses"
 import type { DrizzleService } from "../../database"
 import type { EventsService } from "../../events"
-import type { PlayerService } from "../../registration"
+import type { EventRosterService } from "../../registration"
 import { ReportsService } from "../reports.service"
 
 // =============================================================================
@@ -46,12 +46,12 @@ const createEventsService = (exists = true) =>
 	}) as unknown as EventsService
 
 const createCoursesService = () => ({}) as unknown as CoursesService
-const createPlayerService = () => ({}) as unknown as PlayerService
+const createRosterService = () => ({}) as unknown as EventRosterService
 
 function createService(queue: QueryResult[]) {
 	const drizzle = createDrizzleMock(queue)
 	const events = createEventsService()
-	const service = new ReportsService(createCoursesService(), events, createPlayerService(), drizzle)
+	const service = new ReportsService(createCoursesService(), events, createRosterService(), drizzle)
 	return { service, events }
 }
 
@@ -107,7 +107,7 @@ describe("ReportsService.getFinanceReport", () => {
 		const service = new ReportsService(
 			createCoursesService(),
 			events,
-			createPlayerService(),
+			createRosterService(),
 			drizzle,
 		)
 

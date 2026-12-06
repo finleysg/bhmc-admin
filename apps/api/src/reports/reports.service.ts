@@ -44,7 +44,7 @@ import {
 	tournamentResult,
 } from "../database"
 import { EventsService } from "../events"
-import { PlayerService } from "../registration"
+import { EventRosterService } from "../registration"
 import {
 	addDataRows,
 	addFixedColumns,
@@ -93,7 +93,7 @@ export class ReportsService {
 	constructor(
 		@Inject(CoursesService) private readonly courses: CoursesService,
 		@Inject(EventsService) private readonly events: EventsService,
-		@Inject(PlayerService) private readonly players: PlayerService,
+		@Inject(EventRosterService) private readonly roster: EventRosterService,
 		@Inject(DrizzleService) private readonly drizzle: DrizzleService,
 	) {}
 
@@ -206,7 +206,7 @@ export class ReportsService {
 		if (!event) {
 			throw new Error("Event not found")
 		}
-		const registeredPlayers = await this.players.getRegisteredPlayers(eventId)
+		const registeredPlayers = await this.roster.getRegisteredPlayers(eventId)
 
 		if (!registeredPlayers || registeredPlayers.length === 0) return []
 
