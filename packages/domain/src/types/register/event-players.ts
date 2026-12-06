@@ -161,3 +161,19 @@ export interface AddPlayersResult {
 	registrationId: number
 	paymentId: number
 }
+
+/** What an add would do. */
+export interface AddPlayersPlan {
+	players: { name: string; fees: { feeTypeName: string; amount: number }[] }[]
+	/** The player whose account the group is registered under (they get the payment link). */
+	registeredTo: string
+	start: string | null
+	/** "held" for payment (Awaiting payment or Pending) when payment is requested, else "reserved". */
+	slotsBecome: "held" | "reserved"
+	/** The payment requested, with the online transaction fee; 0 when payment is waived. */
+	amountDue: number
+	/** Adding to the season registration makes the players members. */
+	becomeMembers: boolean
+	/** The event's fees, for choosing optional ones by id. */
+	eventFees: { id: number; feeTypeName: string; amount: number; isRequired: boolean }[]
+}

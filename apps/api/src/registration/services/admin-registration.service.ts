@@ -1,110 +1,36 @@
-import { and, eq, inArray, ne } from "drizzle-orm"
-
 import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common"
-import { calculateAmountDue, dummyHole, getAmount } from "@repo/domain/functions"
+import { dummyHole } from "@repo/domain/functions"
 import {
-	AdminRegistration,
-	AdminRegistrationSlot,
-	Player,
-	RegistrationStatusChoices,
 	RegistrationStatusValue,
-	CompleteClubEvent,
 	CompleteRegistration,
-	EventTypeChoices,
-	NotificationTypeChoices,
-	AmountDue,
-	ClubEvent,
 	CompletePayment,
 	CompleteRegistrationAndPayment,
 } from "@repo/domain/types"
 
-import {
-	DrizzleService,
-	payment,
-	registration,
-	registrationFee,
-	registrationSlot,
-	toDbString,
-} from "../../database"
+import { DjangoAuthService } from "../../auth"
+import { CoursesService } from "../../courses"
 import { EventsService } from "../../events"
 import { MailService } from "../../mail/mail.service"
 import { toCompleteRegistration, toPayment, toPlayer } from "../mappers"
-import { RegistrationRepository } from "../repositories/registration.repository"
-import { RegistrationBroadcastService } from "./registration-broadcast.service"
-import { SlotConflictError } from "../errors"
-import { DjangoAuthService } from "../../auth"
-import { CoursesService } from "../../courses"
 import { PaymentsRepository } from "../repositories/payments.repository"
+import { RegistrationRepository } from "../repositories/registration.repository"
 
-type ActualFeeAmount = {
-	eventFeeId: number
-	amount: number
-}
-type AdminRegistrationSlotWithAmount = Omit<AdminRegistrationSlot, "feeIds"> & {
-	amounts: ActualFeeAmount[]
-}
-
+/**
+ * An admin registration's notification email, membership updates, and its registration and payment
+ * for the payment page. Admins add players through EventPlayerService.add.
+ */
 @Injectable()
 export class AdminRegistrationService {
 	private readonly logger = new Logger(AdminRegistrationService.name)
 
 	constructor(
-		@Inject(DrizzleService) private drizzle: DrizzleService,
 		@Inject(RegistrationRepository) private repository: RegistrationRepository,
 		@Inject(PaymentsRepository) private paymentsRepository: PaymentsRepository,
 		@Inject(DjangoAuthService) private readonly auth: DjangoAuthService,
 		@Inject(CoursesService) private readonly courses: CoursesService,
 		@Inject(EventsService) private readonly events: EventsService,
 		@Inject(MailService) private readonly mailService: MailService,
-		@Inject(RegistrationBroadcastService) private readonly broadcast: RegistrationBroadcastService,
 	) {}
-
-	/** Create registration on behalf of a user. */
-	async createAdminRegistration(
-		eventId: number,
-		dto: AdminRegistration,
-	): Promise<{ registrationId: number; paymentId: number }> {
-		const eventRecord = await this.events.getCompleteClubEventById(eventId, false)
-
-		const convertedSlots = await this.convertSlots(eventRecord, dto.slots)
-		const allAmounts = convertedSlots.flatMap((slot) => slot.amounts.map((a) => a.amount))
-		const totalAmountDue = calculateAmountDue(allAmounts)
-
-		const expires = new Date()
-		expires.setHours(expires.getHours() + dto.expires)
-
-		if (eventRecord.canChoose) {
-			const { registrationId, paymentId } = await this.createChooseableRegistration(
-				eventId,
-				expires,
-				totalAmountDue,
-				convertedSlots,
-				dto,
-			)
-			this.broadcast.notifyChange(eventId)
-
-			return { registrationId, paymentId }
-		} else {
-			const { registrationId, paymentId } = await this.createNonChoosableRegistration(
-				eventRecord,
-				expires,
-				totalAmountDue,
-				convertedSlots,
-				dto,
-			)
-
-			// Membership registration?
-			if (eventRecord.eventType === EventTypeChoices.SEASON_REGISTRATION) {
-				const season = new Date(eventRecord.startDate).getFullYear()
-				for (const slot of dto.slots) {
-					this.logger.log(`Updating membership status for player ${slot.playerId}.`)
-					await this.updateMembershipStatus(dto.userId, season)
-				}
-			}
-
-			return { registrationId, paymentId }
-		}
-	}
 
 	/** Send payment request email to user. */
 	async sendAdminRegistrationNotification(
@@ -217,196 +143,5 @@ export class AdminRegistrationService {
 			registration: completeRegistration,
 			payment: completePayment,
 		}
-	}
-
-	/** Convert admin slots to slots with calculated fee amounts. */
-	private async convertSlots(
-		eventRecord: CompleteClubEvent,
-		slots: AdminRegistrationSlot[],
-	): Promise<AdminRegistrationSlotWithAmount[]> {
-		const startDate = new Date(eventRecord.startDate)
-		const convertedSlots: AdminRegistrationSlotWithAmount[] = []
-
-		const playerIds = Array.from(new Set(slots.map((slot) => slot.playerId)))
-		const players = await this.repository.findPlayersByIds(playerIds)
-		const playerLookup = new Map<number, Player>(players.map((p) => [p.id, toPlayer(p)]))
-
-		for (const slot of slots) {
-			const convertedSlot: AdminRegistrationSlotWithAmount = {
-				...slot,
-				amounts: [],
-			}
-			const player = playerLookup.get(slot.playerId)
-			const eventFees = eventRecord.eventFees.filter((ef) => slot.feeIds.includes(ef.id))
-			convertedSlot.amounts = eventFees.map((ef) => {
-				const playerAmount = getAmount(ef, player ?? ({} as Player), startDate)
-				return { eventFeeId: ef.id, amount: playerAmount }
-			})
-			convertedSlots.push(convertedSlot)
-		}
-		return convertedSlots
-	}
-
-	/** Create registration for slot-selection events. */
-	private async createChooseableRegistration(
-		eventId: number,
-		expires: Date,
-		amountDue: AmountDue,
-		slotAmounts: AdminRegistrationSlotWithAmount[],
-		dto: AdminRegistration,
-	): Promise<{ registrationId: number; paymentId: number }> {
-		let registrationId = 0
-		let paymentId = 0
-
-		await this.drizzle.db.transaction(async (tx) => {
-			const slotIds = dto.slots.map((s) => s.slotId)
-			const slots = await tx
-				.select()
-				.from(registrationSlot)
-				.where(inArray(registrationSlot.id, slotIds))
-				.for("update") // Row-level lock
-
-			// Validate all slots are AVAILABLE
-			for (const slot of slots) {
-				if (slot.status !== RegistrationStatusChoices.AVAILABLE) {
-					throw new SlotConflictError()
-				}
-			}
-
-			const [result] = await tx.insert(registration).values({
-				eventId: eventId,
-				userId: dto.userId,
-				courseId: dto.courseId,
-				signedUpBy: dto.signedUpBy,
-				expires: toDbString(expires),
-				createdDate: toDbString(new Date()),
-			})
-			registrationId = Number(result.insertId)
-
-			const paymentCode = dto.collectPayment ? "Requested" : "Waived"
-			const [paymentResult] = await tx.insert(payment).values({
-				paymentCode,
-				eventId,
-				userId: dto.userId,
-				paymentAmount: dto.collectPayment ? amountDue.total.toFixed(2) : "0.00",
-				transactionFee: dto.collectPayment ? amountDue.transactionFee.toFixed(2) : "0.00",
-				confirmed: dto.collectPayment ? 0 : 1,
-				notificationType: dto.collectPayment
-					? NotificationTypeChoices.SIGNUP_CONFIRMATION
-					: NotificationTypeChoices.ADMIN,
-			})
-			paymentId = Number(paymentResult.insertId)
-
-			for (const slot of slotAmounts) {
-				await tx
-					.update(registrationSlot)
-					.set({
-						registrationId,
-						status: RegistrationStatusChoices.AWAITING_PAYMENT,
-						playerId: slot.playerId,
-						holeId: dto.startingHoleId,
-						startingOrder: dto.startingOrder,
-					})
-					.where(eq(registrationSlot.id, slot.slotId))
-
-				for (const fee of slot.amounts) {
-					await tx.insert(registrationFee).values({
-						isPaid: 0,
-						eventFeeId: fee.eventFeeId,
-						paymentId,
-						registrationSlotId: slot.slotId,
-						amount: fee.amount.toFixed(2),
-					})
-				}
-			}
-		})
-
-		return { registrationId, paymentId }
-	}
-
-	/** Create registration for non-slot-selection events. */
-	private async createNonChoosableRegistration(
-		event: ClubEvent,
-		expires: Date,
-		amountDue: AmountDue,
-		slotAmounts: AdminRegistrationSlotWithAmount[],
-		dto: AdminRegistration,
-	): Promise<{ registrationId: number; paymentId: number }> {
-		let registrationId = 0
-		let paymentId = 0
-
-		await this.drizzle.db.transaction(async (tx) => {
-			// If this user already started a registration, create a new one
-			// and let the system cleanup process deal with a stale registration
-			const [existing] = await tx
-				.select()
-				.from(registration)
-				.where(and(eq(registration.userId, dto.userId), eq(registration.eventId, event.id)))
-
-			if (existing) {
-				await tx.update(registration).set({ userId: null }).where(eq(registration.id, existing.id))
-				await tx
-					.update(registrationSlot)
-					.set({ playerId: null, registrationId: null })
-					.where(
-						and(
-							eq(registrationSlot.registrationId, existing.id),
-							ne(registrationSlot.status, RegistrationStatusChoices.RESERVED), // just in case the user completed a registration
-						),
-					)
-			}
-
-			const [result] = await tx.insert(registration).values({
-				eventId: event.id,
-				userId: dto.userId,
-				signedUpBy: dto.signedUpBy,
-				expires: toDbString(expires),
-				createdDate: toDbString(new Date()),
-				notes: dto.notes ?? "",
-			})
-			registrationId = Number(result.insertId)
-
-			const paymentCode = dto.collectPayment ? "Requested" : "Waived"
-			const [paymentResult] = await tx.insert(payment).values({
-				paymentCode,
-				eventId: event.id,
-				userId: dto.userId,
-				paymentAmount: dto.collectPayment ? amountDue.total.toFixed(2) : "0.00",
-				transactionFee: dto.collectPayment ? amountDue.transactionFee.toFixed(2) : "0.00",
-				confirmed: dto.collectPayment ? 0 : 1,
-				notificationType: dto.collectPayment
-					? NotificationTypeChoices.SIGNUP_CONFIRMATION
-					: NotificationTypeChoices.ADMIN,
-			})
-			paymentId = Number(paymentResult.insertId)
-
-			// Create new slots
-			for (const slot of slotAmounts) {
-				const [result] = await tx.insert(registrationSlot).values({
-					eventId: event.id,
-					playerId: slot.playerId,
-					sessionId: dto.sessionId ?? null,
-					registrationId,
-					status: dto.collectPayment
-						? RegistrationStatusChoices.PENDING
-						: RegistrationStatusChoices.RESERVED,
-					startingOrder: 0,
-					slot: 0,
-				})
-				const slotId = result.insertId
-
-				for (const fee of slot.amounts) {
-					await tx.insert(registrationFee).values({
-						isPaid: 0,
-						eventFeeId: fee.eventFeeId,
-						paymentId,
-						registrationSlotId: slotId,
-						amount: fee.amount.toFixed(2),
-					})
-				}
-			}
-		})
-
-		return { registrationId, paymentId }
 	}
 }

@@ -31,6 +31,7 @@ Only Event Admins, Club Admins, Board members, and superusers can connect, and e
 | `get_event_results`, `get_event_points`                                 | Event Admin             | `results`, `points`                             |
 | `list_low_scores`, `list_champions`                                     | Event Admin             | `low-scores`, `champions`                       |
 | `list_event_players`, `get_event_group`                                 | Event Admin             | `event-players`, `group show`                   |
+| `add_event_players`                                                     | Event Admin             | admin site only                                 |
 | `list_open_spots`                                                       | Event Admin             | `open-spots`                                    |
 | `drop_players`, `move_players`, `replace_player`                        | Event Admin             | `group drop`, `move`, `replace`                 |
 | `swap_players`, `set_group_notes`                                       | Event Admin             | `swap`, `group notes`                           |

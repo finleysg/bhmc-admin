@@ -22,7 +22,6 @@ import type {
 	CourseRow,
 	EventFeeRow,
 	FeeTypeRow,
-	HoleRow,
 	PaymentRow,
 	PaymentRowWithDetails,
 	PlayerRow,
@@ -161,71 +160,6 @@ export function toRegistrationFeeWithEventFee(row: {
 	}
 }
 
-/**
- * Hydrates registration slots with player and hole data from joined query results.
- * Takes raw database rows and returns fully hydrated RegistrationSlot domain objects.
- */
-export function hydrateSlotsWithPlayerAndHole(
-	slotRows: Array<{
-		slot: RegistrationSlotRow
-		player: PlayerRow | null
-		hole: HoleRow | null
-	}>,
-): RegistrationSlot[] {
-	return slotRows.map((row) => {
-		const slot = toRegistrationSlot(row.slot)
-
-		if (row.player) {
-			slot.player = toPlayer(row.player)
-		}
-
-		if (row.hole) {
-			slot.hole = toHole(row.hole)
-		}
-
-		slot.fees = []
-		return slot
-	})
-}
-
-/**
- * Attach registration fees to their corresponding RegistrationSlot objects.
- * Mutates the provided `slots` array in place.
- */
-export function attachFeesToSlots(
-	slots: RegistrationSlot[],
-	feeRows: Array<{
-		fee: RegistrationFeeRow
-		eventFee: EventFeeRow | null
-		feeType: FeeTypeRow | null
-	}>,
-): void {
-	const slotMap = new Map<number, RegistrationSlot>()
-	for (const slot of slots) {
-		if (slot.id) {
-			slotMap.set(slot.id, slot)
-		}
-	}
-
-	for (const frow of feeRows) {
-		const slotId = frow.fee.registrationSlotId
-		if (!slotId) continue
-
-		const slot = slotMap.get(slotId)
-		if (!slot) continue
-
-		if (!frow.eventFee || !frow.feeType) continue
-
-		const fee = toRegistrationFeeWithEventFee({
-			fee: frow.fee,
-			eventFee: frow.eventFee,
-			feeType: frow.feeType,
-		})
-
-		slot.fees!.push(fee)
-	}
-}
-
 // =============================================================================
 // Row type aliases for joined query results
 // =============================================================================
@@ -233,12 +167,6 @@ export function attachFeesToSlots(
 export type RegistrationWithCourseRow = {
 	registration: RegistrationRow
 	course: CourseRow | null
-}
-
-export type SlotWithPlayerAndHoleRow = {
-	slot: RegistrationSlotRow
-	player: PlayerRow | null
-	hole: HoleRow | null
 }
 
 export type FeeWithEventFeeRow = {

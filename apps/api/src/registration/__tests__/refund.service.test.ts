@@ -24,7 +24,6 @@ function createService() {
 		updatePaymentDetailStatus: jest.fn().mockResolvedValue(undefined),
 		deleteRefund: jest.fn().mockResolvedValue(undefined),
 		updateRefundCode: jest.fn().mockResolvedValue(undefined),
-		findPaymentDetailsByPayment: jest.fn().mockResolvedValue([]),
 	}
 	const stripe = { createRefund: jest.fn().mockResolvedValue("re_1") }
 	const drizzle = {
@@ -113,47 +112,5 @@ describe("RefundService.refundFees", () => {
 			true,
 			expect.anything(),
 		)
-	})
-})
-
-describe("RefundService.processRefunds", () => {
-	it("refunds all of a payment's fees when none are given", async () => {
-		const { service, repository } = createService()
-		repository.findPaymentDetailsByPayment.mockResolvedValue([fee(1, 10, "15.00")])
-		repository.lockFeesWithPaymentCode.mockResolvedValue([
-			{ fee: fee(1, 10, "15.00"), paymentCode: "pi_a" },
-		])
-
-		await service.processRefunds([{ paymentId: 10, registrationFeeIds: [] }], 7)
-
-		expect(repository.lockFeesWithPaymentCode).toHaveBeenCalledWith(expect.anything(), [1])
-	})
-
-	it("refuses a fee that is not on the payment named with it, before refunding anything", async () => {
-		const { service, repository, stripe } = createService()
-		repository.findPaymentDetailsByPayment.mockImplementation((paymentId: number) =>
-			Promise.resolve(paymentId === 10 ? [fee(1, 10, "15.00")] : [fee(2, 20, "15.00")]),
-		)
-
-		await expect(
-			service.processRefunds(
-				[
-					{ paymentId: 10, registrationFeeIds: [1] },
-					{ paymentId: 10, registrationFeeIds: [2] },
-				],
-				7,
-			),
-		).rejects.toThrow("Fee 2 is not on payment 10")
-		expect(repository.lockFeesWithPaymentCode).not.toHaveBeenCalled()
-		expect(stripe.createRefund).not.toHaveBeenCalled()
-	})
-
-	it("refuses when nothing is refundable", async () => {
-		const { service, repository } = createService()
-		repository.findPaymentDetailsByPayment.mockResolvedValue([fee(1, 10, "15.00")])
-
-		await expect(
-			service.processRefunds([{ paymentId: 10, registrationFeeIds: [1] }], 7),
-		).rejects.toThrow("Nothing to refund")
 	})
 })

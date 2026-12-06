@@ -10,14 +10,7 @@ import type { RegistrationSlot } from "@repo/domain/types"
 type SlotLike = Pick<RegistrationSlot, "startingOrder" | "holeId">
 
 import { CoursesService } from "../../courses/courses.service"
-import {
-	DrizzleService,
-	course,
-	hole,
-	registrationFee,
-	registrationSlot,
-	toDbString,
-} from "../../database"
+import { DrizzleService, registrationFee, registrationSlot, toDbString } from "../../database"
 import { EventsService } from "../../events"
 import { ChangeLogRepository } from "../repositories/changelog.repository"
 import { RegistrationRepository } from "../repositories/registration.repository"
@@ -79,15 +72,6 @@ export class ChangeLogService {
 		return players.map((p) => `${p.firstName} ${p.lastName}`)
 	}
 
-	async resolveRegistrationIdFromSlotId(slotId: number): Promise<number | null> {
-		const [slot] = await this.drizzle.db
-			.select({ registrationId: registrationSlot.registrationId })
-			.from(registrationSlot)
-			.where(eq(registrationSlot.id, slotId))
-			.limit(1)
-		return slot?.registrationId ?? null
-	}
-
 	async resolveRegistrationIdFromFeeId(feeId: number): Promise<number | null> {
 		const [fee] = await this.drizzle.db
 			.select({ registrationSlotId: registrationFee.registrationSlotId })
@@ -131,50 +115,6 @@ export class ChangeLogService {
 			return { course: result.courseName, start }
 		} catch (error) {
 			this.logger.error(`Failed to resolve start info for registration ${registrationId}`, error)
-			return {}
-		}
-	}
-
-	async resolveMoveDetails(
-		registrationId: number,
-		eventId: number,
-		sourceSlot: SlotLike,
-		destinationHoleId: number,
-		destinationStartingOrder: number,
-	): Promise<{ fromCourse?: string; from?: string; toCourse?: string; to?: string }> {
-		try {
-			const event = await this.events.getEventById(eventId)
-
-			// Source: resolve from the registration's course
-			const sourceResult = await this.loadCourseAndEvent(registrationId, eventId)
-			const fromCourse = sourceResult?.courseName
-			const from = sourceResult
-				? this.computeStart(event, sourceSlot, sourceResult.holes)
-				: undefined
-
-			// Destination: resolve from the destination hole's course
-			const [destHoleRow] = await this.drizzle.db
-				.select({ courseName: course.name, courseId: course.id })
-				.from(hole)
-				.innerJoin(course, eq(hole.courseId, course.id))
-				.where(eq(hole.id, destinationHoleId))
-				.limit(1)
-
-			let toCourse: string | undefined
-			let to: string | undefined
-			if (destHoleRow) {
-				toCourse = destHoleRow.courseName
-				const destCourseWithHoles = await this.courses.findCourseWithHolesById(destHoleRow.courseId)
-				to = this.computeStart(
-					event,
-					{ holeId: destinationHoleId, startingOrder: destinationStartingOrder },
-					destCourseWithHoles.holes,
-				)
-			}
-
-			return { fromCourse, from, toCourse, to }
-		} catch (error) {
-			this.logger.error(`Failed to resolve move details for registration ${registrationId}`, error)
 			return {}
 		}
 	}

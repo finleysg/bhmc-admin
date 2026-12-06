@@ -249,10 +249,20 @@ Wrong results are fixed at the source: corrected in Golf Genius and imported aga
 - **Alerts:** credit payouts not Posted, and cash payouts not Delivered, within the configured number of days after close. Each has its own recipient list, so the pro shop liaison and the treasurer each get their own reminders without a third role.
 - Apply the finance track's conclusions: explainable finance calculations reconciled against the treasurer's examples.
 
-### 8. Registration Repairs and Event Player Management
+### 8. Registration Repairs and Event Player Management (player management done)
 
 - Rebuild event player management, preserving its current workflows (add, drop, move, replace, swap, notes) with better UX and cleaner code.
 - Add named repair operations as real cases appear. Each checks the data's state before running and is recorded in the audit history. Do not build a general table editor.
+
+Built:
+
+- **One service, two doors.** `EventPlayerService` does every change. Admins reach it at `/events/:eventId/…` (Event Admin); members manage the group they are in at `/events/:eventId/my-group`, where the server finds the group and decides refunds. The public site's manage pages (drop, move, replace) use the member endpoints.
+- **Each change in one transaction.** A change locks what it touches (groups, then slots, then fees, by id), checks it again, writes, and records its audit entry (admins only) and change log entry in the same transaction. Stripe refunds run before it; emails and the live tee sheet broadcast after. A move claims only slots still Available, so two moves can't take the same start. A drop refunds first and refuses, nothing dropped, if a refund fails or a slot changed while it ran.
+- **Refunds** lock their fees and record the refund before asking Stripe, with the refund's id as Stripe's idempotency key, so a fee can't be refunded twice; a refusal from Stripe undoes the record. Only fees paid through Stripe (and over $0) are refunded here; others are settled directly.
+- **Adding players** (`/events/:eventId/players/new`) puts them in a new group, signed up by the admin and registered to the first player with an account. With payment requested, each player is emailed (the registered player's email has the payment link) and the spots are held; with payment waived, the spots are reserved. Before, a waived add on an event where players choose slots left the slots Awaiting payment, and the cleanup jobs removed the players when the hold expired.
+- **Admin site:** the event's players (paged, searchable) open each player's group: its players and fees, start, and notes, with drop, move, replace, and swap pages. The Registration Inspector stays the place for payments, refunds, and slot repairs.
+- **Agents:** MCP tools `list_event_players`, `get_event_group`, `list_open_spots`, `add_event_players`, `drop_players`, `move_players`, `replace_player`, `swap_players`, and `set_group_notes`, each change a dry run unless applied; CLI commands `event-players`, `group show|drop|move|replace|notes`, `swap`, and `open-spots`. Audit operations are `registration.players.add`, `.players.drop`, `.players.move`, `.player.replace`, `.players.swap`, and `registration.notes.update`.
+- The old endpoints (`/registration/:eventId/drop-players`, `move-players`, `replace-player`, `swap-players`, `admin-registration`, `groups`, `update-notes`, `refund`, and `available-slots`) and the admin's client-side wizards are gone.
 
 ### 9. Club Content and Records (done)
 

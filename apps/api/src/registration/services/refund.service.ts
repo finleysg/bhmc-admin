@@ -6,7 +6,7 @@ import {
 	Logger,
 } from "@nestjs/common"
 
-import { Refund, RefundRequest } from "@repo/domain/types"
+import type { Refund } from "@repo/domain/types"
 
 import { DrizzleService, toDbString, type RegistrationFeeRow } from "../../database"
 import { isStripeRefusal, StripeService } from "../../stripe/stripe.service"
@@ -128,35 +128,6 @@ export class RefundService {
 				await this.paymentsRepository.deleteRefund(r.refundId, tx)
 			}
 		})
-	}
-
-	/**
-	 * Refunds the given fees of each payment (all the payment's fees when none are given). Refuses,
-	 * before refunding anything, a fee that is not on the payment named with it, and refuses when
-	 * nothing is refundable: no fee is paid through Stripe.
-	 */
-	async processRefunds(requests: RefundRequest[], issuerId: number): Promise<void> {
-		if (!requests.length) {
-			throw new BadRequestException("At least one refund request is required")
-		}
-		const feeIds: number[] = []
-		for (const request of requests) {
-			const fees = await this.paymentsRepository.findPaymentDetailsByPayment(request.paymentId)
-			const onPayment = new Set(fees.map((f) => f.id))
-			const stray = request.registrationFeeIds.filter((id) => !onPayment.has(id))
-			if (stray.length > 0) {
-				throw new BadRequestException(
-					`Fee ${stray.join(", ")} is not on payment ${request.paymentId}`,
-				)
-			}
-			feeIds.push(
-				...(request.registrationFeeIds.length > 0 ? request.registrationFeeIds : onPayment),
-			)
-		}
-		const issued = await this.refundFees(feeIds, issuerId)
-		if (issued.length === 0) {
-			throw new BadRequestException("Nothing to refund: no fee is paid through Stripe")
-		}
 	}
 
 	/** Create refund record. */

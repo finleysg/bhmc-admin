@@ -75,36 +75,3 @@ export interface UpdateNotesRequest {
 export interface AddPlayersRequest {
 	players: { id: number }[]
 }
-
-/**
- * Request model for moving players from source slots to a destination slot group.
- */
-export interface MovePlayersRequest {
-	sourceSlotIds: number[]
-	destinationStartingHoleId: number
-	destinationStartingOrder: number
-	notes?: string
-}
-
-/**
- * Response model for move players operation.
- */
-export interface MovePlayersResponse {
-	movedCount: number
-}
-
-/**
- * Request model for dropping players from a registration group.
- */
-export interface DropPlayersRequest {
-	registrationId: number
-	slotIds: number[]
-	autoRefund?: boolean
-}
-
-/**
- * Response model for drop players operation.
- */
-export interface DropPlayersResponse {
-	droppedCount: number
-}

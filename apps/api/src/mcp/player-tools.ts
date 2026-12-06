@@ -79,6 +79,44 @@ export function playerTools({ eventPlayers, publicSite }: PlayerToolServices): M
 		}),
 
 		tool({
+			name: "add_event_players",
+			title: "Add players",
+			description:
+				"Adds players (playerIds from find_players) to an event as a new group, signed up by the operator and registered to the first player with an account. Required fees are always charged; give optional fees by id (the dry run lists the event's fees and each player's charges). Where players choose a start, give one with room (from list_open_spots). With collectPayment, each player is emailed and the registered player's email has a payment link; the spots are held for expiresHours. Without it, payment is waived and the spots are reserved." +
+				APPLY_NOTE,
+			roles: ["event-admin"],
+			annotations: WRITE,
+			inputSchema: z.object({
+				eventId: id,
+				players: z
+					.array(
+						z.object({
+							playerId: id.describe("From find_players"),
+							feeIds: z.array(id).default([]).describe("Optional event fees to charge"),
+						}),
+					)
+					.min(1)
+					.refine(
+						(v) => new Set(v.map((p) => p.playerId)).size === v.length,
+						"Each player may be added once",
+					),
+				start: z.object(start).optional().describe("Required where players choose a start"),
+				collectPayment: z.boolean().describe("Request payment, or waive it"),
+				expiresHours: z.number().int().min(1).max(336).default(24),
+				notes: z.string().nullable().default(null),
+				apply,
+			}),
+			run: async ({ eventId, apply, notes, ...rest }, ctx) => {
+				const input = { ...rest, notes: notes?.trim() ? notes.trim() : null }
+				if (!apply) return { dryRun: true, ...(await eventPlayers.planAdd(eventId, input)) }
+				const signedUpBy = `${ctx.user.firstName} ${ctx.user.lastName}`.trim() || "Admin"
+				const result = await eventPlayers.add(eventId, input, { audit: ctx.audit, signedUpBy })
+				changed(eventId)
+				return result
+			},
+		}),
+
+		tool({
 			name: "drop_players",
 			title: "Drop players",
 			description:

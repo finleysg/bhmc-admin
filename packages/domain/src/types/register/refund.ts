@@ -8,8 +8,3 @@ export interface Refund {
 	issuerId: number
 	paymentId: number
 }
-
-export interface RefundRequest {
-	paymentId: number
-	registrationFeeIds: number[]
-}

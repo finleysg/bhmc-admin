@@ -139,6 +139,8 @@ describe("McpTools", () => {
 		planSwap: jest.fn(),
 		swap: jest.fn(),
 		updateNotes: jest.fn(),
+		planAdd: jest.fn(),
+		add: jest.fn(),
 	}
 	const tools = new McpTools(
 		readiness as unknown as ReadinessService,
@@ -599,6 +601,7 @@ describe("McpTools", () => {
 		it("is for Event Admins only", () => {
 			const names = (u: DjangoUser) => tools.forUser(u).map((t) => t.name)
 			const playerTools = [
+				"add_event_players",
 				"list_event_players",
 				"get_event_group",
 				"list_open_spots",
@@ -644,6 +647,30 @@ describe("McpTools", () => {
 			}
 			expect(eventPlayers.planDrop).not.toHaveBeenCalled()
 			expect(eventPlayers.planMove).not.toHaveBeenCalled()
+		})
+
+		it("previews an add, then adds signed up by the operator", async () => {
+			eventPlayers.planAdd.mockResolvedValue({ registeredTo: "Ann Lee" })
+			eventPlayers.add.mockResolvedValue({ registrationId: 60, paymentId: 9 })
+			const args = { eventId: 721, players: [{ playerId: 11 }], collectPayment: false }
+
+			expect(text(await run("add_event_players", args))).toEqual({
+				dryRun: true,
+				registeredTo: "Ann Lee",
+			})
+			expect(eventPlayers.add).not.toHaveBeenCalled()
+
+			await run("add_event_players", { ...args, notes: "  ", apply: true })
+			expect(eventPlayers.add).toHaveBeenCalledWith(
+				721,
+				{
+					players: [{ playerId: 11, feeIds: [] }],
+					collectPayment: false,
+					expiresHours: 24,
+					notes: null,
+				},
+				{ audit: ctx.audit, signedUpBy: `${ctx.user.firstName} ${ctx.user.lastName}` },
+			)
 		})
 
 		it("swaps only with apply", async () => {

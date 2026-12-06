@@ -351,6 +351,35 @@ describe("MCP over OAuth", () => {
 		})
 	})
 
+	it("previews adding players, then adds them audited as mcp", async () => {
+		const user = await createUser({ roles: ["event-admin"], password: PASSWORD })
+		const { tokens } = await tokensFor(user)
+		const ev = await createEvent({ canChoose: 0 })
+		const guest = await createUser()
+		const args = { eventId: ev.id, players: [{ playerId: guest.playerId }], collectPayment: false }
+
+		const preview = await callTool(tokens.access_token, "add_event_players", args)
+		expect(preview.isError).toBe(false)
+		expect(JSON.parse(preview.text)).toMatchObject({
+			dryRun: true,
+			registeredTo: `${guest.firstName} ${guest.lastName}`,
+			slotsBecome: "reserved",
+			players: [{ fees: [{ amount: 15 }] }],
+			eventFees: [{ isRequired: true }],
+		})
+		expect(await testDb().select().from(registrationSlot)).toHaveLength(0)
+
+		const applied = await callTool(tokens.access_token, "add_event_players", {
+			...args,
+			apply: true,
+		})
+		expect(applied.isError).toBe(false)
+		const [slot] = await testDb().select().from(registrationSlot)
+		expect(slot).toMatchObject({ playerId: guest.playerId, status: "R" })
+		const [audit] = await testDb().select().from(adminAuditEntry)
+		expect(audit).toMatchObject({ operation: "registration.players.add", client: "mcp" })
+	})
+
 	it("rotates refresh tokens, revokes the grant when an old one is reused", async () => {
 		const user = await createUser({ roles: ["event-admin"], password: PASSWORD })
 		const { clientId, tokens } = await tokensFor(user)

@@ -13,6 +13,7 @@ import {
 	NotificationTypeChoices,
 	RegistrationStatusChoices,
 	type AddPlayersInput,
+	type AddPlayersPlan,
 	type AddPlayersResult,
 	type AvailableSlotGroup,
 	type ClubEvent,
@@ -595,49 +596,8 @@ export class EventPlayerService {
 		input: AddPlayersInput,
 		admin: { audit: AuditContext; signedUpBy: string },
 	): Promise<AddPlayersResult> {
-		const event = await this.events.getCompleteClubEventById(eventId, false)
-		const playerIds = input.players.map((p) => p.playerId)
-		if (new Set(playerIds).size !== playerIds.length) {
-			throw new BadRequestException("Each player may be added once")
-		}
-		const rows = await this.repository.findPlayers(playerIds)
-		const players = playerIds.map((id) => {
-			const row = rows.find((r) => r.id === id)
-			if (!row) throw new NotFoundException(`Player ${id} not found`)
-			return row
-		})
-		const payerUserId = players.map((p) => p.userId).find((u): u is number => u !== null)
-		if (payerUserId === undefined) {
-			throw new BadRequestException(
-				"None of the players has an account, so there is no one to register them under",
-			)
-		}
-
-		// Each player's fees and amounts; required fees are always paid.
-		const date = new Date(event.startDate)
-		const required = event.eventFees.filter((f) => f.isRequired).map((f) => f.id)
-		const charges = input.players.map(({ playerId, feeIds }, i) =>
-			[...new Set([...required, ...feeIds])].map((feeId) => {
-				const fee = event.eventFees.find((f) => f.id === feeId)
-				if (!fee) throw new BadRequestException(`Fee ${feeId} is not a fee of this event`)
-				return { playerId, eventFeeId: fee.id, amount: getAmount(fee, toPlayer(players[i]), date) }
-			}),
-		)
-		const amountDue = calculateAmountDue(charges.flat().map((c) => c.amount))
-
-		let courseId: number | null = null
-		let candidateIds: number[] = []
-		if (event.canChoose) {
-			if (!input.start) throw new BadRequestException("Choose a start")
-			const hole = await this.repository.findHole(input.start.holeId)
-			if (!hole) throw new BadRequestException(`Hole ${input.start.holeId} not found`)
-			courseId = hole.courseId
-			candidateIds = await this.repository.findSlotIdsAtStart(
-				eventId,
-				input.start.holeId,
-				input.start.startingOrder,
-			)
-		}
+		const { event, playerIds, players, payerUserId, charges, amountDue, courseId, candidateIds } =
+			await this.prepareAdd(eventId, input)
 
 		const now = new Date()
 		const expires = new Date(now.getTime() + input.expiresHours * 3_600_000)
@@ -712,7 +672,7 @@ export class EventPlayerService {
 			}
 
 			if (event.eventType === EventTypeChoices.SEASON_REGISTRATION) {
-				await this.repository.markMembers(tx, playerIds, date.getFullYear())
+				await this.repository.markMembers(tx, playerIds, new Date(event.startDate).getFullYear())
 			}
 			await this.audit.record(tx, admin.audit, {
 				operation: "registration.players.add",
@@ -838,6 +798,46 @@ export class EventPlayerService {
 		}
 	}
 
+	async planAdd(eventId: number, input: AddPlayersInput): Promise<AddPlayersPlan> {
+		const { event, players, payerUserId, charges, amountDue, courseId, candidateIds } =
+			await this.prepareAdd(eventId, input)
+		for (const p of players) {
+			if (await this.registrations.findRegistrationIdByEventAndPlayer(eventId, p.id)) {
+				throw new ConflictException(`${fullName(p)} is already registered for this event`)
+			}
+		}
+		if (event.canChoose) {
+			const open = (await this.repository.findSlots(candidateIds)).filter(
+				(s) => s.status === AVAILABLE,
+			)
+			if (open.length < players.length) {
+				throw new ConflictException(
+					`That start has room for ${open.length}, not ${players.length}. Choose another start.`,
+				)
+			}
+		}
+		const feeName = (id: number) =>
+			event.eventFees.find((f) => f.id === id)?.feeType?.name ?? `Fee ${id}`
+		const start = input.start ? await this.startParts(event, input.start, courseId) : null
+		return {
+			players: players.map((p, i) => ({
+				name: fullName(p),
+				fees: charges[i].map((c) => ({ feeTypeName: feeName(c.eventFeeId), amount: c.amount })),
+			})),
+			registeredTo: fullName(players.find((p) => p.userId === payerUserId)!),
+			start: start ? label(start) : null,
+			slotsBecome: input.collectPayment ? "held" : "reserved",
+			amountDue: input.collectPayment ? amountDue.total : 0,
+			becomeMembers: event.eventType === EventTypeChoices.SEASON_REGISTRATION,
+			eventFees: event.eventFees.map((f) => ({
+				id: f.id,
+				feeTypeName: feeName(f.id),
+				amount: f.amount,
+				isRequired: f.isRequired,
+			})),
+		}
+	}
+
 	// ==================== PREPARATION ====================
 	// Each change's checks before its transaction, shared with its preview.
 
@@ -923,6 +923,53 @@ export class EventPlayerService {
 			nameA: fullName(playerA),
 			nameB: fullName(playerB),
 		}
+	}
+
+	private async prepareAdd(eventId: number, input: AddPlayersInput) {
+		const event = await this.events.getCompleteClubEventById(eventId, false)
+		const playerIds = input.players.map((p) => p.playerId)
+		if (new Set(playerIds).size !== playerIds.length) {
+			throw new BadRequestException("Each player may be added once")
+		}
+		const rows = await this.repository.findPlayers(playerIds)
+		const players = playerIds.map((id) => {
+			const row = rows.find((r) => r.id === id)
+			if (!row) throw new NotFoundException(`Player ${id} not found`)
+			return row
+		})
+		const payerUserId = players.map((p) => p.userId).find((u): u is number => u !== null)
+		if (payerUserId === undefined) {
+			throw new BadRequestException(
+				"None of the players has an account, so there is no one to register them under",
+			)
+		}
+
+		// Each player's fees and amounts; required fees are always paid.
+		const date = new Date(event.startDate)
+		const required = event.eventFees.filter((f) => f.isRequired).map((f) => f.id)
+		const charges = input.players.map(({ playerId, feeIds }, i) =>
+			[...new Set([...required, ...feeIds])].map((feeId) => {
+				const fee = event.eventFees.find((f) => f.id === feeId)
+				if (!fee) throw new BadRequestException(`Fee ${feeId} is not a fee of this event`)
+				return { playerId, eventFeeId: fee.id, amount: getAmount(fee, toPlayer(players[i]), date) }
+			}),
+		)
+		const amountDue = calculateAmountDue(charges.flat().map((c) => c.amount))
+
+		let courseId: number | null = null
+		let candidateIds: number[] = []
+		if (event.canChoose) {
+			if (!input.start) throw new BadRequestException("Choose a start")
+			const hole = await this.repository.findHole(input.start.holeId)
+			if (!hole) throw new BadRequestException(`Hole ${input.start.holeId} not found`)
+			courseId = hole.courseId
+			candidateIds = await this.repository.findSlotIdsAtStart(
+				eventId,
+				input.start.holeId,
+				input.start.startingOrder,
+			)
+		}
+		return { event, playerIds, players, payerUserId, charges, amountDue, courseId, candidateIds }
 	}
 
 	// ==================== HELPERS ====================

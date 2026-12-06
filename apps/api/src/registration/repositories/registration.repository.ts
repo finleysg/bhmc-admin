@@ -48,7 +48,7 @@ import {
 	CompleteRegistrationSlotRow,
 } from "../../database"
 import { containing, type Paging } from "../../common"
-import { type FeeWithEventFeeRow, type SlotWithPlayerAndHoleRow } from "../mappers"
+import { type FeeWithEventFeeRow } from "../mappers"
 import { RegistrationStatusChoices, RegistrationStatusValue } from "@repo/domain/types"
 
 @Injectable()
@@ -289,19 +289,6 @@ export class RegistrationRepository {
 		}
 	}
 
-	async findSlotsWithPlayerAndHole(registrationId: number): Promise<SlotWithPlayerAndHoleRow[]> {
-		return this.drizzle.db
-			.select({
-				slot: registrationSlot,
-				player: player,
-				hole: hole,
-			})
-			.from(registrationSlot)
-			.leftJoin(player, eq(registrationSlot.playerId, player.id))
-			.leftJoin(hole, eq(registrationSlot.holeId, hole.id))
-			.where(eq(registrationSlot.registrationId, registrationId))
-	}
-
 	async findAvailableSlots(
 		eventId: number,
 		courseId: number,
@@ -441,30 +428,6 @@ export class RegistrationRepository {
 		const [slot] = tx ? await query.for("update") : await query
 
 		return slot?.registrationId ?? null
-	}
-
-	async findRegistrationIdsByEventAndPlayerName(
-		eventId: number,
-		searchText: string,
-	): Promise<number[]> {
-		const search = `%${searchText}%`
-		const results = await this.drizzle.db
-			.select({ registrationId: registrationSlot.registrationId })
-			.from(registrationSlot)
-			.leftJoin(player, eq(registrationSlot.playerId, player.id))
-			.where(
-				and(
-					eq(registrationSlot.eventId, eventId),
-					or(
-						like(player.firstName, search),
-						like(player.lastName, search),
-						like(sql`CONCAT(${player.firstName}, ' ', ${player.lastName})`, search),
-					),
-				),
-			)
-
-		const ids = results.map((r) => r.registrationId!).filter(Boolean)
-		return Array.from(new Set(ids))
 	}
 
 	async findRegistrationWithCourse(
