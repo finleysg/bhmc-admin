@@ -65,11 +65,8 @@ export default function ManageDropPage() {
 			const response = await fetch(`/api/events/${clubEvent.id}/drop-players`, {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({
-					registrationId: registration.id,
-					slotIds,
-					autoRefund: refundEligible,
-				}),
+				// The server refunds the dropped players' Stripe fees before signups end.
+				body: JSON.stringify({ slotIds }),
 			})
 			if (!response.ok) {
 				throw new Error("Failed to drop players")

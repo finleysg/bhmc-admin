@@ -68,15 +68,13 @@ export default function ManageMovePage() {
 
 		setIsSubmitting(true)
 		try {
-			const sourceSlotIds = registration.slots.map((s) => s.id)
-
 			const response = await fetch(`/api/events/${clubEvent.id}/move-players`, {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
+				// The server moves the whole group.
 				body: JSON.stringify({
-					sourceSlotIds,
-					destinationStartingHoleId: selectedGroup.holeId,
-					destinationStartingOrder: selectedGroup.startingOrder,
+					holeId: selectedGroup.holeId,
+					startingOrder: selectedGroup.startingOrder,
 				}),
 			})
 

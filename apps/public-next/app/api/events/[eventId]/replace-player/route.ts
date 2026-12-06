@@ -10,7 +10,7 @@ export async function POST(
 	const body: unknown = await request.json()
 	return fetchWithAuth({
 		request,
-		backendPath: `/registration/${eventId}/replace-player`,
+		backendPath: `/events/${eventId}/my-group/replace`,
 		method: "POST",
 		body,
 	})

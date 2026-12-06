@@ -9,7 +9,7 @@ export async function GET(
 	const { eventId } = await params
 	return fetchWithAuth({
 		request,
-		backendPath: `/registration/${eventId}/available-slots`,
+		backendPath: `/events/${eventId}/my-group/open-spots`,
 		method: "GET",
 	})
 }

@@ -318,11 +318,7 @@ test("successful move shows toast and navigates to manage", async () => {
 		expect(global.fetch).toHaveBeenCalledWith("/api/events/1/move-players", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({
-				sourceSlotIds: [101, 102],
-				destinationStartingHoleId: 101,
-				destinationStartingOrder: 0,
-			}),
+			body: JSON.stringify({ holeId: 101, startingOrder: 0 }),
 		})
 	})
 

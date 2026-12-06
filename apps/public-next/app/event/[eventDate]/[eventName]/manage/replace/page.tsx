@@ -65,11 +65,7 @@ export default function ManageReplacePage() {
 			const response = await fetch(`/api/events/${clubEvent.id}/replace-player`, {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({
-					slotId: slot.id,
-					originalPlayerId: sourcePlayerId,
-					replacementPlayerId: targetPlayerId,
-				}),
+				body: JSON.stringify({ slotId: slot.id, playerId: targetPlayerId }),
 			})
 			if (!response.ok) {
 				throw new Error("Failed to replace player")
