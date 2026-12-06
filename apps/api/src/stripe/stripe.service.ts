@@ -34,9 +34,14 @@ export class StripeService {
 	 * Creates a refund using the Stripe SDK
 	 * @param paymentIntentId The Stripe Payment Intent ID to refund
 	 * @param amount Optional amount to refund (in dollars). If not provided, full refund is created
+	 * @param idempotencyKey Makes a retried request return the first one's refund instead of refunding twice
 	 * @returns The Stripe refund ID
 	 */
-	async createRefund(paymentIntentId: string, amount?: number): Promise<string> {
+	async createRefund(
+		paymentIntentId: string,
+		amount?: number,
+		idempotencyKey?: string,
+	): Promise<string> {
 		// Input validation
 		if (!paymentIntentId || paymentIntentId.trim() === "") {
 			throw new Error("Payment Intent ID is required")
@@ -56,7 +61,10 @@ export class StripeService {
 			refundParams.amount = Math.round(amount * 100) // Convert dollars to cents
 		}
 
-		const refund = await this.stripe.refunds.create(refundParams)
+		const refund = await this.stripe.refunds.create(
+			refundParams,
+			idempotencyKey ? { idempotencyKey } : undefined,
+		)
 		return refund.id
 	}
 
@@ -197,4 +205,16 @@ export class StripeService {
 		}
 		return calculateAmountDue([subtotal])
 	}
+}
+
+/**
+ * Whether Stripe definitively refused a request (an invalid request or a declined card), so
+ * nothing happened at Stripe. Any other failure (network, timeout, Stripe's own errors) leaves
+ * the outcome unknown.
+ */
+export function isStripeRefusal(error: unknown): boolean {
+	return (
+		error instanceof Stripe.errors.StripeError &&
+		(error.type === "StripeInvalidRequestError" || error.type === "StripeCardError")
+	)
 }

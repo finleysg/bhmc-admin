@@ -1,4 +1,5 @@
-import { and, eq, inArray, isNotNull } from "drizzle-orm"
+import { and, asc, eq, inArray, isNotNull } from "drizzle-orm"
+import type { MySql2Database } from "drizzle-orm/mysql2"
 
 import { Inject, Injectable } from "@nestjs/common"
 
@@ -109,9 +110,13 @@ export class PaymentsRepository {
 		return Number(result.insertId)
 	}
 
-	async updatePaymentDetailStatus(feeIds: number[], isPaid: boolean): Promise<void> {
+	async updatePaymentDetailStatus(
+		feeIds: number[],
+		isPaid: boolean,
+		tx?: MySql2Database,
+	): Promise<void> {
 		if (feeIds.length === 0) return
-		await this.drizzle.db
+		await (tx ?? this.drizzle.db)
 			.update(registrationFee)
 			.set({ isPaid: isPaid ? 1 : 0 })
 			.where(inArray(registrationFee.id, feeIds))
@@ -132,6 +137,18 @@ export class PaymentsRepository {
 		return rows.map((r) => ({ id: r.id, paymentId: r.paymentId }))
 	}
 
+	/** A locking read of fees, each with its payment's code (in id order, so locks are taken in one order). */
+	async lockFeesWithPaymentCode(tx: MySql2Database, feeIds: number[]) {
+		if (feeIds.length === 0) return []
+		return tx
+			.select({ fee: registrationFee, paymentCode: payment.paymentCode })
+			.from(registrationFee)
+			.innerJoin(payment, eq(registrationFee.paymentId, payment.id))
+			.where(inArray(registrationFee.id, feeIds))
+			.orderBy(asc(registrationFee.id))
+			.for("update")
+	}
+
 	async deletePaymentDetailsByPayment(paymentId: number): Promise<void> {
 		await this.drizzle.db.delete(registrationFee).where(eq(registrationFee.paymentId, paymentId))
 	}
@@ -147,9 +164,13 @@ export class PaymentsRepository {
 		return r ?? null
 	}
 
-	async createRefund(data: RefundInsert): Promise<number> {
-		const [result] = await this.drizzle.db.insert(refund).values(data)
+	async createRefund(data: RefundInsert, tx?: MySql2Database): Promise<number> {
+		const [result] = await (tx ?? this.drizzle.db).insert(refund).values(data)
 		return Number(result.insertId)
+	}
+
+	async deleteRefund(refundId: number, tx?: MySql2Database): Promise<void> {
+		await (tx ?? this.drizzle.db).delete(refund).where(eq(refund.id, refundId))
 	}
 
 	async updateRefundCode(refundId: number, refundCode: string): Promise<void> {

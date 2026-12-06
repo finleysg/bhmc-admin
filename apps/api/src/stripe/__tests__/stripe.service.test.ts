@@ -124,9 +124,21 @@ describe("StripeService", () => {
 			const result = await service.createRefund("pi_test123")
 
 			expect(result).toBe("re_test123")
-			expect(mockStripe.refunds.create).toHaveBeenCalledWith({
-				payment_intent: "pi_test123",
-			})
+			expect(mockStripe.refunds.create).toHaveBeenCalledWith(
+				{ payment_intent: "pi_test123" },
+				undefined,
+			)
+		})
+
+		it("passes an idempotency key, so a retried refund is not made twice", async () => {
+			mockStripe.refunds.create.mockResolvedValue({ id: "re_test123" })
+
+			await service.createRefund("pi_test123", 15, "refund-7")
+
+			expect(mockStripe.refunds.create).toHaveBeenCalledWith(
+				{ payment_intent: "pi_test123", amount: 1500 },
+				{ idempotencyKey: "refund-7" },
+			)
 		})
 
 		it("converts dollars to cents for partial refund", async () => {
@@ -134,10 +146,13 @@ describe("StripeService", () => {
 
 			await service.createRefund("pi_test123", 25.5)
 
-			expect(mockStripe.refunds.create).toHaveBeenCalledWith({
-				payment_intent: "pi_test123",
-				amount: 2550, // 25.50 * 100
-			})
+			expect(mockStripe.refunds.create).toHaveBeenCalledWith(
+				{
+					payment_intent: "pi_test123",
+					amount: 2550, // 25.50 * 100
+				},
+				undefined,
+			)
 		})
 
 		it("returns refund id from Stripe response", async () => {

@@ -1,4 +1,5 @@
 import { desc, eq } from "drizzle-orm"
+import type { MySql2Database } from "drizzle-orm/mysql2"
 
 import { Inject, Injectable, Logger } from "@nestjs/common"
 
@@ -28,8 +29,8 @@ export class ChangeLogRepository {
 
 	constructor(@Inject(DrizzleService) private drizzle: DrizzleService) {}
 
-	async create(data: RegistrationChangeLogInsert): Promise<void> {
-		await this.drizzle.db.insert(registrationChangeLog).values(data)
+	async create(data: RegistrationChangeLogInsert, tx?: MySql2Database): Promise<void> {
+		await (tx ?? this.drizzle.db).insert(registrationChangeLog).values(data)
 	}
 
 	async findByEventId(eventId: number): Promise<ChangeLogWithActor[]> {

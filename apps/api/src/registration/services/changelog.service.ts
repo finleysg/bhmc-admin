@@ -1,4 +1,5 @@
 import { asc, eq } from "drizzle-orm"
+import type { MySql2Database } from "drizzle-orm/mysql2"
 
 import { Inject, Injectable, Logger } from "@nestjs/common"
 
@@ -21,7 +22,7 @@ import { EventsService } from "../../events"
 import { ChangeLogRepository } from "../repositories/changelog.repository"
 import { RegistrationRepository } from "../repositories/registration.repository"
 
-interface ChangeLogEntry {
+export interface ChangeLogEntry {
 	eventId: number
 	registrationId: number
 	action: string
@@ -29,6 +30,16 @@ interface ChangeLogEntry {
 	isAdmin: boolean
 	details: Record<string, unknown>
 }
+
+const toRow = (entry: ChangeLogEntry) => ({
+	eventId: entry.eventId,
+	registrationId: entry.registrationId,
+	action: entry.action,
+	actorId: entry.actorId,
+	isAdmin: entry.isAdmin ? 1 : 0,
+	details: entry.details,
+	createdDate: toDbString(new Date()),
+})
 
 @Injectable()
 export class ChangeLogService {
@@ -42,17 +53,18 @@ export class ChangeLogService {
 		@Inject(RegistrationRepository) private readonly registrationRepo: RegistrationRepository,
 	) {}
 
+	/**
+	 * Writes the entry in the transaction that makes the change, so the two commit or roll back
+	 * together. Preferred over `log`.
+	 */
+	async record(tx: MySql2Database, entry: ChangeLogEntry): Promise<void> {
+		await this.repository.create(toRow(entry), tx)
+	}
+
+	/** Writes the entry on its own, after the change; a failure is only logged. */
 	async log(entry: ChangeLogEntry): Promise<void> {
 		try {
-			await this.repository.create({
-				eventId: entry.eventId,
-				registrationId: entry.registrationId,
-				action: entry.action,
-				actorId: entry.actorId,
-				isAdmin: entry.isAdmin ? 1 : 0,
-				details: entry.details,
-				createdDate: toDbString(new Date()),
-			})
+			await this.repository.create(toRow(entry))
 		} catch (error) {
 			this.logger.error(
 				`Failed to write changelog entry: ${entry.action} for event ${entry.eventId}`,

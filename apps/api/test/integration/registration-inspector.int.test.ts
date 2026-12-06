@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm"
+import Stripe from "stripe"
 
 import {
 	RegistrationStatusChoices,
@@ -13,6 +14,7 @@ import {
 	payment,
 	refund,
 	registration,
+	registrationChangeLog,
 	registrationFee,
 	registrationSlot,
 } from "../../src/database"
@@ -598,8 +600,8 @@ describe("Registration Inspector", () => {
 				.delete(`/registration-inspector/events/${evt.id}/fees/${paid.feeId}?refund=true`)
 
 			expect(res.status).toBe(204)
-			expect(t.stripe.createRefund).toHaveBeenCalledWith("pi_test_123", 15)
 			const [r] = await db().select().from(refund).where(eq(refund.paymentId, paid.paymentId))
+			expect(t.stripe.createRefund).toHaveBeenCalledWith("pi_test_123", 15, `refund-${r.id}`)
 			expect(r).toMatchObject({
 				refundCode: "re_test_1",
 				refundAmount: "15.00",
@@ -614,6 +616,57 @@ describe("Registration Inspector", () => {
 				isPaid: { before: true, after: false },
 				refunded: { before: false, after: true },
 			})
+			const [log] = await db().select().from(registrationChangeLog)
+			expect(log).toMatchObject({ action: "refund", registrationId: reg.id })
+		})
+
+		it("keeps the fee paid and on its slot when Stripe refuses the refund", async () => {
+			const admin = await createUser({ roles: ["event-admin"] })
+			const me = await createUser()
+			const evt = await createEvent()
+			const reg = await createRegistration(evt.id, [me])
+			const paid = await payFee(evt.id, me, reg.slotIds[0])
+			t.stripe.createRefund.mockRejectedValue(
+				new Stripe.errors.StripeInvalidRequestError({
+					type: "invalid_request_error",
+					message: "Charge has already been refunded.",
+				}),
+			)
+
+			const res = await t
+				.http(admin)
+				.delete(`/registration-inspector/events/${evt.id}/fees/${paid.feeId}?refund=true`)
+
+			expect(res.status).toBe(400)
+			expect((res.body as { message: string }).message).toContain(
+				"Charge has already been refunded.",
+			)
+			const [fee] = await db()
+				.select()
+				.from(registrationFee)
+				.where(eq(registrationFee.id, paid.feeId))
+			expect(fee).toMatchObject({ registrationSlotId: reg.slotIds[0], isPaid: 1 })
+			expect(await db().select().from(refund)).toHaveLength(0)
+			expect(await audits()).toHaveLength(0)
+		})
+
+		it("refunds a fee once when two refunds of it run at the same time", async () => {
+			const admin = await createUser({ roles: ["event-admin"] })
+			const me = await createUser()
+			const evt = await createEvent()
+			const reg = await createRegistration(evt.id, [me])
+			const paid = await payFee(evt.id, me, reg.slotIds[0])
+			t.stripe.createRefund.mockResolvedValue("re_test_1")
+			const url = `/registration-inspector/events/${evt.id}/fees/${paid.feeId}?refund=true`
+
+			const results = await Promise.all([t.http(admin).delete(url), t.http(admin).delete(url)])
+
+			// The loser is refused at the pre-check (400) or, if it got past it, under the lock (409).
+			const statuses = results.map((r) => r.status).sort()
+			expect(statuses[0]).toBe(204)
+			expect([400, 409]).toContain(statuses[1])
+			expect(t.stripe.createRefund).toHaveBeenCalledTimes(1)
+			expect(await db().select().from(refund)).toHaveLength(1)
 		})
 
 		it("refuses a refund of a fee not paid through Stripe", async () => {

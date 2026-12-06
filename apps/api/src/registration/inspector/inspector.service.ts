@@ -493,10 +493,10 @@ export class InspectorService {
 				)
 			}
 			registrationId = await this.changeLog.resolveRegistrationIdFromFeeId(feeId)
-			await this.refunds.processRefunds(
-				[{ paymentId: fee.paymentId, registrationFeeIds: [feeId] }],
-				context.actorId,
-			)
+			const issued = await this.refunds.refundFees([feeId], context.actorId)
+			if (issued.length === 0) {
+				throw new ConflictException("The fee was refunded or changed by another change. Try again.")
+			}
 		}
 
 		await this.drizzle.db.transaction(async (tx) => {
@@ -517,17 +517,16 @@ export class InspectorService {
 				},
 				after: { registrationSlotId: null, isPaid: Boolean(locked.fee.isPaid), refunded: refund },
 			})
+			if (refund && registrationId !== null) {
+				await this.changeLog.record(tx, {
+					eventId,
+					registrationId,
+					action: "refund",
+					actorId: context.actorId,
+					isAdmin: true,
+					details: { amount: fee.amount, paymentId: fee.paymentId },
+				})
+			}
 		})
-
-		if (refund && registrationId !== null) {
-			void this.changeLog.log({
-				eventId,
-				registrationId,
-				action: "refund",
-				actorId: context.actorId,
-				isAdmin: true,
-				details: { amount: fee.amount, paymentId: fee.paymentId },
-			})
-		}
 	}
 }
