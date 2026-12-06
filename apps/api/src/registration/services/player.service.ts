@@ -672,11 +672,11 @@ export class PlayerService {
 			const destCourse = await this.courses.findCourseWithHolesById(destinationCourseId)
 
 			const sourceStart = sourceCourse
-				? getStart(event, sourceSlotRows[0] as never, sourceCourse.holes)
+				? getStart(event, sourceSlotRows[0], sourceCourse.holes)
 				: "N/A"
 			const destStart = getStart(
 				event,
-				{ holeId: destinationStartingHoleId, startingOrder: destinationStartingOrder } as never,
+				{ holeId: destinationStartingHoleId, startingOrder: destinationStartingOrder },
 				destCourse.holes,
 			)
 

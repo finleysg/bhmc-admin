@@ -30,6 +30,11 @@ import {
 	InspectorController,
 	InspectorRepository,
 	InspectorService,
+	EventPlayerNotifier,
+	EventPlayerRepository,
+	EventPlayerService,
+	EventPlayersController,
+	MemberGroupController,
 } from "./"
 import { PlayersController } from "./controllers/players.controller"
 
@@ -43,6 +48,8 @@ import { PlayersController } from "./controllers/players.controller"
 		forwardRef(() => StripeModule),
 	],
 	controllers: [
+		EventPlayersController,
+		MemberGroupController,
 		AdminRegistrationController,
 		InspectorController,
 		PlayersController,
@@ -51,6 +58,9 @@ import { PlayersController } from "./controllers/players.controller"
 		UserRegistrationController,
 	],
 	providers: [
+		EventPlayerNotifier,
+		EventPlayerRepository,
+		EventPlayerService,
 		AdminRegistrationService,
 		ChangeLogRepository,
 		ChangeLogService,
@@ -71,6 +81,7 @@ import { PlayersController } from "./controllers/players.controller"
 		StalePaymentService,
 	],
 	exports: [
+		EventPlayerService,
 		AdminRegistrationService,
 		ChangeLogRepository,
 		ChangeLogService,

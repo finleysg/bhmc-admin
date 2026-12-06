@@ -1,0 +1,497 @@
+import { eq } from "drizzle-orm"
+import Stripe from "stripe"
+
+import {
+	EventTypeChoices,
+	RegistrationStatusChoices,
+	type EventGroup,
+	type EventPlayerRow,
+	type Page,
+} from "@repo/domain/types"
+
+import {
+	adminAuditEntry,
+	course,
+	eventCourses,
+	hole,
+	player,
+	refund,
+	registration,
+	registrationChangeLog,
+	registrationFee,
+	registrationSlot,
+} from "../../src/database"
+import { createTestApp, TestApp } from "./support/app"
+import { closeTestDb, resetDb, testDb } from "./support/db"
+import {
+	createEvent,
+	createRegistration,
+	createStart,
+	createUser,
+	holeOf,
+	payFee,
+	placeGroup,
+	type TestUser,
+} from "./support/factories"
+
+describe("Event player management (admin)", () => {
+	let t: TestApp
+	let admin: TestUser
+
+	beforeAll(async () => {
+		t = await createTestApp()
+	})
+
+	beforeEach(async () => {
+		await resetDb()
+		jest.clearAllMocks()
+		admin = await createUser({ roles: ["event-admin"] })
+	})
+
+	afterAll(async () => {
+		await t.close()
+		await closeTestDb()
+	})
+
+	const db = () => testDb()
+	const slot = async (id: number) =>
+		(await db().select().from(registrationSlot).where(eq(registrationSlot.id, id)))[0]
+	const fee = async (id: number) =>
+		(await db().select().from(registrationFee).where(eq(registrationFee.id, id)))[0]
+	const audits = () => db().select().from(adminAuditEntry).orderBy(adminAuditEntry.id)
+	const changes = () => db().select().from(registrationChangeLog).orderBy(registrationChangeLog.id)
+
+	/** An event with a group of two at hole 1, order 0, and four open slots at order 1. */
+	async function teesheet() {
+		const evt = await createEvent()
+		const h = await holeOf(evt.courseId)
+		const [me, partner] = [await createUser(), await createUser()]
+		const reg = await createRegistration(evt.id, [me, partner])
+		await placeGroup(reg.id, evt.courseId, h.id, 0)
+		const open = await createStart(evt.id, h.id, 1, 4)
+		return { evt, hole: h, me, partner, reg, open }
+	}
+
+	describe("GET /events/:eventId/players", () => {
+		it("pages the event's players by name, and filters them", async () => {
+			const evt = await createEvent()
+			const players = [await createUser(), await createUser(), await createUser()]
+			await createRegistration(evt.id, players)
+
+			const res = await t.http(admin).get(`/events/${evt.id}/players?pageSize=25`)
+			expect(res.status).toBe(200)
+			const page = res.body as Page<EventPlayerRow>
+			expect(page.total).toBe(3)
+			expect(page.items.map((p) => p.playerName)).toEqual(
+				players.map((p) => `${p.firstName} ${p.lastName}`),
+			)
+
+			const filtered = await t
+				.http(admin)
+				.get(`/events/${evt.id}/players?q=${encodeURIComponent(players[1].lastName)}`)
+			expect((filtered.body as Page<EventPlayerRow>).items).toHaveLength(1)
+		})
+
+		it("refuses a page size that is not offered", async () => {
+			const evt = await createEvent()
+			const res = await t.http(admin).get(`/events/${evt.id}/players?pageSize=7`)
+			expect(res.status).toBe(400)
+		})
+
+		it("is for event admins only, not members or staff without a role", async () => {
+			const evt = await createEvent()
+			for (const user of [await createUser(), await createUser({ staff: true })]) {
+				const res = await t.http(user).get(`/events/${evt.id}/players`)
+				expect(res.status).toBe(403)
+			}
+		})
+	})
+
+	describe("GET /events/:eventId/groups/:registrationId", () => {
+		it("shows the group's players and fees, marking Stripe fees refundable", async () => {
+			const { evt, me, partner, reg } = await teesheet()
+			await payFee(evt.id, me, reg.slotIds[0])
+			await payFee(evt.id, partner, reg.slotIds[1], { code: "Cash" })
+
+			const res = await t.http(admin).get(`/events/${evt.id}/groups/${reg.id}`)
+
+			expect(res.status).toBe(200)
+			const group = res.body as EventGroup
+			expect(group.slots.map((s) => s.fees.map((f) => f.refundable))).toEqual([[true], [false]])
+		})
+
+		it("is a 404 for another event's group", async () => {
+			const { reg } = await teesheet()
+			const other = await createEvent()
+			const res = await t.http(admin).get(`/events/${other.id}/groups/${reg.id}`)
+			expect(res.status).toBe(404)
+		})
+	})
+
+	describe("POST .../drop", () => {
+		it("frees the slot, refunds the chosen Stripe fee, and records the drop", async () => {
+			const { evt, partner, reg } = await teesheet()
+			const paid = await payFee(evt.id, partner, reg.slotIds[1])
+			t.stripe.createRefund.mockResolvedValue("re_1")
+
+			const res = await t
+				.http(admin)
+				.post(`/events/${evt.id}/groups/${reg.id}/drop`)
+				.send({ slotIds: [reg.slotIds[1]], refundFeeIds: [paid.feeId] })
+
+			expect(res.status).toBe(201)
+			expect(res.body).toEqual({
+				droppedCount: 1,
+				refunds: [{ paymentId: paid.paymentId, amount: 15 }],
+			})
+			expect(await slot(reg.slotIds[1])).toMatchObject({
+				status: RegistrationStatusChoices.AVAILABLE,
+				playerId: null,
+				registrationId: null,
+			})
+			expect(await fee(paid.feeId)).toMatchObject({ registrationSlotId: null, isPaid: 0 })
+			const [r] = await db().select().from(refund)
+			expect(t.stripe.createRefund).toHaveBeenCalledWith(expect.any(String), 15, `refund-${r.id}`)
+			expect((await audits())[0]).toMatchObject({
+				operation: "registration.players.drop",
+				entityId: reg.id,
+				actorId: admin.id,
+			})
+			expect((await changes())[0]).toMatchObject({ action: "drop", isAdmin: 1, actorId: admin.id })
+		})
+
+		it("removes the slot where players don't choose slots", async () => {
+			const evt = await createEvent({ canChoose: 0 })
+			const reg = await createRegistration(evt.id, [await createUser(), await createUser()])
+
+			const res = await t
+				.http(admin)
+				.post(`/events/${evt.id}/groups/${reg.id}/drop`)
+				.send({ slotIds: [reg.slotIds[1]] })
+
+			expect(res.status).toBe(201)
+			expect(await slot(reg.slotIds[1])).toBeUndefined()
+		})
+
+		it("takes membership away when dropping from the season registration", async () => {
+			const evt = await createEvent({
+				canChoose: 0,
+				eventType: EventTypeChoices.SEASON_REGISTRATION,
+			})
+			const member = await createUser()
+			const reg = await createRegistration(evt.id, [member])
+
+			await t
+				.http(admin)
+				.post(`/events/${evt.id}/groups/${reg.id}/drop`)
+				.send({ slotIds: [reg.slotIds[0]] })
+
+			const [row] = await db().select().from(player).where(eq(player.id, member.playerId))
+			expect(row.isMember).toBe(0)
+		})
+
+		it("refuses to refund a fee not paid through Stripe, dropping nobody", async () => {
+			const { evt, partner, reg } = await teesheet()
+			const cash = await payFee(evt.id, partner, reg.slotIds[1], { code: "Cash" })
+
+			const res = await t
+				.http(admin)
+				.post(`/events/${evt.id}/groups/${reg.id}/drop`)
+				.send({ slotIds: [reg.slotIds[1]], refundFeeIds: [cash.feeId] })
+
+			expect(res.status).toBe(400)
+			expect(t.stripe.createRefund).not.toHaveBeenCalled()
+			expect(await slot(reg.slotIds[1])).toMatchObject({ playerId: partner.playerId })
+		})
+
+		it("drops nobody when Stripe refuses the refund", async () => {
+			const { evt, partner, reg } = await teesheet()
+			const paid = await payFee(evt.id, partner, reg.slotIds[1])
+			t.stripe.createRefund.mockRejectedValue(
+				new Stripe.errors.StripeInvalidRequestError({
+					type: "invalid_request_error",
+					message: "Charge already refunded",
+				}),
+			)
+
+			const res = await t
+				.http(admin)
+				.post(`/events/${evt.id}/groups/${reg.id}/drop`)
+				.send({ slotIds: [reg.slotIds[1]], refundFeeIds: [paid.feeId] })
+
+			expect(res.status).toBe(400)
+			expect(await slot(reg.slotIds[1])).toMatchObject({ playerId: partner.playerId })
+			expect(await fee(paid.feeId)).toMatchObject({ isPaid: 1 })
+			expect(await changes()).toHaveLength(0)
+		})
+
+		it("drops nobody when a swap changes the player while the refund runs", async () => {
+			const { evt, partner, reg } = await teesheet()
+			const other = await createUser()
+			const theirs = await createRegistration(evt.id, [other])
+			const paid = await payFee(evt.id, partner, reg.slotIds[1])
+			// The swap lands while Stripe is making the refund.
+			t.stripe.createRefund.mockImplementation(async () => {
+				await db()
+					.update(registrationSlot)
+					.set({ playerId: null })
+					.where(eq(registrationSlot.id, theirs.slotIds[0]))
+				await db()
+					.update(registrationSlot)
+					.set({ playerId: other.playerId })
+					.where(eq(registrationSlot.id, reg.slotIds[1]))
+				await db()
+					.update(registrationSlot)
+					.set({ playerId: partner.playerId })
+					.where(eq(registrationSlot.id, theirs.slotIds[0]))
+				await db()
+					.update(registrationFee)
+					.set({ registrationSlotId: theirs.slotIds[0] })
+					.where(eq(registrationFee.id, paid.feeId))
+				return "re_1"
+			})
+
+			const res = await t
+				.http(admin)
+				.post(`/events/${evt.id}/groups/${reg.id}/drop`)
+				.send({ slotIds: [reg.slotIds[1]], refundFeeIds: [paid.feeId] })
+
+			expect(res.status).toBe(409)
+			expect((res.body as { message: string }).message).toContain("$15.00 was refunded")
+			expect(await slot(reg.slotIds[1])).toMatchObject({
+				playerId: other.playerId,
+				status: RegistrationStatusChoices.RESERVED,
+			})
+			expect(await changes()).toHaveLength(0)
+		})
+
+		it("drops nobody when a replace changes the player while the refund runs", async () => {
+			const { evt, partner, reg } = await teesheet()
+			const sub = await createUser()
+			const paid = await payFee(evt.id, partner, reg.slotIds[1])
+			// The replace lands while Stripe is making the refund; the fee stays on the slot.
+			t.stripe.createRefund.mockImplementation(async () => {
+				await db()
+					.update(registrationSlot)
+					.set({ playerId: sub.playerId })
+					.where(eq(registrationSlot.id, reg.slotIds[1]))
+				return "re_1"
+			})
+
+			const res = await t
+				.http(admin)
+				.post(`/events/${evt.id}/groups/${reg.id}/drop`)
+				.send({ slotIds: [reg.slotIds[1]], refundFeeIds: [paid.feeId] })
+
+			expect(res.status).toBe(409)
+			expect(await slot(reg.slotIds[1])).toMatchObject({ playerId: sub.playerId })
+		})
+
+		it("drops a player whose Stripe fee is $0 without asking Stripe for a refund", async () => {
+			const { evt, partner, reg } = await teesheet()
+			const free = await payFee(evt.id, partner, reg.slotIds[1], { amount: "0.00" })
+
+			const group = await t.http(admin).get(`/events/${evt.id}/groups/${reg.id}`)
+			expect((group.body as EventGroup).slots[1].fees[0].refundable).toBe(false)
+
+			const res = await t
+				.http(admin)
+				.post(`/events/${evt.id}/groups/${reg.id}/drop`)
+				.send({ slotIds: [reg.slotIds[1]], refundFeeIds: [free.feeId] })
+
+			expect(res.status).toBe(201)
+			expect(t.stripe.createRefund).not.toHaveBeenCalled()
+			expect(await slot(reg.slotIds[1])).toMatchObject({ playerId: null })
+		})
+
+		it("refuses a slot of another group", async () => {
+			const { evt, reg } = await teesheet()
+			const other = await createRegistration(evt.id, [await createUser()])
+
+			const res = await t
+				.http(admin)
+				.post(`/events/${evt.id}/groups/${reg.id}/drop`)
+				.send({ slotIds: [other.slotIds[0]] })
+
+			expect(res.status).toBe(400)
+		})
+	})
+
+	describe("POST .../move", () => {
+		it("moves the group to an open start; fees go with the players", async () => {
+			const { evt, me, partner, reg, open } = await teesheet()
+			const paid = await payFee(evt.id, me, reg.slotIds[0])
+			const h = await holeOf(evt.courseId)
+
+			const res = await t
+				.http(admin)
+				.post(`/events/${evt.id}/groups/${reg.id}/move`)
+				.send({ slotIds: reg.slotIds, holeId: h.id, startingOrder: 1 })
+
+			expect(res.status).toBe(201)
+			expect(res.body).toEqual({ movedCount: 2, registrationId: reg.id })
+			expect(await slot(open[0])).toMatchObject({
+				playerId: me.playerId,
+				registrationId: reg.id,
+				status: RegistrationStatusChoices.RESERVED,
+			})
+			expect(await slot(open[1])).toMatchObject({ playerId: partner.playerId })
+			expect(await slot(reg.slotIds[0])).toMatchObject({
+				playerId: null,
+				status: RegistrationStatusChoices.AVAILABLE,
+			})
+			expect(await fee(paid.feeId)).toMatchObject({ registrationSlotId: open[0] })
+			expect(t.mail.sendMoveNotification).toHaveBeenCalledTimes(1)
+			expect((await audits())[0]).toMatchObject({ operation: "registration.players.move" })
+			expect((await changes())[0]).toMatchObject({ action: "move" })
+		})
+
+		it("puts players moving to another course in a new group there", async () => {
+			const { evt, me, reg } = await teesheet()
+			const [c] = await db().insert(course).values({ name: "North", numberOfHoles: 9 })
+			const [h] = await db().insert(hole).values({ courseId: c.insertId, holeNumber: 1, par: 4 })
+			await db().insert(eventCourses).values({ eventId: evt.id, courseId: c.insertId })
+			const open = await createStart(evt.id, h.insertId, 0, 4)
+
+			const res = await t
+				.http(admin)
+				.post(`/events/${evt.id}/groups/${reg.id}/move`)
+				.send({ slotIds: [reg.slotIds[0]], holeId: h.insertId, startingOrder: 0 })
+
+			expect(res.status).toBe(201)
+			const moved = res.body as { registrationId: number }
+			expect(moved.registrationId).not.toBe(reg.id)
+			const [created] = await db()
+				.select()
+				.from(registration)
+				.where(eq(registration.id, moved.registrationId))
+			expect(created).toMatchObject({ courseId: c.insertId, eventId: evt.id })
+			expect(await slot(open[0])).toMatchObject({
+				playerId: me.playerId,
+				registrationId: moved.registrationId,
+			})
+		})
+
+		it("lets only one of two moves to the same start have it", async () => {
+			const evt = await createEvent()
+			const h = await holeOf(evt.courseId)
+			const a = await createRegistration(evt.id, [await createUser(), await createUser()])
+			const b = await createRegistration(evt.id, [await createUser(), await createUser()])
+			await placeGroup(a.id, evt.courseId, h.id, 0)
+			await placeGroup(b.id, evt.courseId, h.id, 2)
+			await createStart(evt.id, h.id, 1, 2)
+
+			const results = await Promise.all(
+				[a, b].map((g) =>
+					t
+						.http(admin)
+						.post(`/events/${evt.id}/groups/${g.id}/move`)
+						.send({ slotIds: g.slotIds, holeId: h.id, startingOrder: 1 }),
+				),
+			)
+
+			expect(results.map((r) => r.status).sort()).toEqual([201, 409])
+			const atStart = await db()
+				.select()
+				.from(registrationSlot)
+				.where(eq(registrationSlot.startingOrder, 1))
+			expect(atStart.every((s) => s.status === RegistrationStatusChoices.RESERVED)).toBe(true)
+		})
+
+		it("refuses a start without room", async () => {
+			const { evt, reg, hole: h } = await teesheet()
+			await db()
+				.update(registrationSlot)
+				.set({ status: RegistrationStatusChoices.UNAVAILABLE })
+				.where(eq(registrationSlot.startingOrder, 1))
+
+			const res = await t
+				.http(admin)
+				.post(`/events/${evt.id}/groups/${reg.id}/move`)
+				.send({ slotIds: reg.slotIds, holeId: h.id, startingOrder: 1 })
+
+			expect(res.status).toBe(409)
+		})
+	})
+
+	describe("POST .../replace", () => {
+		it("puts another player in the slot and tells them", async () => {
+			const { evt, partner, reg } = await teesheet()
+			const sub = await createUser()
+
+			const res = await t
+				.http(admin)
+				.post(`/events/${evt.id}/groups/${reg.id}/replace`)
+				.send({ slotId: reg.slotIds[1], playerId: sub.playerId })
+
+			expect(res.status).toBe(201)
+			expect(await slot(reg.slotIds[1])).toMatchObject({ playerId: sub.playerId })
+			expect(t.mail.sendPlayerReplacementNotification).toHaveBeenCalledTimes(1)
+			expect((await audits())[0]).toMatchObject({
+				operation: "registration.player.replace",
+				changes: { playerId: { before: partner.playerId, after: sub.playerId } },
+			})
+			expect((await changes())[0]).toMatchObject({ action: "replace" })
+		})
+
+		it("refuses a player already registered for the event", async () => {
+			const { evt, reg } = await teesheet()
+			const other = await createUser()
+			await createRegistration(evt.id, [other])
+
+			const res = await t
+				.http(admin)
+				.post(`/events/${evt.id}/groups/${reg.id}/replace`)
+				.send({ slotId: reg.slotIds[1], playerId: other.playerId })
+
+			expect(res.status).toBe(409)
+		})
+	})
+
+	describe("POST /events/:eventId/swap", () => {
+		it("swaps two players of different groups, and their fees", async () => {
+			const { evt, me, reg } = await teesheet()
+			const other = await createUser()
+			const theirs = await createRegistration(evt.id, [other])
+			const myFee = await payFee(evt.id, me, reg.slotIds[0])
+
+			const res = await t
+				.http(admin)
+				.post(`/events/${evt.id}/swap`)
+				.send({ slotAId: reg.slotIds[0], slotBId: theirs.slotIds[0] })
+
+			expect(res.status).toBe(201)
+			expect(await slot(reg.slotIds[0])).toMatchObject({ playerId: other.playerId })
+			expect(await slot(theirs.slotIds[0])).toMatchObject({ playerId: me.playerId })
+			expect(await fee(myFee.feeId)).toMatchObject({ registrationSlotId: theirs.slotIds[0] })
+			expect(await audits()).toHaveLength(2)
+			expect(await changes()).toHaveLength(2)
+		})
+
+		it("refuses two players of the same group", async () => {
+			const { evt, reg } = await teesheet()
+			const res = await t
+				.http(admin)
+				.post(`/events/${evt.id}/swap`)
+				.send({ slotAId: reg.slotIds[0], slotBId: reg.slotIds[1] })
+			expect(res.status).toBe(400)
+		})
+	})
+
+	describe("PUT .../notes", () => {
+		it("sets the group's notes", async () => {
+			const { evt, reg } = await teesheet()
+
+			const res = await t
+				.http(admin)
+				.put(`/events/${evt.id}/groups/${reg.id}/notes`)
+				.send({ notes: "Needs a cart" })
+
+			expect(res.status).toBe(204)
+			const [row] = await db().select().from(registration).where(eq(registration.id, reg.id))
+			expect(row.notes).toBe("Needs a cart")
+			expect((await audits())[0]).toMatchObject({ operation: "registration.notes.update" })
+			expect((await changes())[0]).toMatchObject({ action: "update_notes" })
+		})
+	})
+})

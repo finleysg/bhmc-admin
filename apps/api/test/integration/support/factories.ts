@@ -11,7 +11,7 @@ import {
 } from "@repo/domain/types"
 
 import { pbkdf2Sync } from "crypto"
-import { inArray } from "drizzle-orm"
+import { eq, inArray } from "drizzle-orm"
 
 import {
 	authGroup,
@@ -23,8 +23,10 @@ import {
 	eventFee,
 	feeType,
 	hole,
+	payment,
 	player,
 	registration,
+	registrationFee,
 	registrationSlot,
 	tee,
 } from "../../../src/database"
@@ -167,4 +169,75 @@ export async function createRegistration(eventId: number, players: TestUser[]) {
 		slotIds.push(slotRow.insertId)
 	}
 	return { id: regRow.insertId, slotIds }
+}
+
+/** The event's first course and its hole (createEvent makes one of each). */
+export async function holeOf(courseId: number) {
+	const [row] = await testDb().select().from(hole).where(eq(hole.courseId, courseId))
+	return row
+}
+
+/** Puts a registration at a start: its course, and each slot's hole and starting order. */
+export async function placeGroup(
+	registrationId: number,
+	courseId: number,
+	holeId: number,
+	startingOrder: number,
+) {
+	const db = testDb()
+	await db.update(registration).set({ courseId }).where(eq(registration.id, registrationId))
+	await db
+		.update(registrationSlot)
+		.set({ holeId, startingOrder })
+		.where(eq(registrationSlot.registrationId, registrationId))
+}
+
+/** Creates `count` Available slots at a start. */
+export async function createStart(
+	eventId: number,
+	holeId: number,
+	startingOrder: number,
+	count: number,
+) {
+	const slotIds: number[] = []
+	for (let i = 0; i < count; i++) {
+		const [row] = await testDb().insert(registrationSlot).values({
+			eventId,
+			holeId,
+			startingOrder,
+			slot: i,
+			status: RegistrationStatusChoices.AVAILABLE,
+		})
+		slotIds.push(row.insertId)
+	}
+	return slotIds
+}
+
+/** A confirmed payment of the event's fee for a slot, through Stripe unless `code` says otherwise. */
+export async function payFee(
+	eventId: number,
+	user: TestUser,
+	slotId: number,
+	options: { code?: string; amount?: string } = {},
+) {
+	const db = testDb()
+	const [fee] = await db.select().from(eventFee).where(eq(eventFee.eventId, eventId))
+	const [p] = await db.insert(payment).values({
+		paymentCode: options.code ?? `pi_test_${next()}`,
+		paymentKey: "secret",
+		confirmed: 1,
+		eventId,
+		userId: user.id,
+		paymentAmount: "15.00",
+		transactionFee: "0.74",
+		paymentDate: now(),
+	})
+	const [f] = await db.insert(registrationFee).values({
+		isPaid: 1,
+		eventFeeId: fee.id,
+		paymentId: p.insertId,
+		registrationSlotId: slotId,
+		amount: options.amount ?? "15.00",
+	})
+	return { paymentId: p.insertId, feeId: f.insertId }
 }

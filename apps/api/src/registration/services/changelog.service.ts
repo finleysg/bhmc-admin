@@ -195,8 +195,7 @@ export class ChangeLogService {
 		slot: SlotLike,
 		holes: Parameters<typeof getStart>[2],
 	): string | undefined {
-		// Safe cast: getStart only reads startingOrder and holeId from the slot
-		const startValue = getStart(event, slot as RegistrationSlot, holes)
+		const startValue = getStart(event, slot, holes)
 		return startValue !== "N/A" ? startValue : undefined
 	}
 }

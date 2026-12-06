@@ -1,6 +1,9 @@
 import { ClubEvent, Hole, RegistrationSlot, RegisteredPlayer } from "../types"
 import { formatTime, parseTeeTimeSplits, parseTime } from "./time-utils"
 
+/** The fields of a slot that say where and when it starts. */
+export type SlotStart = Pick<RegistrationSlot, "holeId" | "startingOrder">
+
 /**
  * Calculate a tee time for a registration slot.
  *
@@ -17,7 +20,7 @@ import { formatTime, parseTeeTimeSplits, parseTime } from "./time-utils"
  * - Sum the first `teeIndex` split intervals to get minutes offset from event.startTime.
  *   (No offset for slot 0.)
  */
-export function calculateTeeTime(event: ClubEvent, slot: RegistrationSlot): string {
+export function calculateTeeTime(event: ClubEvent, slot: SlotStart): string {
 	if (!event.startTime) throw new Error("Missing event.startTime for tee time calculation")
 	const splits = parseTeeTimeSplits(event.teeTimeSplits)
 	const baseMinutes = parseTime(event.startTime)
@@ -53,7 +56,7 @@ export function calculateTeeTime(event: ClubEvent, slot: RegistrationSlot): stri
  * - `slot.holeId` must be provided and matched against the provided holes array.
  * - Returns `${holeNumber}${letter}`.
  */
-export function calculateStartingHole(slot: RegistrationSlot, holes: Hole[]): string {
+export function calculateStartingHole(slot: SlotStart, holes: Hole[]): string {
 	if (slot.holeId === null || slot.holeId === undefined) {
 		throw new Error("Missing holeId on slot for shotgun start")
 	}
@@ -144,7 +147,7 @@ export function getGroup(
  *
  * This function is pure and deterministic: all required data must be provided by the caller.
  */
-export function getStart(event: ClubEvent, slot: RegistrationSlot, holes: Hole[]): string {
+export function getStart(event: ClubEvent, slot: SlotStart, holes: Hole[]): string {
 	// Use the canChoose flag to determine whether course-based starts apply.
 	// If canChoose is falsy (0/false/undefined) there is no course data and we return "N/A".
 	if (!event.canChoose) {
