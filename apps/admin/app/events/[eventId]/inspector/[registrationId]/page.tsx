@@ -134,8 +134,20 @@ export default async function InspectRegistrationPage({
 					<CardTitle>Slots and fees</CardTitle>
 					<CardDescription>
 						Status and fee changes are recorded in the audit history.
-						{!r.canChoose &&
-							" Players don't choose slots for this event, so a slot can't be made Available or Unavailable here; drop the player in Player Management."}
+						{!r.canChoose && (
+							<>
+								{" "}
+								Players don&apos;t choose slots for this event, so a slot can&apos;t be made
+								Available or Unavailable here;{" "}
+								<Link
+									href={`/events/${eventId}/players/${r.id}`}
+									className="text-primary hover:underline"
+								>
+									drop the player in player management
+								</Link>
+								.
+							</>
+						)}
 					</CardDescription>
 				</CardHeader>
 				<CardContent>

@@ -1,73 +1,70 @@
-"use client"
+import Link from "next/link"
+import { notFound } from "next/navigation"
 
-import { useEffect, useState } from "react"
+import type { EventPlayerRow, Page } from "@repo/domain/types"
 
-import { useParams } from "next/navigation"
+import { DataTable, ListFilters, ListPage } from "@/components/list"
+import {
+	apiListQuery,
+	detailHref,
+	listHref,
+	parseListParams,
+	type SearchParams,
+} from "@/lib/list-params"
+import { apiGet } from "@/lib/server-api"
 
-import LinkCard from "@/components/link-card"
-import { useAuth } from "@/lib/auth-context"
-import { LoadingSpinner } from "@/components/ui/loading-spinner"
-import { PageLayout } from "@/components/ui/page-layout"
-import { ClubEvent } from "@repo/domain/types"
+import { money, startLabel } from "./components/format"
 
-export default function EventManagementPage() {
-	const { isAuthenticated: signedIn, isLoading: isPending } = useAuth()
-	const params = useParams()
-	const eventId = params.eventId as string
-	const [event, setEvent] = useState<ClubEvent | null>(null)
-
-	// Fetch event data
-	useEffect(() => {
-		if (signedIn && eventId) {
-			fetch(`/api/events/${eventId}`)
-				.then((res) => res.json())
-				.then((data: ClubEvent) => {
-					setEvent(data)
-				})
-				.catch(() => {})
-		}
-	}, [signedIn, eventId])
-
-	if (isPending) {
-		return <LoadingSpinner size="lg" />
-	}
-
-	if (!signedIn) {
-		return null // Middleware will redirect
-	}
+/** Event player management: the event's players. Each opens its group, where changes are made. */
+export default async function EventPlayersPage({
+	params,
+	searchParams,
+}: {
+	params: Promise<{ eventId: string }>
+	searchParams: Promise<SearchParams>
+}) {
+	const eventId = Number((await params).eventId)
+	if (!Number.isInteger(eventId)) notFound()
+	const base = `/events/${eventId}/players`
+	const list = parseListParams(await searchParams)
+	const page = await apiGet<Page<EventPlayerRow>>(`/events/${eventId}/players${apiListQuery(list)}`)
+	const here = listHref(base, list)
 
 	return (
-		<PageLayout maxWidth="3xl">
-			<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-				<LinkCard title="Add" description="Add a player to this event" href="players/add" />
-				{event?.canChoose && (
-					<LinkCard
-						title="Move"
-						description="Move a player or group to another spot in the teesheet"
-						href="players/move"
-					/>
-				)}
-				<LinkCard
-					title="Drop"
-					description="Remove a player or group from the event"
-					href="players/drop"
+		<ListPage
+			title="Players"
+			description={
+				<>
+					Open a player&apos;s group to drop, move, replace, or swap players, or edit its notes.{" "}
+					<Link href={`${base}/add`} className="text-primary hover:underline">
+						Add players
+					</Link>
+				</>
+			}
+			filters={
+				<ListFilters
+					q={list.q}
+					values={list.filters}
+					searchLabel="Search players"
+					searchPlaceholder="Name, GHIN, or email"
 				/>
-				<LinkCard
-					title="Replace"
-					description="Replace a player with another player"
-					href="players/replace"
-				/>
-				<LinkCard
-					title="Swap"
-					description="Swap a player or group with another player or group"
-					href="players/swap"
-				/>
-				<LinkCard
-					title="Notes"
-					description="Add or update registration notes"
-					href="players/notes"
-				/>
-			</div>
-		</PageLayout>
+			}
+			page={page}
+			basePath={base}
+			params={list}
+			emptyMessage={list.q ? "No players match." : "No one is registered yet."}
+		>
+			<DataTable
+				rows={page.items}
+				rowKey={(p) => p.slotId}
+				rowHref={(p) => detailHref(`${base}/${p.registrationId}`, here)}
+				columns={[
+					{ header: "Player", cell: (p) => p.playerName },
+					{ header: "Start", cell: (p) => startLabel(p.courseName, p.start) },
+					{ header: "Signed up by", cell: (p) => p.signedUpBy, hideBelow: "md" },
+					{ header: "Paid", cell: (p) => money(p.paid), hideBelow: "sm" },
+				]}
+			/>
+		</ListPage>
 	)
 }
