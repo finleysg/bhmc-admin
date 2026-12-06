@@ -132,6 +132,12 @@ export class StripeWebhookService {
 			return
 		}
 
+		// A refund we made can arrive before its code is saved; its metadata names our record.
+		if (await this.refundService.recordOwnRefund(refundId, refundEvent.metadata)) {
+			this.logger.log(`Refund ${refundId} was made here; its code is saved on our record`)
+			return
+		}
+
 		const systemUserId = await this.djangoAuthService.getOrCreateSystemUser("stripe_system")
 
 		await this.refundService.createRefund({
@@ -158,7 +164,7 @@ export class StripeWebhookService {
 			return
 		}
 
-		await this.refundService.confirmRefund(refundId)
+		await this.refundService.confirmRefund(refundId, refundEvent.metadata)
 		this.logger.log(`Refund ${refundId} confirmed`)
 
 		const paymentIntentId =

@@ -35,12 +35,14 @@ export class StripeService {
 	 * @param paymentIntentId The Stripe Payment Intent ID to refund
 	 * @param amount Optional amount to refund (in dollars). If not provided, full refund is created
 	 * @param idempotencyKey Makes a retried request return the first one's refund instead of refunding twice
+	 * @param metadata Kept on the refund and sent back in its webhooks (e.g. our refund's id)
 	 * @returns The Stripe refund ID
 	 */
 	async createRefund(
 		paymentIntentId: string,
 		amount?: number,
 		idempotencyKey?: string,
+		metadata?: Record<string, string>,
 	): Promise<string> {
 		// Input validation
 		if (!paymentIntentId || paymentIntentId.trim() === "") {
@@ -59,6 +61,9 @@ export class StripeService {
 
 		if (amount !== undefined) {
 			refundParams.amount = Math.round(amount * 100) // Convert dollars to cents
+		}
+		if (metadata) {
+			refundParams.metadata = metadata
 		}
 
 		const refund = await this.stripe.refunds.create(

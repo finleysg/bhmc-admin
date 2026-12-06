@@ -24,6 +24,7 @@ function createService() {
 		updatePaymentDetailStatus: jest.fn().mockResolvedValue(undefined),
 		deleteRefund: jest.fn().mockResolvedValue(undefined),
 		updateRefundCode: jest.fn().mockResolvedValue(undefined),
+		findRefundById: jest.fn().mockResolvedValue(null),
 	}
 	const stripe = { createRefund: jest.fn().mockResolvedValue("re_1") }
 	const drizzle = {
@@ -63,8 +64,12 @@ describe("RefundService.refundFees", () => {
 			tx,
 		)
 		expect(repository.updatePaymentDetailStatus).toHaveBeenCalledWith([1, 2], false, tx)
-		expect(stripe.createRefund).toHaveBeenCalledWith("pi_a", 20.5, "refund-500")
-		expect(stripe.createRefund).toHaveBeenCalledWith("pi_b", 15, "refund-501")
+		expect(stripe.createRefund).toHaveBeenCalledWith("pi_a", 20.5, "refund-500", {
+			refundId: "500",
+		})
+		expect(stripe.createRefund).toHaveBeenCalledWith("pi_b", 15, "refund-501", {
+			refundId: "501",
+		})
 		expect(repository.updateRefundCode).toHaveBeenCalledWith(500, "re_1")
 	})
 
@@ -112,5 +117,36 @@ describe("RefundService.refundFees", () => {
 			true,
 			expect.anything(),
 		)
+	})
+
+	it("counts a refund made at Stripe as issued even if saving its code fails", async () => {
+		const { service, repository } = createService()
+		repository.lockFeesWithPaymentCode.mockResolvedValue([
+			{ fee: fee(1, 10, "15.00"), paymentCode: "pi_a" },
+		])
+		repository.updateRefundCode.mockRejectedValue(new Error("deadlock"))
+
+		await expect(service.refundFees([1], 7)).resolves.toEqual([
+			{ refundId: 500, paymentId: 10, amount: 15, feeIds: [1] },
+		])
+		expect(repository.deleteRefund).not.toHaveBeenCalled()
+	})
+})
+
+describe("RefundService webhook matching", () => {
+	it("saves the Stripe code on the refund its metadata names", async () => {
+		const { service, repository } = createService()
+		repository.findRefundById.mockResolvedValue({ id: 7, refundCode: "pending-x" })
+
+		await expect(service.recordOwnRefund("re_1", { refundId: "7" })).resolves.toBe(true)
+		expect(repository.updateRefundCode).toHaveBeenCalledWith(7, "re_1")
+	})
+
+	it("isn't ours without metadata naming a refund here", async () => {
+		const { service, repository } = createService()
+
+		await expect(service.recordOwnRefund("re_1", {})).resolves.toBe(false)
+		await expect(service.recordOwnRefund("re_1", { refundId: "99" })).resolves.toBe(false)
+		expect(repository.updateRefundCode).not.toHaveBeenCalled()
 	})
 })

@@ -24,6 +24,7 @@ import {
 	registrationFee,
 	registrationSlot,
 } from "../../src/database"
+import { StripeWebhookService } from "../../src/stripe"
 import { createTestApp, TestApp } from "./support/app"
 import { closeTestDb, resetDb, testDb } from "./support/db"
 import {
@@ -414,7 +415,9 @@ describe("Event player management (admin)", () => {
 			})
 			expect(await fee(paid.feeId)).toMatchObject({ registrationSlotId: null, isPaid: 0 })
 			const [r] = await db().select().from(refund)
-			expect(t.stripe.createRefund).toHaveBeenCalledWith(expect.any(String), 15, `refund-${r.id}`)
+			expect(t.stripe.createRefund).toHaveBeenCalledWith(expect.any(String), 15, `refund-${r.id}`, {
+				refundId: String(r.id),
+			})
 			expect((await audits())[0]).toMatchObject({
 				operation: "registration.players.drop",
 				entityId: reg.id,
@@ -548,6 +551,67 @@ describe("Event player management (admin)", () => {
 
 			expect(res.status).toBe(409)
 			expect(await slot(reg.slotIds[1])).toMatchObject({ playerId: sub.playerId })
+		})
+
+		describe("when Stripe's webhooks arrive before the refund's code is saved", () => {
+			/** A Stripe mock that delivers the refund's webhooks before returning, as Stripe can. */
+			function webhooksFirst(...events: ("created" | "updated")[]) {
+				const webhooks = t.app.get(StripeWebhookService)
+				t.stripe.createRefund.mockImplementation(
+					async (
+						paymentIntentId: string,
+						amount: number,
+						_key: string,
+						metadata: Record<string, string>,
+					) => {
+						const refund = {
+							id: "re_race",
+							payment_intent: paymentIntentId,
+							amount: Math.round(amount * 100),
+							metadata,
+							status: "succeeded",
+							reason: null,
+						} as unknown as Stripe.Refund
+						for (const e of events) {
+							if (e === "created") await webhooks.handleRefundCreated(refund)
+							else await webhooks.handleRefundUpdated(refund)
+						}
+						return "re_race"
+					},
+				)
+			}
+
+			it("records one refund when refund.created arrives first", async () => {
+				const { evt, partner, reg } = await teesheet()
+				const paid = await payFee(evt.id, partner, reg.slotIds[1])
+				webhooksFirst("created")
+
+				const res = await t
+					.http(admin)
+					.post(`/events/${evt.id}/groups/${reg.id}/drop`)
+					.send({ slotIds: [reg.slotIds[1]], refundFeeIds: [paid.feeId] })
+
+				expect(res.status).toBe(201)
+				const refunds = await db().select().from(refund)
+				expect(refunds).toHaveLength(1)
+				expect(refunds[0]).toMatchObject({ refundCode: "re_race", issuerId: admin.id })
+			})
+
+			it("confirms the refund when refund.updated arrives first", async () => {
+				const { evt, partner, reg } = await teesheet()
+				const paid = await payFee(evt.id, partner, reg.slotIds[1])
+				webhooksFirst("updated")
+
+				const res = await t
+					.http(admin)
+					.post(`/events/${evt.id}/groups/${reg.id}/drop`)
+					.send({ slotIds: [reg.slotIds[1]], refundFeeIds: [paid.feeId] })
+
+				expect(res.status).toBe(201)
+				const refunds = await db().select().from(refund)
+				expect(refunds).toHaveLength(1)
+				expect(refunds[0]).toMatchObject({ refundCode: "re_race", confirmed: 1 })
+			})
 		})
 
 		it("drops a player whose Stripe fee is $0 without asking Stripe for a refund", async () => {

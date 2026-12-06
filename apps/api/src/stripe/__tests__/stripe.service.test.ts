@@ -130,6 +130,17 @@ describe("StripeService", () => {
 			)
 		})
 
+		it("keeps metadata on the refund, naming our record for its webhooks", async () => {
+			mockStripe.refunds.create.mockResolvedValue({ id: "re_test123" })
+
+			await service.createRefund("pi_test123", 15, "refund-7", { refundId: "7" })
+
+			expect(mockStripe.refunds.create).toHaveBeenCalledWith(
+				{ payment_intent: "pi_test123", amount: 1500, metadata: { refundId: "7" } },
+				{ idempotencyKey: "refund-7" },
+			)
+		})
+
 		it("passes an idempotency key, so a retried refund is not made twice", async () => {
 			mockStripe.refunds.create.mockResolvedValue({ id: "re_test123" })
 

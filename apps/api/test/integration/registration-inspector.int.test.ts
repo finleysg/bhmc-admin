@@ -601,7 +601,9 @@ describe("Registration Inspector", () => {
 
 			expect(res.status).toBe(204)
 			const [r] = await db().select().from(refund).where(eq(refund.paymentId, paid.paymentId))
-			expect(t.stripe.createRefund).toHaveBeenCalledWith("pi_test_123", 15, `refund-${r.id}`)
+			expect(t.stripe.createRefund).toHaveBeenCalledWith("pi_test_123", 15, `refund-${r.id}`, {
+				refundId: String(r.id),
+			})
 			expect(r).toMatchObject({
 				refundCode: "re_test_1",
 				refundAmount: "15.00",

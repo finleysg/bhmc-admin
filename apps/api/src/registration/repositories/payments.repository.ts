@@ -173,6 +173,11 @@ export class PaymentsRepository {
 		await (tx ?? this.drizzle.db).delete(refund).where(eq(refund.id, refundId))
 	}
 
+	async findRefundById(refundId: number): Promise<RefundRow | null> {
+		const [r] = await this.drizzle.db.select().from(refund).where(eq(refund.id, refundId)).limit(1)
+		return r ?? null
+	}
+
 	async updateRefundCode(refundId: number, refundCode: string): Promise<void> {
 		await this.drizzle.db.update(refund).set({ refundCode }).where(eq(refund.id, refundId))
 	}

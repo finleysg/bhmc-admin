@@ -121,6 +121,7 @@ const createMockRefundService = () => ({
 	createRefund: jest.fn(),
 	findRefundByRefundCode: jest.fn(),
 	confirmRefund: jest.fn(),
+	recordOwnRefund: jest.fn().mockResolvedValue(false),
 })
 
 const createMockDjangoAuthService = () => ({
@@ -337,6 +338,18 @@ describe("StripeWebhookService", () => {
 			expect(mockRefundService.createRefund).not.toHaveBeenCalled()
 		})
 
+		it("records nothing new for a refund made here whose code isn't saved yet", async () => {
+			mockPaymentsService.findPaymentByPaymentCode.mockResolvedValue({ id: 1 })
+			mockRefundService.findRefundByRefundCode.mockResolvedValue(null)
+			mockRefundService.recordOwnRefund.mockResolvedValue(true)
+			const refund = createRefund({ id: "re_ours", metadata: { refundId: "7" } })
+
+			await service.handleRefundCreated(refund)
+
+			expect(mockRefundService.recordOwnRefund).toHaveBeenCalledWith("re_ours", { refundId: "7" })
+			expect(mockRefundService.createRefund).not.toHaveBeenCalled()
+		})
+
 		it('uses "requested_by_customer" as default reason', async () => {
 			mockPaymentsService.findPaymentByPaymentCode.mockResolvedValue(createPaymentRecord())
 			mockRefundService.findRefundByRefundCode.mockResolvedValue(null)
@@ -408,12 +421,18 @@ describe("StripeWebhookService", () => {
 			expect(mockRefundService.confirmRefund).not.toHaveBeenCalled()
 		})
 
-		it("calls confirmRefund when status is succeeded", async () => {
-			const refund = createRefund({ id: "re_success123", status: "succeeded" })
+		it("calls confirmRefund when status is succeeded, with the refund's metadata", async () => {
+			const refund = createRefund({
+				id: "re_success123",
+				status: "succeeded",
+				metadata: { refundId: "7" },
+			})
 
 			await service.handleRefundUpdated(refund)
 
-			expect(mockRefundService.confirmRefund).toHaveBeenCalledWith("re_success123")
+			expect(mockRefundService.confirmRefund).toHaveBeenCalledWith("re_success123", {
+				refundId: "7",
+			})
 		})
 	})
 

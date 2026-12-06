@@ -22,6 +22,9 @@ export interface IssuedRefund {
 	feeIds: number[]
 }
 
+/** The metadata key on a Stripe refund that names the refund it records here. */
+export const REFUND_ID_METADATA = "refundId"
+
 interface PendingRefund extends IssuedRefund {
 	paymentCode: string
 }
@@ -82,13 +85,14 @@ export class RefundService {
 
 		const issued: IssuedRefund[] = []
 		for (const [i, r] of pending.entries()) {
+			let code: string
 			try {
-				const code = await this.stripeService.createRefund(
+				code = await this.stripeService.createRefund(
 					r.paymentCode,
 					r.amount,
 					`refund-${r.refundId}`,
+					{ [REFUND_ID_METADATA]: String(r.refundId) },
 				)
-				await this.paymentsRepository.updateRefundCode(r.refundId, code)
 			} catch (error) {
 				// Refunds after this one were never sent, so they are undone with it.
 				const refused = isStripeRefusal(error)
@@ -107,6 +111,16 @@ export class RefundService {
 				)
 				throw new BadGatewayException(
 					`Stripe did not confirm the refund of payment ${r.paymentId}. It is recorded as pending for review.`,
+				)
+			}
+			// The refund is made. If saving its code fails, its webhooks (which carry our refund's id)
+			// save it instead, so this doesn't fail the change.
+			try {
+				await this.paymentsRepository.updateRefundCode(r.refundId, code)
+			} catch (error) {
+				this.logger.error(
+					`Refund ${r.refundId} was made at Stripe (${code}) but its code wasn't saved; its webhook will save it.`,
+					error,
 				)
 			}
 			issued.push({
@@ -155,9 +169,36 @@ export class RefundService {
 		return row ? toRefund(row) : null
 	}
 
-	/** Confirm refund after Stripe webhook. */
-	async confirmRefund(refundCode: string): Promise<void> {
-		const row = await this.paymentsRepository.findRefundByRefundCode(refundCode)
+	/**
+	 * Whether a refund Stripe tells us about is one we made: its metadata names our refund. If so,
+	 * its Stripe code is saved on our refund (refundFees may not have saved it yet).
+	 */
+	async recordOwnRefund(
+		refundCode: string,
+		metadata: Record<string, string> | null,
+	): Promise<boolean> {
+		const id = Number(metadata?.[REFUND_ID_METADATA])
+		const row =
+			Number.isInteger(id) && id > 0 ? await this.paymentsRepository.findRefundById(id) : null
+		if (!row) return false
+		if (row.refundCode !== refundCode) {
+			await this.paymentsRepository.updateRefundCode(row.id, refundCode)
+		}
+		return true
+	}
+
+	/**
+	 * Confirms a refund after Stripe's webhook, found by its Stripe code or, for one we made whose
+	 * code isn't saved yet, by the refund id in its metadata.
+	 */
+	async confirmRefund(
+		refundCode: string,
+		metadata: Record<string, string> | null = null,
+	): Promise<void> {
+		let row = await this.paymentsRepository.findRefundByRefundCode(refundCode)
+		if (!row && (await this.recordOwnRefund(refundCode, metadata))) {
+			row = await this.paymentsRepository.findRefundByRefundCode(refundCode)
+		}
 		if (!row) {
 			this.logger.warn(`Refund ${refundCode} not found for confirmation`)
 			return
