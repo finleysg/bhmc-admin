@@ -16,7 +16,10 @@ import {
 	registration,
 	registrationFee,
 	registrationSlot,
+	type PaymentInsert,
+	type RegistrationFeeInsert,
 	type RegistrationInsert,
+	type RegistrationSlotInsert,
 } from "../../database"
 
 /** The affected row count of an UPDATE. */
@@ -252,16 +255,20 @@ export class EventPlayerRepository {
 		await tx.update(registrationSlot).set({ playerId }).where(eq(registrationSlot.id, slotId))
 	}
 
-	/** Reserves an Available slot for a player. Returns false if the slot is no longer Available. */
+	/**
+	 * Gives an Available slot to a player (Reserved, unless another status is given). Returns false
+	 * if the slot is no longer Available.
+	 */
 	async claimSlot(
 		tx: MySql2Database,
 		slotId: number,
 		playerId: number,
 		registrationId: number,
+		status: string = RegistrationStatusChoices.RESERVED,
 	): Promise<boolean> {
 		const result = await tx
 			.update(registrationSlot)
-			.set({ playerId, registrationId, status: RegistrationStatusChoices.RESERVED })
+			.set({ playerId, registrationId, status })
 			.where(
 				and(
 					eq(registrationSlot.id, slotId),
@@ -274,6 +281,30 @@ export class EventPlayerRepository {
 	async insertRegistration(tx: MySql2Database, values: RegistrationInsert): Promise<number> {
 		const [result] = await tx.insert(registration).values(values)
 		return Number(result.insertId)
+	}
+
+	async insertSlot(tx: MySql2Database, values: RegistrationSlotInsert): Promise<number> {
+		const [result] = await tx.insert(registrationSlot).values(values)
+		return Number(result.insertId)
+	}
+
+	async insertPayment(tx: MySql2Database, values: PaymentInsert): Promise<number> {
+		const [result] = await tx.insert(payment).values(values)
+		return Number(result.insertId)
+	}
+
+	async insertFees(tx: MySql2Database, values: RegistrationFeeInsert[]): Promise<void> {
+		if (values.length === 0) return
+		await tx.insert(registrationFee).values(values)
+	}
+
+	/** Makes players club members for a season (a season registration). */
+	async markMembers(tx: MySql2Database, playerIds: number[], season: number): Promise<void> {
+		if (playerIds.length === 0) return
+		await tx
+			.update(player)
+			.set({ isMember: 1, lastSeason: season })
+			.where(inArray(player.id, playerIds))
 	}
 
 	/** Takes club membership away (a dropped season registration). */

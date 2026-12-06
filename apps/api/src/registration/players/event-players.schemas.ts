@@ -40,3 +40,24 @@ export const memberMoveSchema = z.object({
 	holeId: id,
 	startingOrder: z.number().int().nonnegative(),
 })
+
+export const addSchema = z.object({
+	players: z
+		.array(z.object({ playerId: id, feeIds: z.array(id).default([]) }))
+		.min(1, "Choose at least one player")
+		.refine(
+			(v) => new Set(v.map((p) => p.playerId)).size === v.length,
+			"Each player may be added once",
+		),
+	start: z.object({ holeId: id, startingOrder: z.number().int().nonnegative() }).optional(),
+	sessionId: id.nullable().optional(),
+	collectPayment: z.boolean(),
+	expiresHours: z.number().int().min(1).max(336).default(24),
+	notes: z
+		.string()
+		.trim()
+		.max(2000)
+		.transform((v) => (v === "" ? null : v))
+		.nullable()
+		.default(null),
+})

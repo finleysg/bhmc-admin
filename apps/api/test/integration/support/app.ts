@@ -1,4 +1,5 @@
 import cookieParser from "cookie-parser"
+import { eq } from "drizzle-orm"
 import request from "supertest"
 import type { App } from "supertest/types"
 
@@ -7,11 +8,14 @@ import { Test } from "@nestjs/testing"
 import type { DjangoUser } from "@repo/domain/types"
 
 import { AppModule } from "../../../src/app.module"
+import { authUser } from "../../../src/database"
 import { DjangoAuthService } from "../../../src/auth/django-auth.service"
 import { LibraryStorageService } from "../../../src/library"
 import { MailService } from "../../../src/mail/mail.service"
 import { mediaKey, MediaStorageService } from "../../../src/media"
 import { StripeService } from "../../../src/stripe/stripe.service"
+
+import { testDb } from "./db"
 
 /** Every property is a jest.fn() resolving to undefined, created on first access. */
 export type Fake = Record<string, jest.Mock>
@@ -82,7 +86,16 @@ export async function createTestApp(
 
 	const builder = Test.createTestingModule({ imports: [AppModule] })
 		.overrideProvider(DjangoAuthService)
-		.useValue({ validateToken: (token: string) => Promise.resolve(users.get(token) ?? null) })
+		.useValue({
+			validateToken: (token: string) => Promise.resolve(users.get(token) ?? null),
+			// The registering user an admin registration emails.
+			findById: async (id: number) => {
+				const [row] = await testDb().select().from(authUser).where(eq(authUser.id, id))
+				return row
+					? { id: row.id, email: row.email, firstName: row.firstName, lastName: row.lastName }
+					: null
+			},
+		})
 		.overrideProvider(MailService)
 		.useValue(mail)
 		.overrideProvider(StripeService)

@@ -1,26 +1,16 @@
 import Link from "next/link"
 import { redirect } from "next/navigation"
 
-import { getStart, type SlotStart } from "@repo/domain/functions"
-import type { AvailableSlotGroup, ClubEvent, EventGroup, Hole } from "@repo/domain/types"
+import type { AvailableSlotGroup, ClubEvent, EventGroup } from "@repo/domain/types"
 
 import { DetailPage } from "@/components/list"
 import { Button } from "@/components/shadcn/button"
 import type { SearchParams } from "@/lib/list-params"
 import { apiGet } from "@/lib/server-api"
 
+import { startOf } from "../../components/start"
 import { groupParams } from "../components/group-params"
 import { MoveForm, type OpenStart } from "../components/move-form"
-
-/** A start's label, e.g. "8:10 AM" or "8B"; null when the event's setup can't say. */
-function startOf(event: ClubEvent, slot: SlotStart, holes: Hole[]): string | null {
-	try {
-		const start = getStart(event, slot, holes)
-		return start === "N/A" ? null : start
-	} catch {
-		return null
-	}
-}
 
 /** Move players of the group to another start with room for them (events where players choose). */
 export default async function MovePlayersPage({

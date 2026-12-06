@@ -9,9 +9,11 @@ import {
 	Post,
 	Put,
 	Query,
+	Req,
 	UseInterceptors,
 } from "@nestjs/common"
 import type {
+	AddPlayersResult,
 	AvailableSlotGroup,
 	DropPlayersPlan,
 	DropPlayersResult,
@@ -27,12 +29,13 @@ import type {
 } from "@repo/domain/types"
 
 import { Audit, type AuditContext } from "../../audit"
-import { EventAdmin } from "../../auth"
+import { EventAdmin, type AuthenticatedRequest } from "../../auth"
 import { parseBody, parsePaging, searchTerm } from "../../common"
 import { RevalidatePublicEventsInterceptor } from "../../public-site"
 
 import { EventPlayerService } from "./event-player.service"
 import {
+	addSchema,
 	dropSchema,
 	moveSchema,
 	notesSchema,
@@ -53,6 +56,19 @@ export class EventPlayersController {
 		@Query() query: { q?: string; page?: string; pageSize?: string },
 	): Promise<Page<EventPlayerRow>> {
 		return this.service.list(eventId, searchTerm(query.q), parsePaging(query))
+	}
+
+	/** Adds players as a new group, signed up by the admin. */
+	@Post("players")
+	@UseInterceptors(RevalidatePublicEventsInterceptor)
+	add(
+		@Param("eventId", ParseIntPipe) eventId: number,
+		@Body() body: unknown,
+		@Audit() audit: AuditContext,
+		@Req() req: AuthenticatedRequest,
+	): Promise<AddPlayersResult> {
+		const signedUpBy = `${req.user.firstName} ${req.user.lastName}`.trim() || "Admin"
+		return this.service.add(eventId, parseBody(addSchema, body), { audit, signedUpBy })
 	}
 
 	@Get("groups/:registrationId")

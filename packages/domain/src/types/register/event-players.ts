@@ -142,3 +142,22 @@ export interface SwapPlayersPlan {
 	playerA: { name: string; from: string; to: string }
 	playerB: { name: string; from: string; to: string }
 }
+
+/** Players an admin adds to an event as one new group. */
+export interface AddPlayersInput {
+	/** Each player with the event fees they pay; required fees are added if left out. */
+	players: { playerId: number; feeIds: number[] }[]
+	/** The start, for events where players choose one. */
+	start?: { holeId: number; startingOrder: number }
+	sessionId?: number | null
+	/** Email a payment request (the slots are held until it is paid); otherwise payment is waived and the slots reserved. */
+	collectPayment: boolean
+	/** How long the slots are held for payment, in hours. */
+	expiresHours: number
+	notes: string | null
+}
+
+export interface AddPlayersResult {
+	registrationId: number
+	paymentId: number
+}

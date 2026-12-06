@@ -13,6 +13,9 @@ import {
 	adminAuditEntry,
 	course,
 	eventCourses,
+	eventFee,
+	feeType,
+	payment,
 	hole,
 	player,
 	refund,
@@ -125,6 +128,192 @@ describe("Event player management (admin)", () => {
 			const other = await createEvent()
 			const res = await t.http(admin).get(`/events/${other.id}/groups/${reg.id}`)
 			expect(res.status).toBe(404)
+		})
+	})
+
+	describe("POST /events/:eventId/players", () => {
+		const players = (users: TestUser[], feeIds: number[] = []) =>
+			users.map((u) => ({ playerId: u.playerId, feeIds }))
+		const slotsOf = (registrationId: number) =>
+			db()
+				.select()
+				.from(registrationSlot)
+				.where(eq(registrationSlot.registrationId, registrationId))
+		const paymentOf = async (id: number) =>
+			(await db().select().from(payment).where(eq(payment.id, id)))[0]
+
+		it("adds players to an open start with payment waived: the slots are Reserved", async () => {
+			const { evt, hole: h, open } = await teesheet()
+			const [a, b] = [await createUser(), await createUser()]
+
+			const res = await t
+				.http(admin)
+				.post(`/events/${evt.id}/players`)
+				.send({
+					players: players([a, b]),
+					start: { holeId: h.id, startingOrder: 1 },
+					collectPayment: false,
+					notes: "Guests of the pro",
+				})
+
+			expect(res.status).toBe(201)
+			const { registrationId, paymentId } = res.body as {
+				registrationId: number
+				paymentId: number
+			}
+			const slots = await slotsOf(registrationId)
+			expect(slots.map((s) => [s.id, s.playerId, s.status])).toEqual([
+				[open[0], a.playerId, RegistrationStatusChoices.RESERVED],
+				[open[1], b.playerId, RegistrationStatusChoices.RESERVED],
+			])
+			const [reg] = await db()
+				.select()
+				.from(registration)
+				.where(eq(registration.id, registrationId))
+			expect(reg).toMatchObject({
+				courseId: evt.courseId,
+				userId: a.id,
+				expires: null,
+				notes: "Guests of the pro",
+				signedUpBy: `${admin.firstName} ${admin.lastName}`,
+			})
+			expect(await paymentOf(paymentId)).toMatchObject({ paymentCode: "Waived", confirmed: 1 })
+			// The required fee is charged even though none was chosen.
+			const fees = await db()
+				.select()
+				.from(registrationFee)
+				.where(eq(registrationFee.paymentId, paymentId))
+			expect(fees.map((f) => [f.amount, f.isPaid])).toEqual([
+				["15.00", 0],
+				["15.00", 0],
+			])
+			expect((await audits())[0]).toMatchObject({ operation: "registration.players.add" })
+			expect((await changes())[0]).toMatchObject({ action: "admin_create", isAdmin: 1 })
+			expect(t.mail.sendAdminRegistrationNotification).toHaveBeenCalledWith(
+				expect.objectContaining({ id: evt.id }),
+				expect.objectContaining({ id: registrationId }),
+				paymentId,
+				a.email,
+				false,
+			)
+		})
+
+		it("holds the slots as Awaiting payment and requests payment, with an optional fee", async () => {
+			const { evt, hole: h, open } = await teesheet()
+			const [ft] = await db()
+				.insert(feeType)
+				.values({ name: "Skins", code: "S", payout: "Cash", restriction: "None" })
+			const [skins] = await db().insert(eventFee).values({
+				eventId: evt.id,
+				feeTypeId: ft.insertId,
+				amount: "10.00",
+				isRequired: 0,
+				displayOrder: 2,
+			})
+			const a = await createUser()
+
+			const res = await t
+				.http(admin)
+				.post(`/events/${evt.id}/players`)
+				.send({
+					players: players([a], [skins.insertId]),
+					start: { holeId: h.id, startingOrder: 1 },
+					collectPayment: true,
+					expiresHours: 48,
+				})
+
+			expect(res.status).toBe(201)
+			const { registrationId, paymentId } = res.body as {
+				registrationId: number
+				paymentId: number
+			}
+			expect(await slot(open[0])).toMatchObject({
+				playerId: a.playerId,
+				status: RegistrationStatusChoices.AWAITING_PAYMENT,
+			})
+			const [reg] = await db()
+				.select()
+				.from(registration)
+				.where(eq(registration.id, registrationId))
+			expect(reg.expires).not.toBeNull()
+			const p = await paymentOf(paymentId)
+			expect(p).toMatchObject({ paymentCode: "Requested", confirmed: 0 })
+			expect(Number(p.paymentAmount)).toBeGreaterThan(25)
+		})
+
+		it("creates the slots where players don't choose: Pending when payment is requested", async () => {
+			const evt = await createEvent({ canChoose: 0 })
+			const a = await createUser()
+
+			const res = await t
+				.http(admin)
+				.post(`/events/${evt.id}/players`)
+				.send({ players: players([a]), collectPayment: true })
+
+			expect(res.status).toBe(201)
+			const [created] = await slotsOf((res.body as { registrationId: number }).registrationId)
+			expect(created).toMatchObject({
+				playerId: a.playerId,
+				status: RegistrationStatusChoices.PENDING,
+			})
+		})
+
+		it("makes players added to the season registration members", async () => {
+			const evt = await createEvent({
+				canChoose: 0,
+				eventType: EventTypeChoices.SEASON_REGISTRATION,
+			})
+			const a = await createUser()
+			await db().update(player).set({ isMember: 0 }).where(eq(player.id, a.playerId))
+
+			await t
+				.http(admin)
+				.post(`/events/${evt.id}/players`)
+				.send({ players: players([a]), collectPayment: false })
+
+			const [row] = await db().select().from(player).where(eq(player.id, a.playerId))
+			expect(row).toMatchObject({ isMember: 1, lastSeason: 2027 })
+		})
+
+		it("refuses a player already registered, or a start without room, writing nothing", async () => {
+			const { evt, me, hole: h } = await teesheet()
+			const others = [
+				await createUser(),
+				await createUser(),
+				await createUser(),
+				await createUser(),
+			]
+
+			const registered = await t
+				.http(admin)
+				.post(`/events/${evt.id}/players`)
+				.send({
+					players: players([me]),
+					start: { holeId: h.id, startingOrder: 1 },
+					collectPayment: false,
+				})
+			expect(registered.status).toBe(409)
+
+			const tooMany = await t
+				.http(admin)
+				.post(`/events/${evt.id}/players`)
+				.send({
+					players: players([...others, await createUser()]),
+					start: { holeId: h.id, startingOrder: 1 },
+					collectPayment: false,
+				})
+			expect(tooMany.status).toBe(409)
+			expect(await audits()).toHaveLength(0)
+			expect(await db().select().from(payment)).toHaveLength(0)
+		})
+
+		it("asks for a start where players choose one", async () => {
+			const { evt } = await teesheet()
+			const res = await t
+				.http(admin)
+				.post(`/events/${evt.id}/players`)
+				.send({ players: players([await createUser()]), collectPayment: false })
+			expect(res.status).toBe(400)
 		})
 	})
 

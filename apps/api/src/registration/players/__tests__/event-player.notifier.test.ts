@@ -3,6 +3,7 @@ import type { ClubEvent } from "@repo/domain/types"
 import type { MailService } from "../../../mail/mail.service"
 import type { PaymentsRepository } from "../../repositories/payments.repository"
 import type { RegistrationRepository } from "../../repositories/registration.repository"
+import type { AdminRegistrationService } from "../../services/admin-registration.service"
 import type { RegistrationBroadcastService } from "../../services/registration-broadcast.service"
 import { EventPlayerNotifier } from "../event-player.notifier"
 
@@ -20,6 +21,7 @@ function setup() {
 		mail as unknown as MailService,
 		registrations as unknown as RegistrationRepository,
 		payments as unknown as PaymentsRepository,
+		{} as AdminRegistrationService,
 	)
 	return { notifier, broadcast, mail }
 }

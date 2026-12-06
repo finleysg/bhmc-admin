@@ -1,4 +1,3 @@
-import Link from "next/link"
 import { notFound } from "next/navigation"
 
 import type { EventPlayerRow, Page } from "@repo/domain/types"
@@ -33,14 +32,9 @@ export default async function EventPlayersPage({
 	return (
 		<ListPage
 			title="Players"
-			description={
-				<>
-					Open a player&apos;s group to drop, move, replace, or swap players, or edit its notes.{" "}
-					<Link href={`${base}/add`} className="text-primary hover:underline">
-						Add players
-					</Link>
-				</>
-			}
+			description="Open a player's group to drop, move, replace, or swap players, or edit its notes."
+			newHref={`${base}/new`}
+			newLabel="Add players"
 			filters={
 				<ListFilters
 					q={list.q}

@@ -5,6 +5,7 @@ import { MailService } from "../../mail/mail.service"
 import { toCompleteRegistration } from "../mappers"
 import { PaymentsRepository } from "../repositories/payments.repository"
 import { RegistrationRepository } from "../repositories/registration.repository"
+import { AdminRegistrationService } from "../services/admin-registration.service"
 import { RegistrationBroadcastService } from "../services/registration-broadcast.service"
 
 type Recipient = Pick<Player, "firstName" | "email">
@@ -22,10 +23,29 @@ export class EventPlayerNotifier {
 		@Inject(MailService) private readonly mail: MailService,
 		@Inject(RegistrationRepository) private readonly registrations: RegistrationRepository,
 		@Inject(PaymentsRepository) private readonly payments: PaymentsRepository,
+		@Inject(AdminRegistrationService) private readonly adminRegistrations: AdminRegistrationService,
 	) {}
 
 	changed(eventId: number): void {
 		this.broadcast.notifyChange(eventId)
+	}
+
+	/** Emails the group's registering user: a payment request, or (payment waived) a confirmation. */
+	async added(
+		eventId: number,
+		registrationId: number,
+		paymentId: number,
+		collectPayment: boolean,
+	): Promise<void> {
+		this.changed(eventId)
+		await this.send("registration", () =>
+			this.adminRegistrations.sendAdminRegistrationNotification(
+				eventId,
+				registrationId,
+				paymentId,
+				collectPayment,
+			),
+		)
 	}
 
 	async moved(event: ClubEvent, players: Recipient[], from: string, to: string): Promise<void> {

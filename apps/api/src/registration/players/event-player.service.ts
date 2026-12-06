@@ -7,10 +7,13 @@ import {
 	Injectable,
 	NotFoundException,
 } from "@nestjs/common"
-import { getAmount, getStart, type SlotStart } from "@repo/domain/functions"
+import { calculateAmountDue, getAmount, getStart, type SlotStart } from "@repo/domain/functions"
 import {
 	EventTypeChoices,
+	NotificationTypeChoices,
 	RegistrationStatusChoices,
+	type AddPlayersInput,
+	type AddPlayersResult,
 	type AvailableSlotGroup,
 	type ClubEvent,
 	type CompleteClubEvent,
@@ -576,6 +579,162 @@ export class EventPlayerService {
 				details: { notes },
 			})
 		})
+	}
+
+	/**
+	 * Adds players to the event as a new group, signed up by the admin. Each pays the event fees
+	 * given (required fees always). The registering user is the first player with an account.
+	 *
+	 * With collectPayment, they are emailed a payment request and their slots are held for
+	 * expiresHours: Awaiting payment where players choose slots, Pending otherwise. Without it,
+	 * payment is waived and the slots are Reserved. Adding to the season registration makes the
+	 * players members.
+	 */
+	async add(
+		eventId: number,
+		input: AddPlayersInput,
+		admin: { audit: AuditContext; signedUpBy: string },
+	): Promise<AddPlayersResult> {
+		const event = await this.events.getCompleteClubEventById(eventId, false)
+		const playerIds = input.players.map((p) => p.playerId)
+		if (new Set(playerIds).size !== playerIds.length) {
+			throw new BadRequestException("Each player may be added once")
+		}
+		const rows = await this.repository.findPlayers(playerIds)
+		const players = playerIds.map((id) => {
+			const row = rows.find((r) => r.id === id)
+			if (!row) throw new NotFoundException(`Player ${id} not found`)
+			return row
+		})
+		const payerUserId = players.map((p) => p.userId).find((u): u is number => u !== null)
+		if (payerUserId === undefined) {
+			throw new BadRequestException(
+				"None of the players has an account, so there is no one to register them under",
+			)
+		}
+
+		// Each player's fees and amounts; required fees are always paid.
+		const date = new Date(event.startDate)
+		const required = event.eventFees.filter((f) => f.isRequired).map((f) => f.id)
+		const charges = input.players.map(({ playerId, feeIds }, i) =>
+			[...new Set([...required, ...feeIds])].map((feeId) => {
+				const fee = event.eventFees.find((f) => f.id === feeId)
+				if (!fee) throw new BadRequestException(`Fee ${feeId} is not a fee of this event`)
+				return { playerId, eventFeeId: fee.id, amount: getAmount(fee, toPlayer(players[i]), date) }
+			}),
+		)
+		const amountDue = calculateAmountDue(charges.flat().map((c) => c.amount))
+
+		let courseId: number | null = null
+		let candidateIds: number[] = []
+		if (event.canChoose) {
+			if (!input.start) throw new BadRequestException("Choose a start")
+			const hole = await this.repository.findHole(input.start.holeId)
+			if (!hole) throw new BadRequestException(`Hole ${input.start.holeId} not found`)
+			courseId = hole.courseId
+			candidateIds = await this.repository.findSlotIdsAtStart(
+				eventId,
+				input.start.holeId,
+				input.start.startingOrder,
+			)
+		}
+
+		const now = new Date()
+		const expires = new Date(now.getTime() + input.expiresHours * 3_600_000)
+		const held = input.collectPayment
+		const names = players.map(fullName)
+
+		const ids = await this.drizzle.db.transaction(async (tx) => {
+			for (const p of players) {
+				if (await this.repository.lockPlayerSlot(tx, eventId, p.id)) {
+					throw new ConflictException(`${fullName(p)} is already registered for this event`)
+				}
+			}
+			const open = (await this.repository.lockSlots(tx, candidateIds))
+				.filter((s) => s.status === AVAILABLE)
+				.sort((a, b) => a.slot - b.slot || a.id - b.id)
+			if (event.canChoose && open.length < players.length) {
+				throw new ConflictException(
+					`That start has room for ${open.length}, not ${players.length}. Choose another start.`,
+				)
+			}
+
+			const registrationId = await this.repository.insertRegistration(tx, {
+				eventId,
+				courseId,
+				userId: payerUserId,
+				signedUpBy: admin.signedUpBy,
+				expires: held ? toDbString(expires) : null,
+				createdDate: toDbString(now),
+				notes: input.notes,
+			})
+			const paymentId = await this.repository.insertPayment(tx, {
+				paymentCode: held ? "Requested" : "Waived",
+				eventId,
+				userId: payerUserId,
+				paymentAmount: held ? amountDue.total.toFixed(2) : "0.00",
+				transactionFee: held ? amountDue.transactionFee.toFixed(2) : "0.00",
+				confirmed: held ? 0 : 1,
+				notificationType: held
+					? NotificationTypeChoices.SIGNUP_CONFIRMATION
+					: NotificationTypeChoices.ADMIN,
+			})
+
+			for (const [i, p] of players.entries()) {
+				let slotId: number
+				if (event.canChoose) {
+					slotId = open[i].id
+					const status = held ? RegistrationStatusChoices.AWAITING_PAYMENT : RESERVED
+					if (!(await this.repository.claimSlot(tx, slotId, p.id, registrationId, status))) {
+						throw new ConflictException("That start was just taken. Choose another start.")
+					}
+				} else {
+					slotId = await this.repository.insertSlot(tx, {
+						eventId,
+						playerId: p.id,
+						sessionId: input.sessionId ?? null,
+						registrationId,
+						status: held ? RegistrationStatusChoices.PENDING : RESERVED,
+						startingOrder: 0,
+						slot: 0,
+					})
+				}
+				await this.repository.insertFees(
+					tx,
+					charges[i].map((c) => ({
+						isPaid: 0,
+						eventFeeId: c.eventFeeId,
+						paymentId,
+						registrationSlotId: slotId,
+						amount: c.amount.toFixed(2),
+					})),
+				)
+			}
+
+			if (event.eventType === EventTypeChoices.SEASON_REGISTRATION) {
+				await this.repository.markMembers(tx, playerIds, date.getFullYear())
+			}
+			await this.audit.record(tx, admin.audit, {
+				operation: "registration.players.add",
+				entityType: "registration",
+				entityId: registrationId,
+				eventId,
+				before: { playerIds: [] },
+				after: { playerIds, collectPayment: held, amount: held ? amountDue.total : 0 },
+			})
+			await this.changeLog.record(tx, {
+				eventId,
+				registrationId,
+				action: "admin_create",
+				actorId: admin.audit.actorId,
+				isAdmin: true,
+				details: { players: names, signedUpBy: admin.signedUpBy },
+			})
+			return { registrationId, paymentId }
+		})
+
+		await this.notifier.added(eventId, ids.registrationId, ids.paymentId, held)
+		return ids
 	}
 
 	// ==================== PREVIEWS ====================
