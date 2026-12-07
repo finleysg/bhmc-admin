@@ -16,6 +16,7 @@ import { Badge } from "@/components/shadcn/badge"
 import { Button } from "@/components/shadcn/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/shadcn/card"
 import { formatClubDateTime } from "@/lib/club-time"
+import { returnPath, type SearchParams } from "@/lib/list-params"
 import { apiGet } from "@/lib/server-api"
 
 import { AddFeeDialog, RemoveFeeDialog, SlotStatusDialog } from "./components/slot-repairs"
@@ -57,13 +58,16 @@ const problems = (payments: InspectedPayment[]) =>
 /** Registration Inspector: one registration, everything needed to diagnose it, and repairs. */
 export default async function InspectRegistrationPage({
 	params,
+	searchParams,
 }: {
 	params: Promise<{ eventId: string; registrationId: string }>
+	searchParams: Promise<SearchParams>
 }) {
 	const { eventId: eventParam, registrationId: registrationParam } = await params
 	const eventId = Number(eventParam)
 	const registrationId = Number(registrationParam)
 	if (!Number.isInteger(eventId) || !Number.isInteger(registrationId)) notFound()
+	const back = returnPath((await searchParams).returnTo, `/events/${eventId}/inspector`)
 	const r = await apiGet<RegistrationInspection>(
 		`/registration-inspector/events/${eventId}/registrations/${registrationId}`,
 	)
@@ -80,7 +84,7 @@ export default async function InspectRegistrationPage({
 			<div className="flex flex-wrap items-center justify-between gap-4">
 				<h3 className="font-heading text-2xl font-bold">Registration {r.id}</h3>
 				<Button asChild variant="outline">
-					<Link href={`/events/${eventId}/inspector`}>Back to registrations</Link>
+					<Link href={back}>Back to registrations</Link>
 				</Button>
 			</div>
 

@@ -12,6 +12,7 @@ import {
 } from "@repo/domain/types"
 
 import { toCurrentUser } from "../auth"
+import { searchTerm } from "../common"
 import { CloseoutService, ResultsPdfService } from "../closeout"
 import { EventSetupService } from "../events/setup/event-setup.service"
 import { SeasonFeeChangeService } from "../events/setup/season-fee-change.service"
@@ -40,6 +41,8 @@ import {
 	apply,
 	APPLY_NOTE,
 	id,
+	listInput,
+	pagingOf,
 	READ,
 	tool,
 	ToolError,
@@ -222,14 +225,12 @@ export class McpTools {
 				name: "search_registrations",
 				title: "Search an event's registrations",
 				description:
-					"Registration Inspector lookup: the event's registrations, or only those of players matching a name, GHIN, or email.",
+					"Registration Inspector lookup: the event's registrations, newest first (paged), or only those of players whose name, GHIN, or email matches search.",
 				roles: ["event-admin"],
 				annotations: READ,
-				inputSchema: z.object({
-					eventId: id,
-					player: z.string().optional().describe("Name, GHIN, or email"),
-				}),
-				run: ({ eventId, player }) => this.inspector.search(eventId, player ?? ""),
+				inputSchema: z.object({ eventId: id, ...listInput }),
+				run: ({ eventId, search, ...paging }) =>
+					this.inspector.search(eventId, searchTerm(search), pagingOf(paging)),
 			}),
 
 			tool({

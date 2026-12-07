@@ -1,7 +1,9 @@
-import { and, desc, eq, inArray, like, or, sql } from "drizzle-orm"
+import { and, count, desc, eq, inArray, like, or, sql } from "drizzle-orm"
 import type { MySql2Database } from "drizzle-orm/mysql2"
 
 import { Inject, Injectable } from "@nestjs/common"
+
+import { containing, type Paging } from "../../common"
 
 import {
 	authUser,
@@ -41,10 +43,14 @@ export class InspectorRepository {
 	 * matching it (name, email, or GHIN): a player on one of its slots, or the user who
 	 * registered.
 	 */
-	async searchRegistrations(eventId: number, text: string) {
+	/**
+	 * One page of the event's registrations, newest first; with `text`, only those with a matching
+	 * player on a slot or registered under a matching player's account.
+	 */
+	async searchRegistrations(eventId: number, text: string | undefined, paging: Paging) {
 		const conditions = [eq(registration.eventId, eventId)]
 		if (text) {
-			const pattern = `%${text}%`
+			const pattern = containing(text)
 			const players = await this.db
 				.select({ id: player.id, userId: player.userId })
 				.from(player)
@@ -57,7 +63,7 @@ export class InspectorRepository {
 						like(sql`CONCAT(${player.firstName}, ' ', ${player.lastName})`, pattern),
 					),
 				)
-			if (players.length === 0) return []
+			if (players.length === 0) return { rows: [], total: 0 }
 			const playerIds = players.map((p) => p.id)
 			const userIds = players.map((p) => p.userId).filter((id): id is number => id !== null)
 			const onSlot = this.db
@@ -71,7 +77,7 @@ export class InspectorRepository {
 			)
 		}
 
-		return this.db
+		const rows = await this.db
 			.select({
 				registrationId: registration.id,
 				signedUpBy: registration.signedUpBy,
@@ -79,7 +85,14 @@ export class InspectorRepository {
 			})
 			.from(registration)
 			.where(and(...conditions))
-			.orderBy(desc(registration.createdDate))
+			.orderBy(desc(registration.createdDate), desc(registration.id))
+			.limit(paging.pageSize)
+			.offset(paging.offset)
+		const [counted] = await this.db
+			.select({ n: count() })
+			.from(registration)
+			.where(and(...conditions))
+		return { rows, total: counted?.n ?? 0 }
 	}
 
 	/** Player names on each registration's slots. */

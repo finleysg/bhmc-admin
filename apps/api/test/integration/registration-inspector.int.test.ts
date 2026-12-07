@@ -4,6 +4,7 @@ import Stripe from "stripe"
 import {
 	RegistrationStatusChoices,
 	type InspectorSearchResult,
+	type Page,
 	type RegistrationInspection,
 } from "@repo/domain/types"
 
@@ -95,12 +96,14 @@ describe("Registration Inspector", () => {
 		it("is for Event Admins", async () => {
 			const member = await createUser()
 			const evt = await createEvent()
-			const res = await t.http(member).get(`/registration-inspector/events/${evt.id}/search?q=Test`)
+			const res = await t
+				.http(member)
+				.get(`/registration-inspector/events/${evt.id}/registrations?q=Test`)
 			expect(res.status).toBe(403)
 		})
 	})
 
-	describe("GET /registration-inspector/events/:eventId/search", () => {
+	describe("GET /registration-inspector/events/:eventId/registrations", () => {
 		it("finds the event's registrations of a player, by name, GHIN, or email", async () => {
 			const admin = await createUser({ roles: ["event-admin"] })
 			const [a, b] = [await createUser(), await createUser()]
@@ -113,15 +116,33 @@ describe("Registration Inspector", () => {
 
 			const res = await t
 				.http(admin)
-				.get(`/registration-inspector/events/${evt.id}/search?q=${a.email}`)
+				.get(`/registration-inspector/events/${evt.id}/registrations?q=${a.email}`)
 
 			expect(res.status).toBe(200)
-			expect(res.body).toEqual([
-				expect.objectContaining({
-					registrationId: reg.id,
-					players: [`${a.firstName} ${a.lastName}`, `${b.firstName} ${b.lastName}`],
-				}),
-			])
+			expect(res.body).toEqual({
+				items: [
+					expect.objectContaining({
+						registrationId: reg.id,
+						players: [`${a.firstName} ${a.lastName}`, `${b.firstName} ${b.lastName}`],
+					}),
+				],
+				total: 1,
+				page: 1,
+				pageSize: 25,
+			})
+		})
+
+		it("pages the event's registrations, and refuses a page size that is not offered", async () => {
+			const admin = await createUser({ roles: ["event-admin"] })
+			const evt = await createEvent()
+			for (let i = 0; i < 3; i++) await createRegistration(evt.id, [await createUser()])
+			const url = `/registration-inspector/events/${evt.id}/registrations`
+
+			const res = await t.http(admin).get(`${url}?pageSize=25&page=1`)
+			expect(res.body).toMatchObject({ total: 3, page: 1 })
+			expect((res.body as { items: unknown[] }).items).toHaveLength(3)
+
+			expect((await t.http(admin).get(`${url}?pageSize=7`)).status).toBe(400)
 		})
 
 		it("lists every registration of the event without a player", async () => {
@@ -131,9 +152,9 @@ describe("Registration Inspector", () => {
 			await createRegistration(evt.id, [await createUser()])
 			await createRegistration((await createEvent()).id, [await createUser()])
 
-			const res = await t.http(admin).get(`/registration-inspector/events/${evt.id}/search`)
+			const res = await t.http(admin).get(`/registration-inspector/events/${evt.id}/registrations`)
 
-			expect(res.body as InspectorSearchResult[]).toHaveLength(2)
+			expect((res.body as Page<InspectorSearchResult>).items).toHaveLength(2)
 		})
 	})
 

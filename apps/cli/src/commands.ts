@@ -12,6 +12,7 @@ import type {
 	RollForwardResult,
 	SeasonFeeChange,
 	SeasonFeeChangeInput,
+	Page,
 } from "@repo/domain/types"
 
 import type { ApiClient } from "./api-client"
@@ -19,6 +20,7 @@ import type { CliConfig } from "./config"
 import type { CredentialStore } from "./credentials"
 import { djangoLogin, djangoLogout } from "./django-auth"
 import { CliError } from "./errors"
+import { listQuery, type ListOptions } from "./paging"
 
 /** What each command needs; passed in so commands are testable without a terminal. */
 export interface CommandContext {
@@ -86,7 +88,7 @@ function eventId(value: string): number {
  */
 export async function inspectRegistration(
 	ctx: CommandContext,
-	args: { event: string; id?: string; player?: string },
+	args: { event: string; id?: string } & ListOptions,
 ) {
 	const base = `/registration-inspector/events/${eventId(args.event)}`
 	if (args.id) {
@@ -94,8 +96,7 @@ export async function inspectRegistration(
 		if (!Number.isInteger(id) || id <= 0) throw new CliError(`Not a registration id: ${args.id}`)
 		return ctx.api.get<RegistrationInspection>(`${base}/registrations/${id}`)
 	}
-	const query = args.player ? `?${new URLSearchParams({ q: args.player })}` : ""
-	return ctx.api.get<InspectorSearchResult[]>(`${base}/search${query}`)
+	return ctx.api.get<Page<InspectorSearchResult>>(`${base}/registrations${listQuery(args)}`)
 }
 
 interface WarningArgs {

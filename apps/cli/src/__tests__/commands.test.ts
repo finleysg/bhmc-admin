@@ -428,16 +428,16 @@ describe("CLI commands", () => {
 			)
 		})
 
-		it("lists the event's registrations, or a player's", async () => {
-			fetchMock.mockReturnValue(respond(200, []))
+		it("lists the event's registrations, or a player's, a page at a time", async () => {
+			fetchMock.mockReturnValue(respond(200, { items: [], total: 0, page: 1, pageSize: 25 }))
 
 			await inspectRegistration(ctx, { event: "742" })
-			await inspectRegistration(ctx, { event: "742", player: "Smith" })
+			await inspectRegistration(ctx, { event: "742", search: "Smith", page: "2" })
 			expect(fetchMock.mock.calls[0]![0]).toBe(
-				"http://api.test/registration-inspector/events/742/search",
+				"http://api.test/registration-inspector/events/742/registrations",
 			)
 			expect(fetchMock.mock.calls[1]![0]).toBe(
-				"http://api.test/registration-inspector/events/742/search?q=Smith",
+				"http://api.test/registration-inspector/events/742/registrations?q=Smith&page=2",
 			)
 		})
 

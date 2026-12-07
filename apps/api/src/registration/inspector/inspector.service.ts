@@ -14,12 +14,14 @@ import {
 	RegistrationStatusChoices,
 	type InspectedPayment,
 	type InspectorSearchResult,
+	type Page,
 	type RegistrationInspection,
 	type RegistrationStatusValue,
 	type StripeCheck,
 } from "@repo/domain/types"
 
 import { AuditService, type AuditContext } from "../../audit"
+import { toPage, type Paging } from "../../common"
 import { DrizzleService, toDbString, type PaymentRow, type RefundRow } from "../../database"
 import { toEventFee } from "../../events"
 import { parseBody } from "../../events/setup/event-setup.schemas"
@@ -87,17 +89,23 @@ export class InspectorService {
 		private readonly broadcast: RegistrationBroadcastService,
 	) {}
 
-	async search(eventId: number, text: string): Promise<InspectorSearchResult[]> {
-		const rows = await this.repository.searchRegistrations(eventId, text.trim())
+	/** One page of the event's registrations (ADR 0008); with `q`, those of players matching a name, GHIN, or email. */
+	async search(
+		eventId: number,
+		q: string | undefined,
+		paging: Paging,
+	): Promise<Page<InspectorSearchResult>> {
+		const { rows, total } = await this.repository.searchRegistrations(eventId, q, paging)
 		const names = await this.repository.findPlayerNamesByRegistration(
 			rows.map((r) => r.registrationId),
 		)
-		return rows.map((r) => ({
+		const items = rows.map((r) => ({
 			...r,
 			players: names
 				.filter((n) => n.registrationId === r.registrationId)
 				.map((n) => `${n.firstName} ${n.lastName}`),
 		}))
+		return toPage(items, total, paging)
 	}
 
 	async inspect(eventId: number, registrationId: number): Promise<RegistrationInspection> {

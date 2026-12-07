@@ -1,60 +1,66 @@
-import Link from "next/link"
 import { notFound } from "next/navigation"
 
-import type { InspectorSearchResult } from "@repo/domain/types"
+import type { InspectorSearchResult, Page } from "@repo/domain/types"
 
+import { DataTable, ListFilters, ListPage } from "@/components/list"
 import { formatClubDateTime } from "@/lib/club-time"
+import {
+	apiListQuery,
+	detailHref,
+	listHref,
+	parseListParams,
+	type SearchParams,
+} from "@/lib/list-params"
 import { apiGet } from "@/lib/server-api"
 
-import { InspectorSearch } from "./components/inspector-search"
-
-/** Registration Inspector: the event's registrations, optionally narrowed to a player (Event Admin). */
-export default async function InspectorSearchPage({
+/** Registration Inspector: the event's registrations, newest first; each opens its diagnosis. */
+export default async function InspectorPage({
 	params,
 	searchParams,
 }: {
 	params: Promise<{ eventId: string }>
-	searchParams: Promise<{ q?: string }>
+	searchParams: Promise<SearchParams>
 }) {
 	const eventId = Number((await params).eventId)
 	if (!Number.isInteger(eventId)) notFound()
-	const { q = "" } = await searchParams
-	const query = q.trim()
-
-	const search = query ? `?${new URLSearchParams({ q: query })}` : ""
-	const results = await apiGet<InspectorSearchResult[]>(
-		`/registration-inspector/events/${eventId}/search${search}`,
+	const base = `/events/${eventId}/inspector`
+	const list = parseListParams(await searchParams)
+	const page = await apiGet<Page<InspectorSearchResult>>(
+		`/registration-inspector/events/${eventId}/registrations${apiListQuery(list)}`,
 	)
+	const here = listHref(base, list)
 
 	return (
-		<div className="mx-auto max-w-5xl space-y-6 md:py-8">
-			<h3 className="font-heading text-2xl font-bold">Registration Inspector</h3>
-			<InspectorSearch query={q} />
-			{results.length === 0 ? (
-				<p className="py-8 text-center text-muted-foreground">
-					{query ? "No registrations found" : "This event has no registrations"}
-				</p>
-			) : (
-				<ul className="divide-y rounded-md border bg-card">
-					{results.map((r) => (
-						<li key={r.registrationId}>
-							<Link
-								href={`/events/${eventId}/inspector/${r.registrationId}`}
-								className="block space-y-1 px-4 py-3 hover:bg-accent"
-							>
-								<div className="font-medium text-primary">
-									{r.players.length ? r.players.join(", ") : "No players on slots"}
-								</div>
-								<div className="text-xs text-muted-foreground">
-									Registration {r.registrationId}
-									{r.signedUpBy && ` · signed up by ${r.signedUpBy}`} ·{" "}
-									{formatClubDateTime(r.createdDate)}
-								</div>
-							</Link>
-						</li>
-					))}
-				</ul>
-			)}
-		</div>
+		<ListPage
+			title="Registration Inspector"
+			description="The event's registrations, newest first. Open one to check its slots, fees, payments, and refunds against Stripe."
+			filters={
+				<ListFilters
+					q={list.q}
+					values={list.filters}
+					searchLabel="Search registrations"
+					searchPlaceholder="Player name, GHIN, or email"
+				/>
+			}
+			page={page}
+			basePath={base}
+			params={list}
+			emptyMessage={list.q ? "No registrations match." : "This event has no registrations."}
+		>
+			<DataTable
+				rows={page.items}
+				rowKey={(r) => r.registrationId}
+				rowHref={(r) => detailHref(`${base}/${r.registrationId}`, here)}
+				columns={[
+					{
+						header: "Players",
+						cell: (r) => (r.players.length ? r.players.join(", ") : "No players on slots"),
+					},
+					{ header: "Signed up by", cell: (r) => r.signedUpBy, hideBelow: "md" },
+					{ header: "Signed up", cell: (r) => formatClubDateTime(r.createdDate), hideBelow: "sm" },
+					{ header: "Registration", cell: (r) => r.registrationId, hideBelow: "lg" },
+				]}
+			/>
+		</ListPage>
 	)
 }

@@ -236,8 +236,10 @@ program
 		"One registration of an event with its slots, fees, payments, live Stripe check, and change log; without an id, the event's registrations",
 	)
 	.requiredOption("--event <id>", "the event")
-	.option("--player <text>", "only registrations of players matching a name, GHIN, or email")
-	.action((id: string | undefined, options: { event: string; player?: string }) =>
+	.option("--search <words>", "only registrations of players matching a name, GHIN, or email")
+	.option("--page <n>", "the page, from 1")
+	.option("--page-size <n>", "25 (default), 50, or 100")
+	.action((id: string | undefined, options: { event: string } & ListOpts) =>
 		run((ctx) => inspectRegistration(ctx, { id, ...options }))(),
 	)
 

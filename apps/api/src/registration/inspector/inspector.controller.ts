@@ -12,10 +12,11 @@ import {
 	Query,
 	UseInterceptors,
 } from "@nestjs/common"
-import type { InspectorSearchResult, RegistrationInspection } from "@repo/domain/types"
+import type { InspectorSearchResult, Page, RegistrationInspection } from "@repo/domain/types"
 
 import { Audit, type AuditContext } from "../../audit"
 import { EventAdmin } from "../../auth"
+import { parsePaging, searchTerm } from "../../common"
 import { RevalidatePublicEventsInterceptor } from "../../public-site"
 
 import { InspectorService } from "./inspector.service"
@@ -26,13 +27,13 @@ import { InspectorService } from "./inspector.service"
 export class InspectorController {
 	constructor(@Inject(InspectorService) private readonly service: InspectorService) {}
 
-	/** The event's registrations; with `q`, only those of players matching a name, GHIN, or email. */
-	@Get("events/:eventId/search")
-	async search(
+	/** The event's registrations (paged, ADR 0008); `q` matches a player's name, GHIN, or email. */
+	@Get("events/:eventId/registrations")
+	async list(
 		@Param("eventId", ParseIntPipe) eventId: number,
-		@Query("q") q: string | undefined,
-	): Promise<InspectorSearchResult[]> {
-		return this.service.search(eventId, q ?? "")
+		@Query() query: { q?: string; page?: string; pageSize?: string },
+	): Promise<Page<InspectorSearchResult>> {
+		return this.service.search(eventId, searchTerm(query.q), parsePaging(query))
 	}
 
 	@Get("events/:eventId/registrations/:registrationId")

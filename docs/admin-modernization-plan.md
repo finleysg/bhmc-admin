@@ -107,7 +107,7 @@ Diagnostics come first. Most real registration problems have so far meant workin
   - the registration change log
 - Simplest repair: set a slot's status to Reserved, Available, or Unavailable, recorded in the audit history.
 - More complex: add/remove fees from a player's registration.
-- **Always for one event** ("Registration Inspector" on the event page). **Lookup** (`GET /registration-inspector/events/:eventId/search`): the event's registrations, narrowed to the players matching a name, GHIN, or email (a player on a slot, or the user who registered).
+- **Always for one event** ("Registration Inspector" on the event page). **Lookup** (`GET /registration-inspector/events/:eventId/registrations`, paged per [ADR 0008](adr/0008-admin-lists-paged-records-addressable.md)): the event's registrations, newest first, narrowed by `q` to the players matching a name, GHIN, or email (a player on a slot, or the user who registered).
 - **The view** (`GET /registration-inspector/events/:eventId/registrations/:id`) lists the registration's payments and any other payment by the registering user for the event, so fees detached by a drop still show. The Stripe check compares each PaymentIntent's status and amount (payment plus transaction fee) and its refunded total with the database, and each refund's status and amount; a refund whose code is not a Stripe refund ID is flagged as never sent. Payments recorded outside Stripe are marked "Not Stripe". A pending hold that has expired while a slot is still Pending or Awaiting payment is flagged.
 - **Slot status:** Reserved needs a player on the slot. Available and Unavailable free the slot (player, registration, and unpaid fees detached) and are refused for a slot with paid fees, and for events where players don't choose slots; drop the player in player management instead. They are also refused while a payment for the slot could still be collected, since confirming it would mark the detached fees paid with no slot for the player: a Stripe payment is accepted only once Stripe reports its PaymentIntent canceled (cancel it in the Stripe dashboard, or let it confirm), and a payment without a PaymentIntent only after the registration's hold expires. Audited as `registration.slot.status`.
 - **Add a fee:** recorded as paid outside Stripe: a confirmed payment whose code says how it was paid (Cash, Check, Venmo, ...), at the player's amount for the fee (the session's fee, else the override when it applies). A waived fee is recorded at $0 with the code "Waived", so it adds nothing to the money collected. No charge, no email. Only for a Reserved slot of a registration with no Pending or Awaiting payment slots, since expiry cleanup deletes every payment of such a registration. Audited as `registration.fee.add`.
@@ -249,10 +249,10 @@ Wrong results are fixed at the source: corrected in Golf Genius and imported aga
 - **Alerts:** credit payouts not Posted, and cash payouts not Delivered, within the configured number of days after close. Each has its own recipient list, so the pro shop liaison and the treasurer each get their own reminders without a third role.
 - Apply the finance track's conclusions: explainable finance calculations reconciled against the treasurer's examples.
 
-### 8. Registration Repairs and Event Player Management (player management done)
+### 8. Registration Repairs and Event Player Management (done)
 
 - Rebuild event player management, preserving its current workflows (add, drop, move, replace, swap, notes) with better UX and cleaner code.
-- Add named repair operations as real cases appear. Each checks the data's state before running and is recorded in the audit history. Do not build a general table editor.
+- ~~Add named repair operations as real cases appear.~~ Not planned for now: the Registration Inspector's slot status and fee repairs cover the cases seen so far. Do not build a general table editor.
 
 Built:
 
