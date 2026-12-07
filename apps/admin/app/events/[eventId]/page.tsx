@@ -18,13 +18,6 @@ export default async function EventHubPage({ params }: { params: Promise<{ event
 				/>
 
 				<LinkCard
-					title="Ready to Open Registration"
-					description="What still needs fixing before registration opens."
-					href={`/events/${eventId}/readiness`}
-					icon={"🚦"}
-				/>
-
-				<LinkCard
 					title="Pre-event Preparation"
 					description="Golf Genius roster and tee sheet, and posting the tee sheet and flights."
 					href={`/events/${eventId}/preparation`}
@@ -67,14 +60,6 @@ export default async function EventHubPage({ params }: { params: Promise<{ event
 					href={`/events/${eventId}/documents`}
 					disabled={false}
 					icon={"📄"}
-				/>
-
-				<LinkCard
-					title="Event Status"
-					description="View event configuration status and admin actions."
-					href={`/events/${eventId}/status`}
-					disabled={false}
-					icon={"✅"}
 				/>
 
 				<LinkCard

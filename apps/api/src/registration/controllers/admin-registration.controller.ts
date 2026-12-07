@@ -4,19 +4,15 @@ import type { Player, PlayerQuery, PlayerUpdate } from "@repo/domain/types"
 import { Audit, type AuditContext } from "../../audit"
 import { ClubAdmin, EventAdmin, Roles } from "../../auth"
 import { PlayerService } from "../services/player.service"
-import { RegistrationService } from "../services/registration.service"
 
 /**
- * Player lookups for admin pickers, a player's details, and an event's open spot count. Event
+ * Player lookups for admin pickers and a player's details. Event
  * player management (adding, dropping, moving, replacing, swapping) is under /events/:eventId.
  */
 @Controller("registration")
 @EventAdmin()
 export class AdminRegistrationController {
-	constructor(
-		@Inject(PlayerService) private readonly players: PlayerService,
-		@Inject(RegistrationService) private readonly registrationService: RegistrationService,
-	) {}
+	constructor(@Inject(PlayerService) private readonly players: PlayerService) {}
 
 	/** Players matching a name, GHIN, or email, for pickers. */
 	@Get("players")
@@ -47,13 +43,5 @@ export class AdminRegistrationController {
 		@Audit() audit: AuditContext,
 	): Promise<Player> {
 		return this.players.updatePlayer(playerId, body, audit)
-	}
-
-	/** How many of the event's spots are open, of the total (the admin's event status). */
-	@Get(":eventId/available-spots")
-	async getAvailableSpots(
-		@Param("eventId", ParseIntPipe) eventId: number,
-	): Promise<{ availableSpots: number; totalSpots: number }> {
-		return this.registrationService.getAvailableSpots(eventId)
 	}
 }
