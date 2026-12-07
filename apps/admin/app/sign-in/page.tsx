@@ -5,8 +5,12 @@ import { Suspense, useState } from "react"
 
 import { useAuth } from "../../lib/auth-context"
 import { afterSignIn, hardNavigate } from "../../lib/landing-page"
+import { Alert, AlertDescription } from "@/components/shadcn/alert"
+import { Button } from "@/components/shadcn/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/shadcn/card"
+import { Field, FieldLabel } from "@/components/shadcn/field"
+import { Input } from "@/components/shadcn/input"
 import { LoadingSpinner } from "@/components/ui/loading-spinner"
-import { Alert } from "@/components/ui/alert"
 
 function SignInForm() {
 	const [email, setEmail] = useState("")
@@ -46,81 +50,54 @@ function SignInForm() {
 	}
 
 	return (
-		<div className="w-full max-w-md">
-			<div className="card bg-base-100 shadow-xl">
-				<div className="card-body">
-					<h2 className="card-title justify-center text-2xl mb-4">Sign In</h2>
-
-					<form onSubmit={handleSubmit} className="space-y-4">
-						<div className="form-control">
-							<label className="label">
-								<span className="label-text">Email</span>
-							</label>
-							<input
-								type="email"
-								value={email}
-								onChange={(e) => setEmail(e.target.value)}
-								placeholder="Enter your email"
-								className="input input-bordered w-full"
-								required
-							/>
-						</div>
-
-						<div className="form-control">
-							<label className="label">
-								<span className="label-text">Password</span>
-							</label>
-							<input
-								type="password"
-								value={password}
-								onChange={(e) => setPassword(e.target.value)}
-								placeholder="Enter your password"
-								className="input input-bordered w-full"
-								required
-							/>
-						</div>
-
-						{error && (
-							<Alert type="error">
-								<svg
-									xmlns="http://www.w3.org/2000/svg"
-									className="stroke-current shrink-0 h-6 w-6"
-									fill="none"
-									viewBox="0 0 24 24"
-								>
-									<path
-										strokeLinecap="round"
-										strokeLinejoin="round"
-										strokeWidth="2"
-										d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"
-									/>
-								</svg>
-								{error}
-							</Alert>
-						)}
-
-						<div className="form-control mt-6">
-							<button type="submit" disabled={isLoading} className="btn btn-primary w-full">
-								{isLoading ? (
-									<>
-										<span className="loading loading-spinner loading-sm"></span>
-										Signing in...
-									</>
-								) : (
-									"Sign In"
-								)}
-							</button>
-						</div>
-					</form>
-				</div>
-			</div>
-		</div>
+		<Card className="w-full max-w-md">
+			<CardHeader>
+				<CardTitle className="text-center text-2xl">Sign In</CardTitle>
+			</CardHeader>
+			<CardContent>
+				<form onSubmit={handleSubmit} className="space-y-4">
+					<Field>
+						<FieldLabel htmlFor="sign-in-email">Email</FieldLabel>
+						<Input
+							id="sign-in-email"
+							type="email"
+							autoComplete="email"
+							value={email}
+							onChange={(e) => setEmail(e.target.value)}
+							placeholder="Enter your email"
+							required
+						/>
+					</Field>
+					<Field>
+						<FieldLabel htmlFor="sign-in-password">Password</FieldLabel>
+						<Input
+							id="sign-in-password"
+							type="password"
+							autoComplete="current-password"
+							value={password}
+							onChange={(e) => setPassword(e.target.value)}
+							placeholder="Enter your password"
+							required
+						/>
+					</Field>
+					{error && (
+						<Alert variant="destructive">
+							<AlertDescription>{error}</AlertDescription>
+						</Alert>
+					)}
+					<Button type="submit" disabled={isLoading} className="w-full">
+						{isLoading ? "Signing in..." : "Sign In"}
+					</Button>
+				</form>
+			</CardContent>
+		</Card>
 	)
 }
 
 export default function SignInPage() {
 	return (
-		<div className="min-h-screen bg-base-200 px-4">
+		// Centered in the space below the header and breadcrumb.
+		<div className="flex min-h-[calc(100svh-12rem)] items-center justify-center px-4">
 			<Suspense fallback={<LoadingSpinner size="lg" />}>
 				<SignInForm />
 			</Suspense>
