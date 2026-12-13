@@ -21,6 +21,7 @@ import {
 	// UserCheck,
 	CalendarClock,
 } from "lucide-react"
+import { hasAdminRole } from "@repo/domain/functions"
 import { useAuth } from "@/lib/auth-context"
 import { cn } from "@/lib/utils"
 import { Separator } from "@/components/ui/separator"
@@ -74,7 +75,8 @@ function NavLink({ item }: { item: NavItem }) {
 }
 
 export function SidebarNav() {
-	const { isAuthenticated, isAdmin, isStaff } = useAuth()
+	const { user, isAuthenticated, isAdmin, isStaff } = useAuth()
+	const canAdminister = !!user && hasAdminRole(user, ["event-admin", "club-admin", "board"])
 
 	return (
 		<nav className="flex flex-col gap-1 p-2">
@@ -113,7 +115,7 @@ export function SidebarNav() {
 				</>
 			)}
 
-			{isAdmin && (
+			{canAdminister && (
 				<a
 					href={process.env.NEXT_PUBLIC_ADMIN_URL ?? "/admin"}
 					target="_blank"
