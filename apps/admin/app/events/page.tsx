@@ -20,6 +20,7 @@ import {
 } from "@/components/shadcn/table"
 import { apiGet, apiRequest } from "@/lib/server-api"
 
+import { AllEventsToggle } from "./components/all-events-toggle"
 import { ReadinessDot } from "./components/readiness-indicator"
 import { ScrollToUpcoming } from "./components/scroll-to-upcoming"
 import { SeasonSelect } from "./components/season-select"
@@ -42,9 +43,11 @@ function formatDate(dateString: string) {
 export default async function EventsPage({
 	searchParams,
 }: {
-	searchParams: Promise<{ season?: string }>
+	searchParams: Promise<{ season?: string; all?: string }>
 }) {
-	const requested = Number((await searchParams).season)
+	const params = await searchParams
+	const requested = Number(params.season)
+	const showAll = params.all === "1"
 	const season = Number.isInteger(requested) && requested > 0 ? requested : new Date().getFullYear()
 
 	const [allEvents, readiness] = await Promise.all([
@@ -56,7 +59,7 @@ export default async function EventsPage({
 		(readiness.ok ? readiness.data : []).filter((r) => r.applies).map((r) => [r.eventId, r]),
 	)
 	const events = allEvents
-		.filter((e) => e.registrationType !== RegistrationTypeChoices.NONE)
+		.filter((e) => showAll || e.registrationType !== RegistrationTypeChoices.NONE)
 		.sort((a, b) => a.startDate.localeCompare(b.startDate))
 	const today = new Date().toISOString().slice(0, 10)
 	const upcomingId = events.find((e) => e.startDate >= today)?.id
@@ -83,7 +86,10 @@ export default async function EventsPage({
 			<Card>
 				<CardHeader className="flex flex-row items-center justify-between">
 					<CardTitle>{season} season</CardTitle>
-					<SeasonSelect season={season} />
+					<div className="flex items-center gap-4">
+						<AllEventsToggle all={showAll} />
+						<SeasonSelect season={season} />
+					</div>
 				</CardHeader>
 				<CardContent>
 					{events.length === 0 ? (

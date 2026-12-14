@@ -1,6 +1,6 @@
 "use client"
 
-import { usePathname, useRouter } from "next/navigation"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useTransition } from "react"
 
 import {
@@ -21,13 +21,18 @@ function seasons(): number[] {
 export function SeasonSelect({ season }: { season: number }) {
 	const router = useRouter()
 	const pathname = usePathname()
+	const searchParams = useSearchParams()
 	const [isPending, startTransition] = useTransition()
 
 	return (
 		<Select
 			value={String(season)}
 			disabled={isPending}
-			onValueChange={(value) => startTransition(() => router.push(`${pathname}?season=${value}`))}
+			onValueChange={(value) => {
+				const params = new URLSearchParams(searchParams.toString())
+				params.set("season", value)
+				startTransition(() => router.push(`${pathname}?${params.toString()}`))
+			}}
 		>
 			<SelectTrigger className="w-28" aria-label="Season">
 				<SelectValue />
