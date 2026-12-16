@@ -87,6 +87,10 @@ export class ContentRepository {
 		return { rows, total: counted?.n ?? 0 }
 	}
 
+	async insertContactMessage(values: Omit<ContactMessageRow, "id">): Promise<void> {
+		await this.drizzle.db.insert(contactMessage).values(values)
+	}
+
 	async contactMessage(id: number): Promise<ContactMessageRow | undefined> {
 		const [row] = await this.drizzle.db
 			.select()

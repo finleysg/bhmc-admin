@@ -45,7 +45,12 @@ describe("SidebarNav Administration link", () => {
 	})
 
 	it("is hidden when signed out", () => {
-		mockUseAuth.mockReturnValue({ user: null, isAuthenticated: false, isAdmin: false, isStaff: false })
+		mockUseAuth.mockReturnValue({
+			user: null,
+			isAuthenticated: false,
+			isAdmin: false,
+			isStaff: false,
+		})
 		render(<SidebarNav />)
 		expect(screen.queryByRole("link", { name: /administration/i })).toBeNull()
 	})

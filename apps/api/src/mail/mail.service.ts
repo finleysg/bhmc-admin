@@ -24,6 +24,7 @@ import type { ReactElement } from "react"
 
 import {
 	AdminRegistrationNotificationEmail,
+	ContactMessageEmail,
 	MatchPlayEmail,
 	OrphanedPaymentAlertEmail,
 	PayoutNotificationEmail,
@@ -42,6 +43,7 @@ import { WelcomeHonoraryEmail } from "./templates/welcome-honorary-email"
 export interface SendEmailOptions {
 	to: string | string[]
 	cc?: string | string[]
+	replyTo?: string
 	subject: string
 	template: ReactElement
 }
@@ -78,7 +80,7 @@ export class MailService {
 
 	async sendEmail(options: SendEmailOptions): Promise<void> {
 		try {
-			const { to, cc, subject, template } = options
+			const { to, cc, replyTo, subject, template } = options
 
 			// Render React template to HTML
 			const html = await render(template)
@@ -88,6 +90,7 @@ export class MailService {
 				from: this.fromAddress,
 				to: Array.isArray(to) ? to.join(",") : to,
 				...(cc ? { cc: Array.isArray(cc) ? cc.join(",") : cc } : {}),
+				...(replyTo ? { replyTo } : {}),
 				subject,
 				html,
 			}
@@ -100,6 +103,19 @@ export class MailService {
 			this.logger.error({ message: wrapped.message, cause: wrapped.cause, stack: wrapped.stack })
 			throw wrapped
 		}
+	}
+
+	/** Sent from MAIL_FROM (the sender's address would fail SPF/DMARC); replies go to the sender. */
+	async sendContactMessage(
+		recipients: string[],
+		message: { fullName: string; email: string; messageText: string },
+	): Promise<void> {
+		await this.sendEmail({
+			to: recipients,
+			replyTo: message.email,
+			subject: `BHMC: Contact Us Message from ${message.fullName}`,
+			template: ContactMessageEmail(message),
+		})
 	}
 
 	async sendWelcomeEmail(player: Pick<Player, "firstName" | "email">, year: string): Promise<void> {

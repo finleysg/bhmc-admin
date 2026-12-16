@@ -40,6 +40,9 @@ async function bootstrap() {
 		.split(",")
 		.map((o) => o.trim())
 
+	// One proxy hop: CapRover's nginx, or public-next forwarding nginx's X-Forwarded-For. req.ip is
+	// then the visitor (the contact form's rate limit keys on it), and a spoofed header can't fake it.
+	app.set("trust proxy", 1)
 	app.use(cookieParser())
 	// Enable CORS for allowed origins (credentials allowed for cookie/session forwarding)
 	app.enableCors({

@@ -26,7 +26,12 @@ export class PublicSiteService {
 					})
 					if (!res.ok) this.logger.warn(`Revalidating ${tag} failed: ${res.status}`)
 				} catch (error) {
-					this.logger.warn(`Revalidating ${tag} failed: ${String(error)}`)
+					// fetch's "fetch failed" hides the reason (ENOTFOUND, ECONNREFUSED...) in its cause.
+					const cause =
+						error instanceof Error && error.cause instanceof Error
+							? ` (${String(error.cause)})`
+							: ""
+					this.logger.warn(`Revalidating ${tag} at ${baseUrl} failed: ${String(error)}${cause}`)
 				}
 			}),
 		)

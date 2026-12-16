@@ -1,13 +1,12 @@
 """
 Announcements are maintained and contact messages are read on the admin site (NestJS API).
-Django keeps serving current announcements to the public site and taking contact form posts,
-but no longer changes announcements; its admin only shows both.
+Django keeps serving current announcements to the public site; the contact form posts to the
+NestJS API. Django no longer changes either; its admin only shows both.
 """
 
 from datetime import timedelta
 
 from django.contrib.auth.models import User
-from django.core import mail
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework import status
@@ -20,15 +19,14 @@ class ContactMessagesTestCase(TestCase):
     def setUp(self):
         self.client = APIClient()
 
-    def test_contact_form_saves_and_sends_the_message(self):
+    def test_contact_form_moved_to_the_api(self):
         response = self.client.post(
             "/api/contact/",
             {"full_name": "A Golfer", "email": "golfer@example.com", "message_text": "Hello"},
             format="json",
         )
-        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(ContactMessage.objects.get().full_name, "A Golfer")
-        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertFalse(ContactMessage.objects.exists())
 
     def test_admin_offers_no_changes(self):
         message = ContactMessage.objects.create(

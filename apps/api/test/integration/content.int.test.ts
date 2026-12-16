@@ -1,3 +1,6 @@
+import { ThrottlerStorage, ThrottlerStorageService } from "@nestjs/throttler"
+
+import { TurnstileService } from "../../src/content"
 import { adminAuditEntry, contactMessage, pageContent } from "../../src/database"
 import { createTestApp, TestApp } from "./support/app"
 import { closeTestDb, resetDb, testDb } from "./support/db"
@@ -6,9 +9,21 @@ import { createUser, TestUser } from "./support/factories"
 describe("page content and contact messages", () => {
 	let t: TestApp
 	let clubAdmin: TestUser
+	const turnstile = { verify: jest.fn() }
+	// The contact form's rate limit counts, fresh for each test.
+	let throttled = new ThrottlerStorageService()
+	const throttlerStorage = {
+		increment: (...args: Parameters<ThrottlerStorageService["increment"]>) =>
+			throttled.increment(...args),
+	}
 
 	beforeAll(async () => {
-		t = await createTestApp()
+		t = await createTestApp({
+			overrides: [
+				[TurnstileService, turnstile],
+				[ThrottlerStorage, throttlerStorage],
+			],
+		})
 	})
 
 	beforeEach(async () => {
@@ -17,6 +32,7 @@ describe("page content and contact messages", () => {
 	})
 
 	afterAll(async () => {
+		throttled.onApplicationShutdown()
 		await t.close()
 		await closeTestDb()
 	})
@@ -136,6 +152,79 @@ describe("page content and contact messages", () => {
 
 		it("has no write endpoints", async () => {
 			expect((await t.http(clubAdmin).post("/contact-messages").send({})).status).toBe(404)
+		})
+	})
+
+	describe("POST /public/contact", () => {
+		const message = {
+			fullName: "A Golfer",
+			email: " golfer@example.com ",
+			messageText: "How do I join?",
+			turnstileToken: "token",
+		}
+		const send = (body: object) => t.http().post("/public/contact").send(body)
+
+		beforeEach(() => {
+			turnstile.verify.mockReset().mockResolvedValue(true)
+			t.mail.sendContactMessage.mockClear()
+			throttled.onApplicationShutdown()
+			throttled = new ThrottlerStorageService()
+		})
+
+		it("saves the message and emails the officers, for anyone", async () => {
+			const res = await send(message)
+
+			expect(res.status).toBe(201)
+			expect(turnstile.verify).toHaveBeenCalledWith("token", expect.any(String))
+			const rows = await testDb().select().from(contactMessage)
+			expect(rows).toMatchObject([
+				{ fullName: "A Golfer", email: "golfer@example.com", messageText: "How do I join?" },
+			])
+			expect(t.mail.sendContactMessage).toHaveBeenCalledWith(
+				[
+					"president@bhmc.org",
+					"vice-president@bhmc.org",
+					"secretary@bhmc.org",
+					"treasurer@bhmc.org",
+				],
+				{ fullName: "A Golfer", email: "golfer@example.com", messageText: "How do I join?" },
+			)
+		})
+
+		it("answers a filled-in honeypot as sent, but saves and sends nothing", async () => {
+			const res = await send({ ...message, website: "http://spam.example" })
+
+			expect(res.status).toBe(201)
+			expect(turnstile.verify).not.toHaveBeenCalled()
+			expect(await testDb().select().from(contactMessage)).toEqual([])
+			expect(t.mail.sendContactMessage).not.toHaveBeenCalled()
+		})
+
+		it("refuses a message Turnstile refuses", async () => {
+			turnstile.verify.mockResolvedValue(false)
+
+			const res = await send(message)
+
+			expect(res.status).toBe(400)
+			expect(await testDb().select().from(contactMessage)).toEqual([])
+			expect(t.mail.sendContactMessage).not.toHaveBeenCalled()
+		})
+
+		it("refuses a missing token or field before asking Turnstile", async () => {
+			const noToken = await send({ ...message, turnstileToken: undefined })
+			const badEmail = await send({ ...message, email: "not-an-email" })
+			const blankName = await send({ ...message, fullName: " " })
+
+			expect([noToken.status, badEmail.status, blankName.status]).toEqual([400, 400, 400])
+			expect(turnstile.verify).not.toHaveBeenCalled()
+		})
+
+		it("allows 5 messages an hour from one address", async () => {
+			const statuses: number[] = []
+			for (let i = 0; i < 6; i++) statuses.push((await send(message)).status)
+
+			expect(statuses).toEqual([201, 201, 201, 201, 201, 429])
+			expect(await testDb().select().from(contactMessage)).toHaveLength(5)
 		})
 	})
 

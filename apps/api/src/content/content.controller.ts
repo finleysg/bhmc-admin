@@ -1,8 +1,21 @@
-import { Body, Controller, Get, Inject, Param, ParseIntPipe, Patch, Query } from "@nestjs/common"
+import {
+	Body,
+	Controller,
+	Get,
+	Inject,
+	Ip,
+	Param,
+	ParseIntPipe,
+	Patch,
+	Post,
+	Query,
+	UseGuards,
+} from "@nestjs/common"
+import { ThrottlerGuard } from "@nestjs/throttler"
 import type { ContactMessage, Page, PageContent } from "@repo/domain/types"
 
 import { Audit, type AuditContext } from "../audit"
-import { ClubAdmin } from "../auth"
+import { ClubAdmin, Public } from "../auth"
 import { parsePaging, searchTerm } from "../common"
 
 import { ContentService } from "./content.service"
@@ -49,5 +62,23 @@ export class ContactMessagesController {
 	@Get(":id")
 	get(@Param("id", ParseIntPipe) id: number): Promise<ContactMessage> {
 		return this.service.contactMessage(id)
+	}
+}
+
+/**
+ * The public contact form. Rate limited per client IP (5 an hour, set in ContentModule). The API
+ * trusts one proxy hop (main.ts),
+ * so behind CapRover's nginx the IP is the visitor's, whether the request came through
+ * public-next or straight to the API.
+ */
+@Controller("public/contact")
+@Public()
+@UseGuards(ThrottlerGuard)
+export class PublicContactController {
+	constructor(@Inject(ContentService) private readonly service: ContentService) {}
+
+	@Post()
+	async send(@Body() body: unknown, @Ip() ip: string | undefined): Promise<void> {
+		await this.service.sendContactMessage(body ?? {}, ip)
 	}
 }

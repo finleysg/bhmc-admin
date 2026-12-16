@@ -1,4 +1,5 @@
 export * from "./admin-registration-notification-email"
+export * from "./contact-message-email"
 export * from "./has-notes-notification-email"
 export * from "./match-play-email"
 export * from "./new-member-notification-email"
