@@ -1,5 +1,5 @@
 # Build stage
-FROM node:24-alpine AS builder
+FROM public.ecr.aws/docker/library/node:24-alpine AS builder
 
 RUN corepack enable && corepack prepare pnpm@10.20.0 --activate
 
@@ -46,7 +46,7 @@ FROM builder AS sourcemaps
 RUN mkdir -p /sourcemaps && find /app/apps/public-next/.next/static -name '*.map' -exec cp {} /sourcemaps/ \;
 
 # Production stage
-FROM node:24-alpine AS runner
+FROM public.ecr.aws/docker/library/node:24-alpine AS runner
 
 WORKDIR /app
 
