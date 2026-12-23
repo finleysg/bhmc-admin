@@ -6,7 +6,7 @@ import {
 	Logger,
 	NotFoundException,
 } from "@nestjs/common"
-import { parseLocalDate } from "@repo/domain/functions"
+import { clubWallClock, parseLocalDate } from "@repo/domain/functions"
 import {
 	type EventPayouts,
 	type EventPayoutTotals,
@@ -31,11 +31,21 @@ const { PENDING, CONFIRMED, POSTED, DELIVERED } = PayoutStatusChoices
 
 /** The final status of each kind of payout, and the audit operations that set and undo it. */
 const SETTLEMENT = {
-	Credit: { status: POSTED, settle: "payouts.credit.post", reverse: "payouts.credit.reverse" },
-	Cash: { status: DELIVERED, settle: "payouts.cash.deliver", reverse: "payouts.cash.reverse" },
+	Credit: {
+		status: POSTED,
+		settle: "payouts.credit.post",
+		reverse: "payouts.credit.reverse",
+		snooze: "payouts.credit.snooze",
+	},
+	Cash: {
+		status: DELIVERED,
+		settle: "payouts.cash.deliver",
+		reverse: "payouts.cash.reverse",
+		snooze: "payouts.cash.snooze",
+	},
 } as const satisfies Record<
 	PayoutMethod,
-	{ status: PayoutStatusValue; settle: string; reverse: string }
+	{ status: PayoutStatusValue; settle: string; reverse: string; snooze: string }
 >
 
 const method = z.enum(["Credit", "Cash"])
@@ -45,6 +55,8 @@ const reverseSchema = z.object({
 	reason: z.string().trim().min(5, "Give a reason for the reversal").max(500),
 })
 
+const snoozeSchema = z.object({ method, days: z.number().int().min(1).max(60) })
+
 const ORDER: PayoutStatusValue[] = [PENDING, CONFIRMED, POSTED, DELIVERED]
 const statusOf = (status: string | null): PayoutStatusValue =>
 	ORDER.find((s) => s === status) ?? PENDING
@@ -53,6 +65,8 @@ const least = (statuses: PayoutStatusValue[]): PayoutStatusValue =>
 	ORDER.find((s) => statuses.includes(s)) ?? PENDING
 const total = (rows: { amount: number }[]) =>
 	Math.round(rows.reduce((sum, r) => sum + r.amount, 0) * 100) / 100
+
+const clubToday = () => clubWallClock(new Date().toISOString()).date
 
 interface PlayerTotal extends PlayerPayout {
 	email: string
@@ -110,6 +124,7 @@ export class PayoutsService {
 	async forEvent(eventId: number): Promise<EventPayouts> {
 		const evt = await this.findEvent(eventId)
 		const rows = await this.repository.rowsForEvent(eventId)
+		const snoozes = await this.repository.snoozes(eventId, clubToday())
 		const groups: PayoutGroup[] = []
 		for (const kind of method.options) {
 			const mine = rows.filter((r) => r.method === kind)
@@ -124,6 +139,7 @@ export class PayoutsService {
 				settled: settled
 					? await this.repository.lastChange(eventId, SETTLEMENT[kind].settle)
 					: null,
+				remindOn: snoozes.find((s) => s.method === kind)?.remindOn ?? null,
 				players: byPlayer(mine).map(({ playerId, playerName, amount, status }) => ({
 					playerId,
 					playerName,
@@ -170,6 +186,7 @@ export class PayoutsService {
 				ready.map((r) => r.id),
 				status,
 			)
+			await this.repository.clearSnooze(tx, eventId, kind)
 			await this.audit.record(tx, context, {
 				operation: settle,
 				entityType: "event",
@@ -196,6 +213,33 @@ export class PayoutsService {
 		}))
 		void this.mail.sendPayoutNotification(evt.name, date, recipients).catch((error) => {
 			this.logger.error(`Payout notifications for event ${eventId} failed`, error)
+		})
+		return this.forEvent(eventId)
+	}
+
+	/** Puts off everyone's reminders about the Confirmed payouts of one method for some days. */
+	async snooze(eventId: number, body: unknown, context: AuditContext): Promise<EventPayouts> {
+		const { method: kind, days } = parseBody(snoozeSchema, body)
+		await this.findEvent(eventId)
+		const until = new Date(`${clubToday()}T00:00:00Z`)
+		until.setUTCDate(until.getUTCDate() + days)
+		const remindOn = until.toISOString().slice(0, 10)
+		await this.drizzle.db.transaction(async (tx) => {
+			const rows = await this.repository.lockRows(tx, eventId, kind)
+			if (!rows.some((r) => r.status === CONFIRMED)) {
+				throw new ConflictException(
+					`No ${kind.toLowerCase()} payouts are waiting, so there is nothing to be reminded of`,
+				)
+			}
+			await this.repository.snooze(tx, eventId, kind, remindOn, context.actorId)
+			await this.audit.record(tx, context, {
+				operation: SETTLEMENT[kind].snooze,
+				entityType: "event",
+				entityId: eventId,
+				eventId,
+				before: {},
+				after: { remindOn },
+			})
 		})
 		return this.forEvent(eventId)
 	}

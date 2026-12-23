@@ -1,5 +1,6 @@
 import {
 	type AnyMySqlColumn,
+	date,
 	datetime,
 	index,
 	int,
@@ -109,6 +110,27 @@ export const readinessDismissal = mysqlTable(
 	(table) => [
 		primaryKey({ columns: [table.id], name: "core_readinessdismissal_id" }),
 		unique("readiness_dismissal_unique").on(table.eventId, table.code, table.subject),
+	],
+)
+
+/** Reminders about an event's credit or cash payouts, put off until a date (core.PayoutSnooze). */
+export const payoutSnooze = mysqlTable(
+	"core_payoutsnooze",
+	{
+		id: int().autoincrement().notNull(),
+		eventId: int("event_id")
+			.notNull()
+			.references(() => event.id),
+		payoutType: varchar("payout_type", { length: 10 }).notNull(),
+		remindOn: date("remind_on", { mode: "string" }).notNull(),
+		snoozedById: int("snoozed_by_id")
+			.notNull()
+			.references(() => authUser.id),
+		snoozedAt: datetime("snoozed_at", { mode: "string", fsp: 6 }).notNull(),
+	},
+	(table) => [
+		primaryKey({ columns: [table.id], name: "core_payoutsnooze_id" }),
+		unique("payout_snooze_unique").on(table.eventId, table.payoutType),
 	],
 )
 

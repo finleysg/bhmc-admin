@@ -259,7 +259,8 @@ Built so far:
 - **Warnings** list what the report can't place: unmatched refunds, refunds without a Stripe refund ID (not counted), fees marked unpaid without a refund, payments that differ from their fees, and payouts that are neither credit nor cash.
 - **Payouts** (`/payouts` in the admin, `apps/api/src/payouts`), for the new Payouts role and Event Admins. Credit is marked Posted and cash Delivered, all at once per event, from Confirmed only; players are then emailed. Who and when come from the audit history (`payouts.credit.post`, `payouts.cash.deliver`), so nothing new is stored. After more results are confirmed, marking again settles only those.
 - **Settled is final.** Import Results keeps a tournament's results once any of its payouts are settled, and reports it as an error on the checklist. Only a superuser can reverse (`payouts.credit.reverse`, `payouts.cash.reverse`), with a reason.
-- **Agents:** MCP `list_payouts`, `get_event_payouts`, and `settle_event_payouts`; CLI `payouts list|show|settle`. Neither can reverse.
+- **Reminders** in the daily alert email ("Payouts to finish"): credit still Confirmed 3 days after the event was closed, and cash 7 days after, each with its own days and recipients in Settings (Event Admins when empty). Each links to the event's payouts page, sign-in required, using the API's `ADMIN_URL` (no link when unset). "Remind later" on that page puts one kind off for everyone for some days (`core_payoutsnooze`), cleared when the payouts are settled.
+- **Agents:** MCP `list_payouts`, `get_event_payouts`, `settle_event_payouts`, and `snooze_payout_reminder`; CLI `payouts list|show|settle|snooze`. Neither can reverse.
 - **Payment report:** the refunded total leaves out refunds without a Stripe refund ID, dates are in club time, and the Excel file has Fees and Refunds sheets.
 
 ### 8. Registration Repairs and Event Player Management (done)

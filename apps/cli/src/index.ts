@@ -37,7 +37,7 @@ import {
 	resultsPdf,
 } from "./closeout"
 import { documentsPost, ggRoster, ggRun, ggSyncEvent, ggTeesheet, prepStatus } from "./preparation"
-import { payoutsList, payoutsSettle, payoutsShow } from "./payouts"
+import { payoutsList, payoutsSettle, payoutsShow, payoutsSnooze } from "./payouts"
 import { CredentialStore } from "./credentials"
 import { CliError } from "./errors"
 import {
@@ -866,6 +866,15 @@ payouts
 	.option("--apply", "mark them")
 	.action((eventId: string, kind: string, options: { apply?: boolean }) =>
 		run((ctx) => payoutsSettle(ctx, eventId, kind, options))(),
+	)
+
+payouts
+	.command("snooze <eventId> <credit|cash>")
+	.description("Put off the reminder emails about an event's payouts (dry run unless --apply)")
+	.option("--days <n>", "days until reminders start again", "7")
+	.option("--apply", "put them off")
+	.action((eventId: string, kind: string, options: { days: string; apply?: boolean }) =>
+		run((ctx) => payoutsSnooze(ctx, eventId, kind, options))(),
 	)
 
 program

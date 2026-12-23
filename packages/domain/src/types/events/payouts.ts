@@ -31,6 +31,8 @@ export interface PayoutGroup extends PayoutTotal {
 	readyTotal: number
 	/** Who last marked them posted or delivered, and when (ISO); null if not marked here. */
 	settled: { by: string; at: string } | null
+	/** Reminders are off until this date (YYYY-MM-DD); null when they aren't put off. */
+	remindOn: string | null
 	players: PlayerPayout[]
 }
 

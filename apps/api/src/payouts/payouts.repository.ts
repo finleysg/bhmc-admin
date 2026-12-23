@@ -1,8 +1,8 @@
-import { and, asc, desc, eq, inArray, sql, sum } from "drizzle-orm"
+import { and, asc, desc, eq, gt, inArray, isNull, lte, or, sql, sum } from "drizzle-orm"
 import type { MySql2Database } from "drizzle-orm/mysql2"
 
 import { Inject, Injectable } from "@nestjs/common"
-import type { PayoutMethod, PayoutStatusValue } from "@repo/domain/types"
+import { type PayoutMethod, PayoutStatusChoices, type PayoutStatusValue } from "@repo/domain/types"
 
 import { fromMysqlDatetime } from "../common"
 import {
@@ -10,6 +10,7 @@ import {
 	authUser,
 	DrizzleService,
 	event,
+	payoutSnooze,
 	player,
 	toDbString,
 	tournament,
@@ -113,6 +114,66 @@ export class PayoutsRepository {
 			.update(tournamentResult)
 			.set({ payoutStatus: status, payoutDate: toDbString(new Date()) })
 			.where(inArray(tournamentResult.id, ids))
+	}
+
+	/**
+	 * Events with Confirmed payouts of a method confirmed at or before `cutoff`, leaving out those
+	 * whose reminders are put off past `today` (YYYY-MM-DD).
+	 */
+	async owedSince(method: PayoutMethod, cutoff: Date, today: string) {
+		return this.drizzle.db
+			.select({
+				eventId: event.id,
+				eventName: event.name,
+				startDate: event.startDate,
+				total: sum(tournamentResult.amount),
+			})
+			.from(tournamentResult)
+			.innerJoin(tournament, eq(tournamentResult.tournamentId, tournament.id))
+			.innerJoin(event, eq(tournament.eventId, event.id))
+			.leftJoin(
+				payoutSnooze,
+				and(eq(payoutSnooze.eventId, event.id), eq(payoutSnooze.payoutType, method)),
+			)
+			.where(
+				and(
+					eq(tournamentResult.payoutType, method),
+					eq(tournamentResult.payoutStatus, PayoutStatusChoices.CONFIRMED),
+					lte(tournamentResult.payoutDate, toDbString(cutoff)),
+					or(isNull(payoutSnooze.id), lte(payoutSnooze.remindOn, today)),
+					won,
+				),
+			)
+			.groupBy(event.id, event.name, event.startDate)
+			.orderBy(asc(event.startDate), asc(event.id))
+	}
+
+	/** Until when each method's reminders are put off, if past `today`. */
+	async snoozes(eventId: number, today: string) {
+		return this.drizzle.db
+			.select({ method: payoutSnooze.payoutType, remindOn: payoutSnooze.remindOn })
+			.from(payoutSnooze)
+			.where(and(eq(payoutSnooze.eventId, eventId), gt(payoutSnooze.remindOn, today)))
+	}
+
+	async snooze(
+		tx: MySql2Database,
+		eventId: number,
+		payoutType: PayoutMethod,
+		remindOn: string,
+		snoozedById: number,
+	): Promise<void> {
+		const values = { remindOn, snoozedById, snoozedAt: toDbString(new Date()) }
+		await tx
+			.insert(payoutSnooze)
+			.values({ eventId, payoutType, ...values })
+			.onDuplicateKeyUpdate({ set: values })
+	}
+
+	async clearSnooze(tx: MySql2Database, eventId: number, method: PayoutMethod): Promise<void> {
+		await tx
+			.delete(payoutSnooze)
+			.where(and(eq(payoutSnooze.eventId, eventId), eq(payoutSnooze.payoutType, method)))
 	}
 
 	/** Who last made an audited change of this kind to the event, and when. */

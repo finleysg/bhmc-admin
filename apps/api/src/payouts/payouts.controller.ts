@@ -33,6 +33,16 @@ export class PayoutsController {
 		return this.service.settle(eventId, body, audit)
 	}
 
+	/** Puts off everyone's reminders: `{ method, days }`. */
+	@Post("events/:eventId/payouts/snooze")
+	async snooze(
+		@Param("eventId", ParseIntPipe) eventId: number,
+		@Body() body: unknown,
+		@Audit() audit: AuditContext,
+	): Promise<EventPayouts> {
+		return this.service.snooze(eventId, body, audit)
+	}
+
 	/** Undoes settling, for a mistake: `{ method, reason }`. */
 	@Post("events/:eventId/payouts/reverse")
 	@Superuser()

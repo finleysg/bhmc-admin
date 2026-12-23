@@ -3,6 +3,7 @@ import * as Joi from "joi"
 export const mailValidationSchema = Joi.object({
 	MAIL_FROM: Joi.string().required(),
 	WEBSITE_URL: Joi.string().uri().required(),
+	ADMIN_URL: Joi.string().uri().optional(),
 	ADMIN_NOTIFICATION_EMAIL: Joi.string().email().optional(),
 	NODE_ENV: Joi.string().valid("development", "production", "test").default("development"),
 	// Dev-only (SMTP for mailpit)

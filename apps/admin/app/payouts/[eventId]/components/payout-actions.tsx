@@ -16,11 +16,18 @@ import {
 	DialogTitle,
 } from "@/components/shadcn/dialog"
 import { Label } from "@/components/shadcn/label"
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/shadcn/select"
 import { Textarea } from "@/components/shadcn/textarea"
 import { useAuth } from "@/lib/auth-context"
 import type { FormState } from "@/lib/form-state"
 
-import { reversePayouts, settlePayouts } from "../actions"
+import { reversePayouts, settlePayouts, snoozePayouts } from "../actions"
 
 /** A dialog whose action runs once at a time and closes when it is done. */
 function useDialogAction(action: () => Promise<FormState>) {
@@ -71,6 +78,57 @@ export function SettleButton({ eventId, group }: { eventId: number; group: Payou
 						</Button>
 						<Button disabled={isPending} onClick={run}>
 							{isPending ? "Saving..." : label}
+						</Button>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
+		</>
+	)
+}
+
+const SNOOZE_DAYS = [1, 3, 7, 14, 30]
+
+/** "Not yet": puts off the reminder emails for everyone who gets them. */
+export function SnoozeButton({ eventId, method }: { eventId: number; method: PayoutMethod }) {
+	const [days, setDays] = useState("7")
+	const { open, setOpen, isPending, run } = useDialogAction(() =>
+		snoozePayouts(eventId, method, Number(days)),
+	)
+	return (
+		<>
+			<Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+				Remind later
+			</Button>
+			<Dialog open={open} onOpenChange={setOpen}>
+				<DialogContent>
+					<DialogHeader>
+						<DialogTitle>Remind later about the {method.toLowerCase()} payouts?</DialogTitle>
+						<DialogDescription>
+							Reminder emails stop for everyone who gets them, then start again if these payouts
+							still aren&apos;t marked.
+						</DialogDescription>
+					</DialogHeader>
+					<div className="space-y-2">
+						<Label htmlFor="snooze-days">Remind in</Label>
+						<Select value={days} onValueChange={setDays}>
+							<SelectTrigger id="snooze-days" className="w-32">
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								{SNOOZE_DAYS.map((d) => (
+									<SelectItem key={d} value={String(d)}>
+										{d} day{d === 1 ? "" : "s"}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					</div>
+					<DialogFooter>
+						<Button variant="outline" onClick={() => setOpen(false)}>
+							Cancel
+						</Button>
+						<Button disabled={isPending} onClick={run}>
+							{isPending ? "Saving..." : "Remind later"}
 						</Button>
 					</DialogFooter>
 				</DialogContent>

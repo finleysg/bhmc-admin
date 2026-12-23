@@ -54,6 +54,10 @@ describe("/settings", () => {
 				value: [],
 				defaultValue: [],
 			}),
+			expect.objectContaining({ key: "payouts.creditAlertDays", value: 3 }),
+			expect.objectContaining({ key: "payouts.creditAlertRecipients", value: [] }),
+			expect.objectContaining({ key: "payouts.cashAlertDays", value: 7 }),
+			expect.objectContaining({ key: "payouts.cashAlertRecipients", value: [] }),
 		])
 	})
 

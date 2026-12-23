@@ -2,7 +2,15 @@ import { eq } from "drizzle-orm"
 
 import type { EventPayouts, EventPayoutTotals } from "@repo/domain/types"
 
-import { adminAuditEntry, round, tournament, tournamentResult } from "../../src/database"
+import {
+	adminAuditEntry,
+	adminSetting,
+	payoutSnooze,
+	round,
+	tournament,
+	tournamentResult,
+} from "../../src/database"
+import { OwedPayoutsAlertSource } from "../../src/payouts"
 import { EventsService } from "../../src/events"
 import { createTestApp, TestApp } from "./support/app"
 import { closeTestDb, resetDb, testDb } from "./support/db"
@@ -149,6 +157,86 @@ describe("event payouts", () => {
 		expect(await statuses(skinsId)).toEqual(["Delivered"])
 		await events.deleteTournamentResults(creditId)
 		expect(await statuses(creditId)).toEqual([])
+	})
+
+	describe("reminders", () => {
+		const DAY = 86_400_000
+		const closed = (daysAgo: number) =>
+			testDb()
+				.update(tournamentResult)
+				.set({
+					payoutDate: new Date(Date.now() - daysAgo * DAY)
+						.toISOString()
+						.slice(0, 19)
+						.replace("T", " "),
+				})
+		const reminders = async (daysFromNow = 0) =>
+			(
+				await t.app.get(OwedPayoutsAlertSource).findings(new Date(Date.now() + daysFromNow * DAY))
+			).map((f) => f.title)
+		const snooze = (method: string, days: number) =>
+			t.http(clerk).post(`/events/${eventId}/payouts/snooze`).send({ method, days })
+
+		it("waits each kind's days, then links Event Admins to the event's payouts", async () => {
+			await closed(1)
+			expect(await reminders()).toEqual([])
+
+			await closed(4) // credit waits 3 days, cash 7
+			const findings = await t.app.get(OwedPayoutsAlertSource).findings(new Date())
+			expect(findings).toEqual([
+				expect.objectContaining({
+					title: expect.stringContaining("$55.00 of pro shop credit") as string,
+					link: `https://admin.test/payouts/${eventId}`,
+					recipients: [{ role: "event-admin" }],
+				}),
+			])
+
+			await closed(8)
+			expect(await reminders()).toHaveLength(2)
+		})
+
+		it("sends each kind to its own recipients", async () => {
+			await closed(8)
+			await testDb()
+				.insert(adminSetting)
+				.values({
+					key: "payouts.cashAlertRecipients",
+					value: ["treasurer@example.com"],
+					updatedAt: "2026-12-01 00:00:00",
+					updatedById: superuser.id,
+				})
+			const findings = await t.app.get(OwedPayoutsAlertSource).findings(new Date())
+			expect(findings.map((f) => f.recipients)).toEqual([
+				[{ role: "event-admin" }],
+				[{ email: "treasurer@example.com" }],
+			])
+		})
+
+		it("puts off one kind until the day chosen, audited", async () => {
+			await closed(8)
+			const res = await snooze("Cash", 5).expect(201)
+			const cash = (res.body as EventPayouts).groups.find((g) => g.method === "Cash")
+			expect(cash?.remindOn).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+
+			expect(await reminders()).toEqual([expect.stringContaining("credit")])
+			expect(await reminders(4)).toHaveLength(1)
+			expect(await reminders(5)).toHaveLength(2)
+
+			await snooze("Cash", 1).expect(201) // changing it replaces it
+			expect(await testDb().select().from(payoutSnooze)).toHaveLength(1)
+			expect(await testDb().select().from(adminAuditEntry)).toHaveLength(2)
+			await snooze("Cash", 0).expect(400)
+		})
+
+		it("stops once settled, and forgets the snooze", async () => {
+			await closed(8)
+			await snooze("Cash", 30).expect(201)
+			await settle("Cash").expect(201)
+			await settle("Credit").expect(201)
+			expect(await reminders()).toEqual([])
+			expect(await testDb().select().from(payoutSnooze)).toEqual([])
+			await snooze("Cash", 5).expect(409)
+		})
 	})
 
 	it("reverses for a superuser with a reason, audited, and no one else", async () => {

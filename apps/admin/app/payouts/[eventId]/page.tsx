@@ -10,7 +10,7 @@ import { apiGet } from "@/lib/server-api"
 
 import { PayoutStatus } from "../components/payout-status"
 
-import { ReverseButton, SettleButton } from "./components/payout-actions"
+import { ReverseButton, SettleButton, SnoozeButton } from "./components/payout-actions"
 
 const TITLE = { Credit: "Pro shop credit", Cash: "Cash (skins)" }
 
@@ -50,13 +50,28 @@ export default async function EventPayoutsPage({
 								Last marked by {group.settled.by}, {formatClubDateTime(group.settled.at)}
 							</p>
 						)}
+						{group.remindOn && (
+							<p className="text-sm text-muted-foreground">
+								Reminder emails are off until{" "}
+								{parseLocalDate(group.remindOn).toLocaleDateString("en-US", {
+									month: "short",
+									day: "numeric",
+								})}
+								.
+							</p>
+						)}
 						{group.status === "Pending" && (
 							<p className="text-sm text-muted-foreground">
 								The results aren&apos;t final. An Event Admin closes the event first.
 							</p>
 						)}
 						<div className="flex flex-wrap gap-2">
-							{group.status === "Confirmed" && <SettleButton eventId={eventId} group={group} />}
+							{group.status === "Confirmed" && (
+								<>
+									<SettleButton eventId={eventId} group={group} />
+									<SnoozeButton eventId={eventId} method={group.method} />
+								</>
+							)}
 							{group.players.some((p) => p.status === "Posted" || p.status === "Delivered") && (
 								<ReverseButton eventId={eventId} method={group.method} />
 							)}

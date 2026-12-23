@@ -3,6 +3,7 @@ import { Module } from "@nestjs/common"
 import { CloseoutModule, UnclosedAlertSource } from "../closeout"
 import { DatabaseModule } from "../database/database.module"
 import { MailModule } from "../mail/mail.module"
+import { OwedPayoutsAlertSource, PayoutsModule } from "../payouts"
 import { PlayAlertSource, ReadinessAlertSource, ReadinessModule } from "../readiness"
 
 import { AlertRecipientsRepository } from "./alert-recipients.repository"
@@ -12,7 +13,7 @@ import { AlertsService } from "./alerts.service"
 import { ALERT_SOURCES, type AlertSource } from "./alerts.types"
 
 @Module({
-	imports: [DatabaseModule, MailModule, ReadinessModule, CloseoutModule],
+	imports: [DatabaseModule, MailModule, ReadinessModule, CloseoutModule, PayoutsModule],
 	controllers: [AlertsController],
 	providers: [
 		AlertRecipientsRepository,
@@ -25,8 +26,9 @@ import { ALERT_SOURCES, type AlertSource } from "./alerts.types"
 				readiness: ReadinessAlertSource,
 				play: PlayAlertSource,
 				unclosed: UnclosedAlertSource,
-			): AlertSource[] => [readiness, play, unclosed],
-			inject: [ReadinessAlertSource, PlayAlertSource, UnclosedAlertSource],
+				owed: OwedPayoutsAlertSource,
+			): AlertSource[] => [readiness, play, unclosed, owed],
+			inject: [ReadinessAlertSource, PlayAlertSource, UnclosedAlertSource, OwedPayoutsAlertSource],
 		},
 	],
 	exports: [AlertsService],

@@ -177,6 +177,29 @@ class ReadinessDismissal(models.Model):
         return f"{self.event_id} {self.code} {self.subject}"
 
 
+class PayoutSnooze(models.Model):
+    """
+    Reminders about an event's unsettled credit or cash payouts, put off until a date for
+    everyone who gets them. Written by the NestJS API, and removed when the payouts are settled.
+    """
+
+    event = models.ForeignKey(verbose_name="Event", to=Event, on_delete=CASCADE)
+    payout_type = models.CharField(verbose_name="Payout type", max_length=10)
+    remind_on = models.DateField(verbose_name="Remind on")
+    snoozed_by = models.ForeignKey(
+        verbose_name="Snoozed by", to=settings.AUTH_USER_MODEL, on_delete=DO_NOTHING
+    )
+    snoozed_at = models.DateTimeField(verbose_name="Snoozed at")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["event", "payout_type"], name="payout_snooze_unique")
+        ]
+
+    def __str__(self):
+        return f"{self.event_id} {self.payout_type} until {self.remind_on}"
+
+
 class OAuthClient(models.Model):
     """
     An OAuth client (an MCP client such as claude.ai or Claude Code) registered with the

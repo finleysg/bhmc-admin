@@ -19,6 +19,18 @@ export async function settlePayouts(eventId: number, method: PayoutMethod): Prom
 	}
 }
 
+/** Puts off everyone's reminder emails about these payouts. */
+export async function snoozePayouts(
+	eventId: number,
+	method: PayoutMethod,
+	days: number,
+): Promise<FormState> {
+	const result = await apiRequest(`/events/${eventId}/payouts/snooze`, "POST", { method, days })
+	revalidatePath("/payouts", "layout")
+	if (!result.ok) return { status: "error", message: result.message }
+	return { status: "success", message: `Reminders are off for ${days} day${days === 1 ? "" : "s"}` }
+}
+
 /** Returns settled payouts to Confirmed (superusers only). */
 export async function reversePayouts(
 	eventId: number,

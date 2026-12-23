@@ -18,5 +18,6 @@ process.env.STRIPE_SECRET_KEY = "sk_test_fake"
 process.env.STRIPE_WEBHOOK_SECRET = "whsec_test_fake"
 process.env.GOLF_GENIUS_API_KEY = "fake_api_key"
 process.env.PUBLIC_API_URL = "https://api.test"
+process.env.ADMIN_URL = "https://admin.test"
 process.env.OAUTH_SECRET = "integration-oauth-secret"
 delete process.env.POSTHOG_KEY

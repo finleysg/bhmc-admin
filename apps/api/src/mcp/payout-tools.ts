@@ -51,5 +51,32 @@ export function payoutTools(payouts: PayoutsService): McpTool[] {
 				}
 			},
 		}),
+
+		tool({
+			name: "snooze_payout_reminder",
+			title: "Put off a payout reminder",
+			description:
+				"Puts off the daily reminder emails about an event's credit or cash payouts for a number of days, for everyone who gets them. The payouts stay Confirmed." +
+				APPLY_NOTE,
+			roles: ["payouts", "event-admin"],
+			annotations: WRITE,
+			inputSchema: z.object({
+				eventId: id,
+				method: z.enum(["Credit", "Cash"]),
+				days: z.number().int().min(1).max(60),
+				apply,
+			}),
+			run: async ({ eventId, method, days, apply }, ctx) => {
+				if (apply) return payouts.snooze(eventId, { method, days }, ctx.audit)
+				const { groups } = await payouts.forEvent(eventId)
+				const group = groups.find((g) => g.method === method)
+				return {
+					dryRun: true,
+					wouldPutOffDays: days,
+					owed: group?.readyTotal ?? 0,
+					remindersOffUntil: group?.remindOn ?? null,
+				}
+			},
+		}),
 	]
 }

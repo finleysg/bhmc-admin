@@ -4,11 +4,15 @@ import userEvent from "@testing-library/user-event"
 import type { PayoutGroup } from "@repo/domain/types"
 
 import { useAuth } from "../../../../lib/auth-context"
-import { reversePayouts, settlePayouts } from "../actions"
-import { ReverseButton, SettleButton } from "../components/payout-actions"
+import { reversePayouts, settlePayouts, snoozePayouts } from "../actions"
+import { ReverseButton, SettleButton, SnoozeButton } from "../components/payout-actions"
 
 jest.mock("../../../../lib/auth-context", () => ({ useAuth: jest.fn() }))
-jest.mock("../actions", () => ({ settlePayouts: jest.fn(), reversePayouts: jest.fn() }))
+jest.mock("../actions", () => ({
+	settlePayouts: jest.fn(),
+	reversePayouts: jest.fn(),
+	snoozePayouts: jest.fn(),
+}))
 
 const asUser = (isSuperuser: boolean) =>
 	jest.mocked(useAuth).mockReturnValue({ user: { isSuperuser } } as ReturnType<typeof useAuth>)
@@ -19,6 +23,7 @@ const group: PayoutGroup = {
 	total: 30,
 	readyTotal: 20,
 	settled: null,
+	remindOn: null,
 	players: [
 		{ playerId: 1, playerName: "A", amount: 20, status: "Confirmed" },
 		{ playerId: 2, playerName: "B", amount: 10, status: "Posted" },
@@ -38,6 +43,14 @@ describe("payout actions", () => {
 
 		await userEvent.click(screen.getByRole("button", { name: "Mark posted" }))
 		expect(settlePayouts).toHaveBeenCalledWith(7, "Credit")
+	})
+
+	it("puts reminders off for a week unless told otherwise", async () => {
+		jest.mocked(snoozePayouts).mockResolvedValue({ status: "success", message: "Done" })
+		render(<SnoozeButton eventId={7} method="Cash" />)
+		await userEvent.click(screen.getByRole("button", { name: "Remind later" }))
+		await userEvent.click(screen.getByRole("button", { name: "Remind later" }))
+		expect(snoozePayouts).toHaveBeenCalledWith(7, "Cash", 7)
 	})
 
 	it("offers Reverse to superusers only, and needs a reason", async () => {

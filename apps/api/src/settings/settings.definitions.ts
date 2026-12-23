@@ -63,6 +63,40 @@ export const SETTING_DEFINITIONS = {
 		type: "emails",
 		default: [],
 	},
+	"payouts.creditAlertDays": {
+		label: "Credit not posted reminder",
+		description:
+			"How many days after an event is closed to start emailing about pro shop credit that hasn't been marked posted.",
+		type: "integer",
+		min: 1,
+		max: 60,
+		unit: "days",
+		default: 3,
+	},
+	"payouts.creditAlertRecipients": {
+		label: "Credit not posted reminder recipients",
+		description:
+			"Email addresses, one per line, that get the credit reminder (the pro shop liaison). They need the Payouts role to mark it posted. When empty, it goes to Event Admins.",
+		type: "emails",
+		default: [],
+	},
+	"payouts.cashAlertDays": {
+		label: "Cash not delivered reminder",
+		description:
+			"How many days after an event is closed to start emailing about skins cash that hasn't been marked delivered.",
+		type: "integer",
+		min: 1,
+		max: 60,
+		unit: "days",
+		default: 7,
+	},
+	"payouts.cashAlertRecipients": {
+		label: "Cash not delivered reminder recipients",
+		description:
+			"Email addresses, one per line, that get the cash reminder (the treasurer). They need the Payouts role to mark it delivered. When empty, it goes to Event Admins.",
+		type: "emails",
+		default: [],
+	},
 } as const satisfies Record<string, SettingDefinition>
 
 export type SettingKey = keyof typeof SETTING_DEFINITIONS
