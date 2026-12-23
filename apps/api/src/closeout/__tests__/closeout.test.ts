@@ -2,6 +2,7 @@ import {
 	closeoutApplies,
 	closeoutSteps,
 	isScrambleOrShamble,
+	skinsWarning,
 	type CloseoutSnapshot,
 } from "../closeout"
 
@@ -25,6 +26,7 @@ function played(overrides: Partial<CloseoutSnapshot> = {}): CloseoutSnapshot {
 		runs: {},
 		failures: {},
 		pendingPayouts: 0,
+		skins: { paidOut: 0, collected: 0 },
 		resultsPostedAt: null,
 		resultsPdf: false,
 		...overrides,
@@ -43,6 +45,36 @@ describe("isScrambleOrShamble", () => {
 		expect(isScrambleOrShamble("3 of 5 Shamble")).toBe(true)
 		expect(isScrambleOrShamble("3 Ball Fivesome")).toBe(false)
 		expect(isScrambleOrShamble("Individual LG/LN")).toBe(false)
+	})
+})
+
+describe("skinsWarning", () => {
+	const check = (eventType: string, paidOut: number, collected: number) =>
+		skinsWarning({ event: { ...played().event, eventType }, skins: { paidOut, collected } })
+
+	it("flags a weeknight paying out more than it collected, past rounding", () => {
+		expect(check("N", 2182, 1110)).toContain("$2,182.00, but players paid $1,110.00")
+		expect(check("N", 1926, 1920)).toBeNull()
+		expect(check("N", 1174, 1220)).toBeNull()
+	})
+
+	it("allows other events for unrecorded cash, but not double", () => {
+		expect(check("W", 998, 660)).toBeNull()
+		expect(check("W", 2000, 1000)).toContain("collected in cash")
+	})
+
+	it("flags payouts with no fees recorded, and nothing when there are no skins", () => {
+		expect(check("O", 268, 0)).toContain("no skins fees are recorded")
+		expect(check("N", 0, 0)).toBeNull()
+	})
+
+	it("is on the import results and close steps", () => {
+		const s = played({ skins: { paidOut: 2182, collected: 1110 } })
+		expect(
+			closeoutSteps(s)
+				.filter((x) => x.warnings.length > 0)
+				.map((x) => x.key),
+		).toEqual(["import-results", "close"])
 	})
 })
 

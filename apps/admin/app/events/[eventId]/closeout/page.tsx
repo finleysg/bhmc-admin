@@ -91,12 +91,24 @@ export default async function CloseoutPage({ params }: { params: Promise<{ event
 					</div>
 				)
 			case "close":
-				return <CloseEventButton eventId={eventId} again={again} />
+				return <CloseEventButton eventId={eventId} again={again} warnings={step.warnings} />
 		}
 	}
 
+	const warnings = [...new Set(closeout.steps.flatMap((s) => s.warnings))]
+
 	return (
 		<div className="mx-auto max-w-3xl space-y-4 md:py-8">
+			{warnings.map((warning) => (
+				<div
+					key={warning}
+					role="alert"
+					className="rounded-md border-2 border-destructive bg-destructive/10 p-4 text-destructive"
+				>
+					<p className="text-lg font-bold">Stop: the skins money doesn&apos;t add up</p>
+					<p>{warning}</p>
+				</div>
+			))}
 			<Card>
 				<CardHeader>
 					<CardTitle className="flex items-center gap-2">

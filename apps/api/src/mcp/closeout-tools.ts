@@ -34,7 +34,7 @@ export function closeoutTools({
 			name: "get_event_closeout",
 			title: "Event closeout",
 			description:
-				"Closeout for one event: the imports that apply to it (scores and low scores for weeknights other than scrambles and shambles, points when it has a points tournament, results and champions always), then closing it. Each step has its state (done, stale meaning import it again, or todo), when it last completed, the errors its last run recorded, and any failure since. Also whether the event is closed and how many results are pending (imported, not yet confirmed by closing).",
+				"Closeout for one event: the imports that apply to it (scores and low scores for weeknights other than scrambles and shambles, points when it has a points tournament, results and champions always), then closing it. Each step has its state (done, stale meaning import it again, or todo), when it last completed, the errors its last run recorded, any failure since, and warnings: money that looks wrong, such as skins paying out far more than the fees collected. Always tell the user about warnings. Also whether the event is closed and how many results are pending (imported, not yet confirmed by closing).",
 			roles: ["event-admin"],
 			annotations: READ,
 			inputSchema: z.object({ eventId: id }),
@@ -45,7 +45,7 @@ export function closeoutTools({
 			name: "import_golf_genius_results",
 			title: "Import results from Golf Genius",
 			description:
-				"Runs one closeout import for an event. scores, points, and results read Golf Genius and run as background jobs: applying returns a run id; follow it with get_golf_genius_run until its status is complete or error. low-scores (the season's new low scores on each course, from the imported scores) and champions (each tournament's winners, replacing the event's champions) run at once and return what they did. Import again whenever results change in Golf Genius; low scores need scores first, and champions need results first." +
+				"Runs one closeout import for an event. scores, points, and results read Golf Genius and run as background jobs: applying returns a run id; follow it with get_golf_genius_run until its status is complete or error. low-scores (the season's new low scores on each course, from the imported scores) and champions (each tournament's winners, replacing the event's champions) run at once and return what they did. Import again whenever results change in Golf Genius; low scores need scores first, and champions need results first. After results finish, call get_event_closeout and tell the user about any warnings before doing anything else." +
 				APPLY_NOTE,
 			roles: ["event-admin"],
 			annotations: WRITE,
@@ -78,7 +78,7 @@ export function closeoutTools({
 			name: "close_event",
 			title: "Close an event",
 			description:
-				"Closes an event after the challenge period: its results become final and its pending payouts are confirmed, ready to be posted or delivered. Payouts already confirmed or paid are left alone. If results are imported again later, close it again to confirm the new ones. The dry run says how many results would be confirmed." +
+				"Closes an event after the challenge period: its results become final and its pending payouts are confirmed, ready to be posted or delivered. Payouts already confirmed or paid are left alone. If results are imported again later, close it again to confirm the new ones. The dry run says how many results would be confirmed, with any warnings; don't close an event with warnings until the user has seen them." +
 				APPLY_NOTE,
 			roles: ["event-admin"],
 			annotations: WRITE,
@@ -86,7 +86,12 @@ export function closeoutTools({
 			run: async ({ eventId, apply }, ctx) => {
 				if (apply) return closeout.close(eventId, ctx.audit)
 				const state = await closeout.forEvent(eventId)
-				return { dryRun: true, closed: state.closed, wouldConfirm: state.pendingPayouts }
+				return {
+					dryRun: true,
+					closed: state.closed,
+					wouldConfirm: state.pendingPayouts,
+					warnings: state.steps.find((s) => s.key === "close")?.warnings ?? [],
+				}
 			},
 		}),
 

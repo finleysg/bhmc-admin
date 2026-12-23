@@ -19,7 +19,7 @@ const closeout = {
 	steps: [
 		{ key: "import-results", title: "Import Results", state: "todo" },
 		{ key: "import-champions", title: "Import Champions", state: "todo" },
-		{ key: "close", title: "Close Event", state: "todo" },
+		{ key: "close", title: "Close Event", state: "todo", warnings: ["Skins pay out $20"] },
 	],
 }
 
@@ -81,6 +81,7 @@ describe("closeout commands", () => {
 			dryRun: true,
 			closed: false,
 			wouldConfirm: 12,
+			warnings: ["Skins pay out $20"],
 		})
 		await closeEvent(ctx, "721", { apply: true })
 

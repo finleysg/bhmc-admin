@@ -529,6 +529,7 @@ describe("McpTools", () => {
 				dryRun: true,
 				closed: false,
 				wouldConfirm: 12,
+				warnings: [],
 			})
 			expect(closeout.close).not.toHaveBeenCalled()
 

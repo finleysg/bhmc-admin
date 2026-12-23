@@ -56,8 +56,14 @@ export async function ggImport(
 	if (name === "low-scores" || name === "champions") {
 		return ctx.api.request("POST", `/golfgenius/events/${id}/import-${name}`)
 	}
-	return startJob(ctx, id, `import-${name}`, undefined, options.wait)
+	const run = await startJob(ctx, id, `import-${name}`, undefined, options.wait)
+	if (name !== "results" || !options.wait) return run
+	return { ...run, warnings: closeWarnings(await closeoutStatus(ctx, eventId)) }
 }
+
+/** Money that looks wrong, to check before closing the event. */
+const closeWarnings = (state: EventCloseout) =>
+	state.steps.find((s) => s.key === "close")?.warnings ?? []
 
 /** Closes the event: results final, pending payouts confirmed. The dry run says how many. */
 export async function closeEvent(
@@ -68,7 +74,12 @@ export async function closeEvent(
 	const id = eventIdOf(eventId)
 	if (options.apply) return ctx.api.request<EventCloseout>("POST", `/events/${id}/close`)
 	const state = await ctx.api.get<EventCloseout>(`/events/${id}/closeout`)
-	return { dryRun: true, closed: state.closed, wouldConfirm: state.pendingPayouts }
+	return {
+		dryRun: true,
+		closed: state.closed,
+		wouldConfirm: state.pendingPayouts,
+		warnings: closeWarnings(state),
+	}
 }
 
 /** The event's imported results, a section per tournament, as on the admin's results report. */

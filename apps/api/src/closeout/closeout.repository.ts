@@ -1,12 +1,13 @@
-import { and, asc, count, eq, inArray, isNull, lte, sql, type SQL } from "drizzle-orm"
+import { and, asc, count, eq, inArray, isNull, like, lte, sql, sum, type SQL } from "drizzle-orm"
 import type { MySql2Database } from "drizzle-orm/mysql2"
 
 import { Inject, Injectable, NotFoundException } from "@nestjs/common"
-import type {
-	ChampionView,
-	DocumentTypeCode,
-	IntegrationActionName,
-	LowScoreView,
+import {
+	type ChampionView,
+	type DocumentTypeCode,
+	type IntegrationActionName,
+	type LowScoreView,
+	TournamentFormatChoices,
 } from "@repo/domain/types"
 
 import { fromMysqlDatetime } from "../common"
@@ -18,12 +19,16 @@ import {
 	DrizzleService,
 	event,
 	eventCourses,
+	eventFee,
+	feeType,
 	integrationLog,
 	libraryFile,
 	libraryFileVersion,
 	libraryPublication,
 	lowScore,
+	payment,
 	player,
+	registrationFee,
 	toDbString,
 	tournament,
 	tournamentResult,
@@ -129,7 +134,40 @@ export class CloseoutRepository {
 			runs,
 			failures,
 			pendingPayouts: pending,
+			skins: await this.skinsMoney(eventId),
 		}
+	}
+
+	/** What the event's skins tournaments pay out, and the skins fees players paid for it. */
+	private async skinsMoney(eventId: number): Promise<CloseoutSnapshot["skins"]> {
+		const db = this.drizzle.db
+		const [[out], [collected]] = await Promise.all([
+			db
+				.select({ total: sum(tournamentResult.amount) })
+				.from(tournamentResult)
+				.innerJoin(tournament, eq(tournamentResult.tournamentId, tournament.id))
+				.where(
+					and(
+						eq(tournament.eventId, eventId),
+						eq(tournament.format, TournamentFormatChoices.SKINS),
+					),
+				),
+			db
+				.select({ total: sum(registrationFee.amount) })
+				.from(registrationFee)
+				.innerJoin(payment, eq(registrationFee.paymentId, payment.id))
+				.innerJoin(eventFee, eq(registrationFee.eventFeeId, eventFee.id))
+				.innerJoin(feeType, eq(eventFee.feeTypeId, feeType.id))
+				.where(
+					and(
+						eq(eventFee.eventId, eventId),
+						eq(payment.confirmed, 1),
+						eq(registrationFee.isPaid, 1),
+						like(feeType.name, "%skin%"),
+					),
+				),
+		])
+		return { paidOut: Number(out?.total ?? 0), collected: Number(collected?.total ?? 0) }
 	}
 
 	/** Events whose results were last imported (finished) at or before `cutoff`. */

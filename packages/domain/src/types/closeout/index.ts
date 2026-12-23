@@ -21,6 +21,8 @@ export interface CloseoutStep {
 	detail: string
 	/** The errors the last completed run recorded (tournaments or players it couldn't import). */
 	errors: string[]
+	/** Something is probably wrong with the event's money: stop and check before going on. */
+	warnings: string[]
 	/** When the latest run failed after the last one that completed (ISO), and why. */
 	failed: { at: string; message: string } | null
 }

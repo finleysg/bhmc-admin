@@ -10,16 +10,18 @@ import {
 	adminSetting,
 	champion,
 	course,
+	feeType,
 	integrationLog,
 	libraryPublication,
 	lowScore,
+	registrationFee,
 	round,
 	tournament,
 	tournamentResult,
 } from "../../src/database"
 import { createTestApp, TestApp } from "./support/app"
 import { closeTestDb, resetDb, testDb } from "./support/db"
-import { createEvent, createUser, TestUser } from "./support/factories"
+import { createEvent, createRegistration, createUser, payFee, TestUser } from "./support/factories"
 
 describe("results and closeout", () => {
 	let t: TestApp
@@ -144,6 +146,27 @@ describe("results and closeout", () => {
 		const steps = (res.body as EventCloseout).steps
 		expect(steps.find((s) => s.key === "import-results")?.doneAt).toBe("2026-06-11T02:10:00.000Z")
 		expect(steps.find((s) => s.key === "import-champions")?.state).toBe("stale")
+	})
+
+	it("warns when skins pay out more than the skins fees collected", async () => {
+		const { evt, tournamentId } = await playedWeeknight()
+		const pat = await createUser()
+		await result(tournamentId, pat, "Pending")
+		await testDb()
+			.update(tournament)
+			.set({ format: "skins" })
+			.where(eq(tournament.id, tournamentId))
+		await testDb().update(feeType).set({ name: "Skins" })
+		const { slotIds } = await createRegistration(evt.id, [pat])
+		await payFee(evt.id, pat, slotIds[0], { amount: "5.00" })
+		const warnings = async () => {
+			const res = await t.http(admin).get(`/events/${evt.id}/closeout`).expect(200)
+			return (res.body as EventCloseout).steps.find((s) => s.key === "import-results")?.warnings
+		}
+
+		expect(await warnings()).toEqual([expect.stringContaining("$10.00, but players paid $5.00")])
+		await testDb().update(registrationFee).set({ amount: "10.00" })
+		expect(await warnings()).toEqual([])
 	})
 
 	it("leaves out scores and low scores for a scramble", async () => {

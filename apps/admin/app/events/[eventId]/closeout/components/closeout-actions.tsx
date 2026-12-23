@@ -47,7 +47,15 @@ export function ActionButton({
 }
 
 /** Close Event, after confirming: the event's results become final and its payouts confirmed. */
-export function CloseEventButton({ eventId, again }: { eventId: number; again: boolean }) {
+export function CloseEventButton({
+	eventId,
+	again,
+	warnings,
+}: {
+	eventId: number
+	again: boolean
+	warnings: string[]
+}) {
 	const [open, setOpen] = useState(false)
 	const [isPending, startTransition] = useTransition()
 
@@ -74,12 +82,20 @@ export function CloseEventButton({ eventId, again }: { eventId: number; again: b
 							paid are left as they are.
 						</DialogDescription>
 					</DialogHeader>
+					{warnings.map((warning) => (
+						<p
+							key={warning}
+							className="rounded-md border-2 border-destructive p-3 text-sm font-medium text-destructive"
+						>
+							{warning}
+						</p>
+					))}
 					<DialogFooter>
 						<Button variant="outline" onClick={() => setOpen(false)}>
 							Cancel
 						</Button>
 						<Button disabled={isPending} onClick={close}>
-							{isPending ? "Closing..." : "Close Event"}
+							{isPending ? "Closing..." : warnings.length ? "Close anyway" : "Close Event"}
 						</Button>
 					</DialogFooter>
 				</DialogContent>

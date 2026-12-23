@@ -37,6 +37,7 @@ const step = (key: CloseoutStep["key"], overrides: Partial<CloseoutStep> = {}): 
 	doneAt: null,
 	detail: `${key} detail`,
 	errors: [],
+	warnings: [],
 	failed: null,
 	...overrides,
 })
@@ -106,6 +107,14 @@ describe("CloseoutPage", () => {
 		expect(screen.getByText("2 errors in the last run")).toBeInTheDocument()
 		expect(screen.getByText("Net LG/LN - East: no purse")).toBeInTheDocument()
 		expect(screen.getByText("Gross LG/LN - West: timeout")).toBeInTheDocument()
+	})
+
+	it("shows a warning once, however many steps carry it", async () => {
+		const warnings = ["Skins pay out $2,182.00, but players paid $1,110.00"]
+		await renderPage({
+			steps: [step("import-results", { warnings }), step("close", { warnings })],
+		})
+		expect(screen.getByRole("alert")).toHaveTextContent("Skins pay out $2,182.00")
 	})
 
 	it("offers a preview of the results PDF and posting it", async () => {
