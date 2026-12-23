@@ -9,8 +9,7 @@ import {
 	EventResultsReport,
 	EventResultsReportRow,
 	EventResultsSection,
-	FeeTypeSum,
-	FinanceReportSummary,
+	FinanceReport,
 	Hole,
 	MembershipReportRow,
 	NotesReportRow,
@@ -45,6 +44,7 @@ import {
 } from "../database"
 import { EventsService } from "../events"
 import { EventRosterService } from "../registration"
+import { isStripeRefundId } from "../registration/inspector/stripe-check"
 import {
 	addDataRows,
 	addFixedColumns,
@@ -53,6 +53,9 @@ import {
 	generateBuffer,
 	styleHeaderRow,
 } from "./excel.utils"
+import { buildFinanceReport } from "./finance-report"
+
+const CURRENCY_FORMAT = "$#,##0.00"
 
 interface MembershipReport {
 	season: number
@@ -165,19 +168,22 @@ export class ReportsService {
 				const refunds: PaymentReportRefund[] = refundRows.map((r) => ({
 					refundCode: r.refundCode,
 					refundAmount: parseFloat(r.refundAmount.toString()),
-					refundDate: r.refundDate || "",
+					refundDate: r.refundDate ? toLocalDatetime(r.refundDate) : "",
 					confirmed: r.confirmed === 1,
 					issuedBy: `${r.issuerFirstName} ${r.issuerLastName}`,
 				}))
 
-				const amountRefunded = refunds.reduce((sum, r) => sum + r.refundAmount, 0)
+				// A refund without a Stripe refund ID was never sent, or its outcome is unknown.
+				const amountRefunded = refunds
+					.filter((r) => isStripeRefundId(r.refundCode))
+					.reduce((sum, r) => sum + r.refundAmount, 0)
 
 				return {
 					userName: `${p.firstName} ${p.lastName}`,
 					paymentId: p.id,
 					paymentCode: p.paymentCode,
-					paymentDate: p.paymentDate || "",
-					confirmDate: p.confirmDate || "",
+					paymentDate: p.paymentDate ? toLocalDatetime(p.paymentDate) : "",
+					confirmDate: p.confirmDate ? toLocalDatetime(p.confirmDate) : "",
 					amountPaid: parseFloat(p.paymentAmount.toString()),
 					transactionFee: parseFloat(p.transactionFee.toString()),
 					amountRefunded,
@@ -560,99 +566,89 @@ export class ReportsService {
 		return generateBuffer(workbook)
 	}
 
-	async getFinanceReport(eventId: number): Promise<FinanceReportSummary> {
+	async getFinanceReport(eventId: number): Promise<FinanceReport> {
 		await this.validateEvent(eventId)
+		const confirmed = and(eq(payment.eventId, eventId), eq(payment.confirmed, 1))
+		const db = this.drizzle.db
 
-		// Net inflows by fee type — sum unrefunded fees on confirmed payments.
-		// registration_fee.is_paid is set to 0 when a refund is processed for that
-		// specific fee, so this gives the correct net per fee type without
-		// proportional allocation (which smeared fractional cents across buckets
-		// and misattributed partial refunds to the wrong fee types).
-		const netByFeeType = await this.drizzle.db
-			.select({
-				feeTypeName: feeType.name,
-				total: sql<number>`sum(${registrationFee.amount})`.as("total"),
-			})
+		const payments = await db
+			.select({ payment, firstName: authUser.firstName, lastName: authUser.lastName })
 			.from(payment)
-			.innerJoin(registrationFee, eq(payment.id, registrationFee.paymentId))
+			.innerJoin(authUser, eq(payment.userId, authUser.id))
+			.where(confirmed)
+			.orderBy(payment.id)
+
+		const fees = await db
+			.select({
+				paymentId: registrationFee.paymentId,
+				feeTypeName: feeType.name,
+				amount: registrationFee.amount,
+				isPaid: registrationFee.isPaid,
+				firstName: player.firstName,
+				lastName: player.lastName,
+			})
+			.from(registrationFee)
+			.innerJoin(payment, eq(registrationFee.paymentId, payment.id))
 			.innerJoin(eventFee, eq(registrationFee.eventFeeId, eventFee.id))
 			.innerJoin(feeType, eq(eventFee.feeTypeId, feeType.id))
-			.where(
-				and(eq(payment.eventId, eventId), eq(payment.confirmed, 1), eq(registrationFee.isPaid, 1)),
-			)
-			.groupBy(feeType.name)
+			.leftJoin(registrationSlot, eq(registrationFee.registrationSlotId, registrationSlot.id))
+			.leftJoin(player, eq(registrationSlot.playerId, player.id))
+			.where(confirmed)
+			.orderBy(eventFee.displayOrder, registrationFee.id)
 
-		const feeTypeSums: FeeTypeSum[] = netByFeeType.map((row) => ({
-			feeTypeName: row.feeTypeName,
-			amount: parseFloat(row.total.toString()),
-		}))
+		const refunds = await db
+			.select({ refund })
+			.from(refund)
+			.innerJoin(payment, eq(refund.paymentId, payment.id))
+			.where(confirmed)
+			.orderBy(refund.id)
 
-		const collectedCash = 0
-
-		// Get payouts by type (Credit vs Cash)
-		const outflows = await this.drizzle.db
+		const payouts = await db
 			.select({
-				payoutType: tournamentResult.payoutType,
-				total: sql<number>`sum(${tournamentResult.amount})`.as("total"),
+				result: tournamentResult,
+				tournamentName: tournament.name,
+				firstName: player.firstName,
+				lastName: player.lastName,
 			})
 			.from(tournamentResult)
 			.innerJoin(tournament, eq(tournamentResult.tournamentId, tournament.id))
+			.innerJoin(player, eq(tournamentResult.playerId, player.id))
 			.where(and(eq(tournament.eventId, eventId), sql`${tournamentResult.amount} > 0`))
-			.groupBy(tournamentResult.payoutType)
+			.orderBy(player.lastName, player.firstName, tournament.name)
 
-		let proShopPayouts = 0
-		let cashPayouts = 0
-
-		for (const outflow of outflows) {
-			const amount = parseFloat(outflow.total.toString())
-			if (outflow.payoutType === "Credit") proShopPayouts += amount
-			else if (outflow.payoutType === "Cash") cashPayouts += amount
-		}
-
-		const totalPayouts = proShopPayouts + cashPayouts
-
-		// Stripe does not return processing fees on refunds (US policy since 2019),
-		// so the club's Stripe cost is the full sum of transaction fees on confirmed
-		// payments — refunds do not reduce it.
-		const stripeFeeRows = await this.drizzle.db
-			.select({
-				total: sql<number>`coalesce(sum(${payment.transactionFee}), 0)`.as("total"),
-			})
-			.from(payment)
-			.where(and(eq(payment.eventId, eventId), eq(payment.confirmed, 1)))
-
-		const stripeFees = parseFloat((stripeFeeRows[0]?.total ?? 0).toString())
-
-		// Fee-type sums (registration_fee.amount) are base amounts — the Stripe
-		// fee was charged on top of them and is stored separately in payment.transaction_fee.
-		// Gross total collected = base fees + Stripe markup that players paid.
-		const totalCollectedOnline = feeTypeSums.reduce((a, b) => a + b.amount, 0) + stripeFees
-		const totalCollected = totalCollectedOnline + collectedCash
-
-		// Get pass-through fees (Greens Fee and Cart Fee) — base amounts owed to the course.
-		const greenFeeSum = feeTypeSums.find((f) => f.feeTypeName === "Greens Fee")
-		const cartFeeSum = feeTypeSums.find((f) => f.feeTypeName === "Cart Fee")
-		const greenFees = greenFeeSum?.amount || 0
-		const cartFees = cartFeeSum?.amount || 0
-		const totalPassThrough = greenFees + cartFees
-
-		const balance = totalCollected - (totalPayouts + stripeFees + totalPassThrough)
-
-		return {
-			eventId,
-			feeTypeSums,
-			totalCollectedOnline,
-			collectedCash,
-			totalCollected,
-			proShopPayouts,
-			cashPayouts,
-			totalPayouts,
-			stripeFees,
-			greenFees,
-			cartFees,
-			totalPassThrough,
-			balance,
-		}
+		const localDate = (value: string | null) => (value ? toLocalDatetime(value) : "")
+		return buildFinanceReport(eventId, {
+			payments: payments.map((p) => ({
+				id: p.payment.id,
+				code: p.payment.paymentCode,
+				date: localDate(p.payment.confirmDate ?? p.payment.paymentDate),
+				userName: `${p.firstName} ${p.lastName}`,
+				amount: Number(p.payment.paymentAmount),
+				transactionFee: Number(p.payment.transactionFee),
+			})),
+			fees: fees.map((f) => ({
+				paymentId: f.paymentId,
+				feeTypeName: f.feeTypeName,
+				playerName: f.firstName && f.lastName ? `${f.firstName} ${f.lastName}` : "",
+				amount: Number(f.amount),
+				isPaid: f.isPaid === 1,
+			})),
+			refunds: refunds.map(({ refund: r }) => ({
+				paymentId: r.paymentId,
+				code: r.refundCode,
+				date: localDate(r.refundDate),
+				notes: r.notes ?? "",
+				amount: Number(r.refundAmount),
+			})),
+			payouts: payouts.map((p) => ({
+				playerName: `${p.firstName} ${p.lastName}`,
+				tournamentName: p.tournamentName,
+				date: localDate(p.result.payoutDate),
+				type: p.result.payoutType,
+				status: p.result.payoutStatus ?? "",
+				amount: Number(p.result.amount),
+			})),
+		})
 	}
 
 	async generatePaymentReportExcel(eventId: number): Promise<Buffer> {
@@ -675,109 +671,94 @@ export class ReportsService {
 		addFixedColumns(worksheet, fixedColumns)
 		styleHeaderRow(worksheet, 1)
 		addDataRows(worksheet, 2, rows as unknown as Record<string, unknown>[], fixedColumns)
+		for (const key of ["amountPaid", "transactionFee", "amountRefunded"]) {
+			worksheet.getColumn(key).numFmt = CURRENCY_FORMAT
+		}
+
+		const paymentColumns = [
+			{ header: "Payment ID", key: "paymentId", width: 12 },
+			{ header: "User Name", key: "userName", width: 20 },
+		]
+		const feeColumns = [
+			...paymentColumns,
+			{ header: "Player", key: "player", width: 20 },
+			{ header: "Event Fee", key: "eventFee", width: 20 },
+			{ header: "Amount", key: "amount", width: 12 },
+			{ header: "Is Paid", key: "paid", width: 10 },
+		]
+		const feeSheet = workbook.addWorksheet("Fees")
+		addFixedColumns(feeSheet, feeColumns)
+		styleHeaderRow(feeSheet, 1)
+		const feeRows = rows.flatMap((r) =>
+			r.details.map((d) => ({
+				paymentId: r.paymentId,
+				userName: r.userName,
+				...d,
+				paid: d.isPaid ? "Yes" : "No",
+			})),
+		)
+		addDataRows(feeSheet, 2, feeRows, feeColumns)
+		feeSheet.getColumn("amount").numFmt = CURRENCY_FORMAT
+
+		const refundColumns = [
+			...paymentColumns,
+			{ header: "Refund Code", key: "refundCode", width: 32 },
+			{ header: "Refund Amount", key: "refundAmount", width: 15 },
+			{ header: "Refund Date", key: "refundDate", width: 20 },
+			{ header: "Status", key: "status", width: 12 },
+			{ header: "Issued By", key: "issuedBy", width: 20 },
+		]
+		const refundSheet = workbook.addWorksheet("Refunds")
+		addFixedColumns(refundSheet, refundColumns)
+		styleHeaderRow(refundSheet, 1)
+		const refundRows = rows.flatMap((r) =>
+			r.refunds.map((f) => ({
+				paymentId: r.paymentId,
+				userName: r.userName,
+				...f,
+				status: f.confirmed ? "Confirmed" : "Pending",
+			})),
+		)
+		addDataRows(refundSheet, 2, refundRows, refundColumns)
+		refundSheet.getColumn("refundAmount").numFmt = CURRENCY_FORMAT
 
 		return generateBuffer(workbook)
 	}
 
 	async generateFinanceReportExcel(eventId: number): Promise<Buffer> {
 		const report = await this.getFinanceReport(eventId)
-
 		const workbook = createWorkbook()
-		const worksheet = workbook.addWorksheet("Finance Report")
 
-		worksheet.columns = [{ width: 30 }, { width: 15 }]
-
-		let row = 1
-
-		// Fee type sums
-		for (const feeSum of report.feeTypeSums) {
-			worksheet.getRow(row).getCell(1).value = feeSum.feeTypeName
-			worksheet.getRow(row).getCell(2).value = feeSum.amount
-			worksheet.getRow(row).getCell(2).numFmt = "$#,##0.00"
-			row++
+		const summary = workbook.addWorksheet("Finance Report")
+		summary.columns = [{ width: 40 }, { width: 15, style: { numFmt: CURRENCY_FORMAT } }]
+		for (const { title, lines } of report.sections) {
+			summary.addRow([title]).font = { bold: true, underline: true }
+			for (const line of lines) {
+				summary.addRow([line.label, line.amount]).font = { bold: !line.entries }
+			}
+			summary.addRow([])
 		}
+		for (const warning of report.warnings) summary.addRow([`Check: ${warning}`])
 
-		// Stripe fees charged to players (added on top of base fees)
-		worksheet.getRow(row).getCell(1).value = "Stripe fees"
-		worksheet.getRow(row).getCell(2).value = report.stripeFees
-		worksheet.getRow(row).getCell(2).numFmt = "$#,##0.00"
-		row++
-
-		// Collection totals
-		worksheet.getRow(row).getCell(1).value = "Total collected online"
-		worksheet.getRow(row).getCell(2).value = report.totalCollectedOnline
-		worksheet.getRow(row).getCell(2).numFmt = "$#,##0.00"
-		row++
-
-		worksheet.getRow(row).getCell(1).value = "Collected cash"
-		worksheet.getRow(row).getCell(2).value = report.collectedCash
-		worksheet.getRow(row).getCell(2).numFmt = "$#,##0.00"
-		row++
-
-		worksheet.getRow(row).getCell(1).value = "Total collected"
-		worksheet.getRow(row).getCell(2).value = report.totalCollected
-		worksheet.getRow(row).getCell(2).numFmt = "$#,##0.00"
-		worksheet.getRow(row).font = { bold: true }
-		row++
-
-		// Divider
-		row++
-
-		// Payouts
-		worksheet.getRow(row).getCell(1).value = "Pro shop payouts"
-		worksheet.getRow(row).getCell(2).value = report.proShopPayouts
-		worksheet.getRow(row).getCell(2).numFmt = "$#,##0.00"
-		row++
-
-		worksheet.getRow(row).getCell(1).value = "Cash payouts"
-		worksheet.getRow(row).getCell(2).value = report.cashPayouts
-		worksheet.getRow(row).getCell(2).numFmt = "$#,##0.00"
-		row++
-
-		worksheet.getRow(row).getCell(1).value = "Total payouts"
-		worksheet.getRow(row).getCell(2).value = report.totalPayouts
-		worksheet.getRow(row).getCell(2).numFmt = "$#,##0.00"
-		worksheet.getRow(row).font = { bold: true }
-		row++
-
-		// Divider
-		row++
-
-		// Processing fees
-		worksheet.getRow(row).getCell(1).value = "Stripe fees"
-		worksheet.getRow(row).getCell(2).value = report.stripeFees
-		worksheet.getRow(row).getCell(2).numFmt = "$#,##0.00"
-		worksheet.getRow(row).font = { bold: true }
-		row++
-
-		// Divider
-		row++
-
-		// Pass-through fees
-		worksheet.getRow(row).getCell(1).value = "Green fees"
-		worksheet.getRow(row).getCell(2).value = report.greenFees
-		worksheet.getRow(row).getCell(2).numFmt = "$#,##0.00"
-		row++
-
-		worksheet.getRow(row).getCell(1).value = "Cart fees"
-		worksheet.getRow(row).getCell(2).value = report.cartFees
-		worksheet.getRow(row).getCell(2).numFmt = "$#,##0.00"
-		row++
-
-		worksheet.getRow(row).getCell(1).value = "Total pass-through fees"
-		worksheet.getRow(row).getCell(2).value = report.totalPassThrough
-		worksheet.getRow(row).getCell(2).numFmt = "$#,##0.00"
-		worksheet.getRow(row).font = { bold: true }
-		row++
-
-		// Divider
-		row++
-
-		// Balance
-		worksheet.getRow(row).getCell(1).value = "Balance"
-		worksheet.getRow(row).getCell(2).value = report.balance
-		worksheet.getRow(row).getCell(2).numFmt = "$#,##0.00"
-		worksheet.getRow(row).font = { bold: true }
+		const detail = workbook.addWorksheet("Detail")
+		const columns = [
+			{ header: "Section", key: "section", width: 32 },
+			{ header: "Line", key: "line", width: 30 },
+			{ header: "Date", key: "date", width: 20 },
+			{ header: "Name", key: "name", width: 24 },
+			{ header: "Description", key: "description", width: 40 },
+			{ header: "Reference", key: "reference", width: 32 },
+			{ header: "Amount", key: "amount", width: 12 },
+		]
+		addFixedColumns(detail, columns)
+		styleHeaderRow(detail, 1)
+		const rows = report.sections.flatMap(({ title, lines }) =>
+			lines.flatMap((line) =>
+				(line.entries ?? []).map((entry) => ({ section: title, line: line.label, ...entry })),
+			),
+		)
+		addDataRows(detail, 2, rows, columns)
+		detail.getColumn("amount").numFmt = CURRENCY_FORMAT
 
 		return generateBuffer(workbook)
 	}

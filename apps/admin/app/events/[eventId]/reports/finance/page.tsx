@@ -4,88 +4,82 @@ import { useParams } from "next/navigation"
 
 import { ReportPage } from "@/components/report-page"
 import { formatCurrency } from "@/lib/use-report"
-import { FinanceReportSummary } from "@repo/domain/types"
+import type { FinanceReport, FinanceReportEntry, FinanceReportLine } from "@repo/domain/types"
 
-const FinanceSummary = ({ data }: { data: FinanceReportSummary | null }) => {
+const Entries = ({ entries }: { entries: FinanceReportEntry[] }) => (
+	<div className="overflow-x-auto bg-base-200 mb-2">
+		<table className="table table-xs">
+			<thead>
+				<tr>
+					<th>Date</th>
+					<th>Name</th>
+					<th>Description</th>
+					<th>Reference</th>
+					<th className="text-right">Amount</th>
+				</tr>
+			</thead>
+			<tbody>
+				{entries.map((entry, i) => (
+					<tr key={i}>
+						<td className="whitespace-nowrap">{entry.date}</td>
+						<td>{entry.name}</td>
+						<td>{entry.description}</td>
+						<td>{entry.reference}</td>
+						<td className="text-right">{formatCurrency(entry.amount)}</td>
+					</tr>
+				))}
+			</tbody>
+		</table>
+	</div>
+)
+
+const Line = ({ line }: { line: FinanceReportLine }) => {
+	const amount = (
+		<>
+			<span>{line.label}</span>
+			<span>{formatCurrency(line.amount)}</span>
+		</>
+	)
+	if (!line.entries?.length) {
+		return (
+			<div className={`flex justify-between py-1 ${line.entries ? "" : "font-bold"}`}>{amount}</div>
+		)
+	}
+	return (
+		<details>
+			<summary className="flex justify-between py-1 cursor-pointer hover:bg-base-200">
+				{amount}
+			</summary>
+			<Entries entries={line.entries} />
+		</details>
+	)
+}
+
+const FinanceSummary = ({ data }: { data: FinanceReport | null }) => {
 	if (!data) return null
 
 	return (
-		<div className="card bg-base-100 shadow-xl">
-			<div className="card-body font-mono text-sm">
-				{/* Fee type sums */}
-				{data.feeTypeSums.map((fee) => (
-					<div key={fee.feeTypeName} className="flex justify-between">
-						<span>{fee.feeTypeName}</span>
-						<span>{formatCurrency(fee.amount)}</span>
-					</div>
-				))}
-
-				{/* Stripe fees charged to players (added on top of base fees) */}
-				<div className="flex justify-between">
-					<span>Stripe fees</span>
-					<span>{formatCurrency(data.stripeFees)}</span>
+		<div className="space-y-4">
+			{data.warnings.length > 0 && (
+				<div role="alert" className="alert alert-warning">
+					<ul className="list-disc pl-4 text-sm">
+						{data.warnings.map((warning) => (
+							<li key={warning}>{warning}</li>
+						))}
+					</ul>
 				</div>
-
-				{/* Collection totals */}
-				<div className="flex justify-between">
-					<span>Total collected online</span>
-					<span>{formatCurrency(data.totalCollectedOnline)}</span>
-				</div>
-				<div className="flex justify-between">
-					<span>Collected cash</span>
-					<span>{formatCurrency(data.collectedCash)}</span>
-				</div>
-				<div className="flex justify-between font-bold">
-					<span>Total collected</span>
-					<span>{formatCurrency(data.totalCollected)}</span>
-				</div>
-
-				<div className="divider my-1"></div>
-
-				{/* Payouts */}
-				<div className="flex justify-between">
-					<span>Pro shop payouts</span>
-					<span>{formatCurrency(data.proShopPayouts)}</span>
-				</div>
-				<div className="flex justify-between">
-					<span>Cash payouts</span>
-					<span>{formatCurrency(data.cashPayouts)}</span>
-				</div>
-				<div className="flex justify-between font-bold">
-					<span>Total payouts</span>
-					<span>{formatCurrency(data.totalPayouts)}</span>
-				</div>
-
-				<div className="divider my-1"></div>
-
-				{/* Processing fees */}
-				<div className="flex justify-between font-bold">
-					<span>Stripe fees</span>
-					<span>{formatCurrency(data.stripeFees)}</span>
-				</div>
-
-				<div className="divider my-1"></div>
-
-				{/* Pass-through fees */}
-				<div className="flex justify-between">
-					<span>Green fees</span>
-					<span>{formatCurrency(data.greenFees)}</span>
-				</div>
-				<div className="flex justify-between">
-					<span>Cart fees</span>
-					<span>{formatCurrency(data.cartFees)}</span>
-				</div>
-				<div className="flex justify-between font-bold">
-					<span>Total pass-through fees</span>
-					<span>{formatCurrency(data.totalPassThrough)}</span>
-				</div>
-
-				<div className="divider my-1"></div>
-
-				{/* Balance */}
-				<div className="flex justify-between font-bold text-base">
-					<span>Balance</span>
-					<span>{formatCurrency(data.balance)}</span>
+			)}
+			<div className="card bg-base-100 shadow-xl">
+				<div className="card-body text-sm">
+					<p>Select a line to see what it is made of.</p>
+					{data.sections.map((section) => (
+						<section key={section.title} className="mt-2">
+							<h2 className="font-semibold text-info">{section.title}</h2>
+							{section.lines.map((line) => (
+								<Line key={line.label} line={line} />
+							))}
+						</section>
+					))}
 				</div>
 			</div>
 		</div>
@@ -97,7 +91,7 @@ export default function FinanceReportPage() {
 	const eventId = params.eventId as string
 
 	return (
-		<ReportPage<FinanceReportSummary>
+		<ReportPage<FinanceReport>
 			title="Finance Report"
 			eventId={eventId}
 			fetchPath={`/api/events/${eventId}/reports/finance`}

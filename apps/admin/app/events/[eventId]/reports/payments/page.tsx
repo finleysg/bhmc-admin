@@ -24,6 +24,15 @@ import {
 	useReactTable,
 } from "@tanstack/react-table"
 
+/** Orders "YYYY-MM-DD h:mm AM/PM" by time, which its text order doesn't within a day. */
+const sortKey = (value: string) => {
+	const [date = "", time = "", half] = value.split(" ")
+	const [hour = 0, minute = 0] = time.split(":").map(Number)
+	return `${date} ${String((hour % 12) + (half === "PM" ? 12 : 0)).padStart(2, "0")}:${String(minute).padStart(2, "0")}`
+}
+const byDatetime = (a: Row<PaymentReportRow>, b: Row<PaymentReportRow>, columnId: string) =>
+	sortKey(a.getValue(columnId)).localeCompare(sortKey(b.getValue(columnId)))
+
 const PaymentDetailsSection = ({ row }: { row: Row<PaymentReportRow> }) => {
 	const details = row.original.details
 	const refunds = row.original.refunds
@@ -120,11 +129,13 @@ const PaymentsTable = ({ data }: { data: PaymentReportRow[] | null }) => {
 			accessorKey: "paymentDate",
 			header: "Payment Date",
 			enableSorting: true,
+			sortingFn: byDatetime,
 		},
 		{
 			accessorKey: "confirmDate",
 			header: "Confirm Date",
 			enableSorting: true,
+			sortingFn: byDatetime,
 		},
 		{
 			accessorKey: "amountPaid",
