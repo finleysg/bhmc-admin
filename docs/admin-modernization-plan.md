@@ -31,6 +31,7 @@ The treasurer doubts the accuracy of the finance report.
 - Collect two or three events with concrete discrepancies, and the treasurer's expected numbers for each.
 - Deliverable: a written comparison of expected and actual numbers for each event, concluding whether the cause is a calculation bug or a presentation problem.
 - If it is a bug, fix it ahead of slice 6. The full finance workspace waits for slice 6.
+- **Backlog (after slice 7):** a Ready to Open Registration finding when an event's skins fee differs from the usual one for its kind of event. In 2026 every weeknight charged $10 except one shamble (event 682), set to $5 by mistake and paid out as if it were $10. The closeout skins check catches this only after play.
 - **Backlog:** the registration review page shows a total 2–3¢ more than the amount then charged. Found locally on 2026-12-03 with the Stripe sandbox:
   - Review $26.06 vs charged $26.03 for $25.00 of fees.
   - $15.76 vs $15.74 for $15.00.
@@ -226,6 +227,8 @@ Wrong results are fixed at the source: corrected in Golf Genius and imported aga
 - Closeout applies from the first day of play, for events played in Golf Genius.
 - Import Low Scores and Import Champions are logged by `GolfGeniusJobsService`, like Sync Event, so the admin, MCP, and the CLI log them the same way.
 
+**Skins check.** The checklist warns loudly (above the steps, and again when closing) when skins pay out more than the skins fees collected: over 5% more on a weeknight, or about double for other events, which also take cash. It is on `import-results` and `close` as `warnings`, so MCP and the CLI show it too. Added after a 2026 shamble charged $5 for skins and paid out as if it were $10.
+
 **Close Event** (`POST /events/:id/close`) makes the results final: the event's Pending payouts become Confirmed. Payouts already Confirmed or Paid are left alone (closing used to set every result to Confirmed, so closing again turned Paid back into Confirmed). It runs in one transaction, is audited as `event.close`, and is logged whether it works or not. Closing again after results are imported again confirms only the new ones. The challenge period is advisory: closing has no prerequisite guards.
 
 **Alert: Results not closed.** Results were last imported more than the "Results not closed alert" setting's days ago (default 3) and the event isn't closed, or results were imported again after it was closed. It goes to the "Results not closed alert recipients" setting, a list of email addresses; when the list is empty, to Event Admins. Settings gained an email-list type for alert recipients.
@@ -248,6 +251,13 @@ Wrong results are fixed at the source: corrected in Golf Genius and imported aga
 - Marking stays all at once per event and payout type, guarded by Confirmed. Record who marked it and when.
 - **Alerts:** credit payouts not Posted, and cash payouts not Delivered, within the configured number of days after close. Each has its own recipient list, so the pro shop liaison and the treasurer each get their own reminders without a third role.
 - Apply the finance track's conclusions: explainable finance calculations reconciled against the treasurer's examples.
+
+Built so far:
+
+- **Finance report** (`apps/api/src/reports/finance-report.ts`). Every line carries the entries behind it, shown when the line is opened and on the Excel file's Detail sheet. It shows what was collected by fee and by how it was paid (Stripe, cash, other), then refunds, payouts, Stripe fees, pass-through fees, and the balance.
+- **Refunds** are the amounts refunded at Stripe, not the fees marked unpaid, because a refund made in the Stripe dashboard leaves its fees marked paid. One covering the whole payment, or exactly the fees marked unpaid, is matched to those fees; anything left over is "Not matched to a fee".
+- **Warnings** list what the report can't place: unmatched refunds, refunds without a Stripe refund ID (not counted), fees marked unpaid without a refund, payments that differ from their fees, and payouts that are neither credit nor cash.
+- **Payment report:** the refunded total leaves out refunds without a Stripe refund ID, dates are in club time, and the Excel file has Fees and Refunds sheets.
 
 ### 8. Registration Repairs and Event Player Management (done)
 
