@@ -71,7 +71,7 @@ describe("groupResultsByEvent", () => {
 				amount: "10.00",
 				payout_type: "Cash",
 				payout_to: "player",
-				payout_status: "Paid",
+				payout_status: "Posted",
 				flight: null,
 				summary: null,
 				details: null,

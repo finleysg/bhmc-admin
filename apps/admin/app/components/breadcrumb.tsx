@@ -73,10 +73,6 @@ function generateBreadcrumbs(pathname: string): BreadcrumbItem[] {
 					label = "Players"
 				} else if (segment === "payouts") {
 					label = "Payouts"
-				} else if (segment === "credit") {
-					label = "Post Credit"
-				} else if (segment === "cash") {
-					label = "Post Cash"
 				} else if (segment === "payments") {
 					label = "Payment Report"
 				} else if (segment === "membership") {

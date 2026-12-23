@@ -12,6 +12,10 @@ _Avoid_: Staff, superuser
 A club leader permitted to maintain club-wide content and records that are not tied to a single event, such as documents, photos, announcements, and membership.
 _Avoid_: Staff, superuser
 
+**Payouts (role)**:
+The pro shop liaison or treasurer, permitted only to see event payouts and mark them posted or delivered.
+_Avoid_: Treasurer (a person who may hold it)
+
 ## Event setup
 
 **Season**:
@@ -96,3 +100,10 @@ _Avoid_: Paid
 **Delivered**:
 The final state of a cash payout: the envelope is at the pro shop ready for the player to pick up. Pickup is not tracked.
 _Avoid_: Paid
+
+**Settled**:
+Posted or Delivered. A settled payout's results are kept when results are imported again.
+
+**Reversal**:
+Returning settled payouts to Confirmed to correct a mistake, by a superuser with a reason.
+_Avoid_: Undo, unpay

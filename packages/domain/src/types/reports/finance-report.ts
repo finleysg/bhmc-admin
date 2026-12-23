@@ -9,13 +9,15 @@ export interface FinanceReportEntry {
 }
 
 /**
- * A line of the finance report. A line with `entries` is their sum; a line without them is a
- * total of other lines.
+ * A line of the finance report. A line with `entries` is their sum; a line without them adds up
+ * lines shown elsewhere in the report.
  */
 export interface FinanceReportLine {
 	label: string
 	amount: number
 	entries?: FinanceReportEntry[]
+	/** The section's total. */
+	isTotal?: boolean
 }
 
 export interface FinanceReportSection {

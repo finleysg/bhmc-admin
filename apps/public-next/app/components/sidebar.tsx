@@ -76,7 +76,8 @@ function NavLink({ item }: { item: NavItem }) {
 
 export function SidebarNav() {
 	const { user, isAuthenticated, isAdmin, isStaff } = useAuth()
-	const canAdminister = !!user && hasAdminRole(user, ["event-admin", "club-admin", "board"])
+	const canAdminister =
+		!!user && hasAdminRole(user, ["event-admin", "club-admin", "board", "payouts"])
 
 	return (
 		<nav className="flex flex-col gap-1 p-2">

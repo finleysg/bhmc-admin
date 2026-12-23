@@ -9,6 +9,7 @@ Today the admin app admits only superusers, but the API's `@Admin()` check admit
 | Event Admin | Events, sessions, fees, Golf Genius, event player management and registration admin, event reports (including finance), readiness, roll-forward, registration inspector |
 | Club Admin  | Membership and club players, documents, photos, announcements, club content and records, membership reports, Settings                                                   |
 | Board       | The Document Library ([ADR 0007](0007-document-library.md)). Board members who also hold Document Admin are its document admins.                                        |
+| Payouts     | Event payouts only: seeing them, and marking credit posted and cash delivered. Event Admin covers this too.                                                             |
 
 ## Consequences
 
@@ -18,4 +19,5 @@ Today the admin app admits only superusers, but the API's `@Admin()` check admit
 - Group names are matched exactly. Renaming a group in Django admin revokes the role.
 - Board was added later, for the Document Library. It grants nothing else in the admin, nor MCP access. Club Admin does not imply library access: a Club Admin who is not on the board doesn't see the library.
 - Only superusers grant or revoke roles (`/players/:id/roles`, `@Superuser()`). Other admins don't see the roles card on a player.
+- Payouts was added for the pro shop liaison and the treasurer, so they don't need Event Admin. Its pages are under `/payouts` in the admin, apart from the event pages, which read endpoints it can't use. An admin can hold several roles and gets all they allow.
 - Treasurer and pro shop alert recipients are email addresses in Settings, not role holders.

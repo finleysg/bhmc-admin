@@ -14,6 +14,8 @@ interface AuthContextType {
 	hasAdminAccess: boolean
 	/** Holds Board, which opens the Document Library (superusers hold it too) */
 	hasBoardAccess: boolean
+	/** Can see and settle event payouts: the Payouts role, or Event Admin */
+	hasPayoutsAccess: boolean
 	login: (
 		email: string,
 		password: string,
@@ -77,6 +79,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 			isAuthenticated: user !== null,
 			hasAdminAccess: user ? hasAdminRole(user, ["event-admin", "club-admin"]) : false,
 			hasBoardAccess: user ? hasAdminRole(user, ["board"]) : false,
+			hasPayoutsAccess: user ? hasAdminRole(user, ["payouts", "event-admin"]) : false,
 			login,
 			logout,
 			refreshUser,

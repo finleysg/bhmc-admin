@@ -13,7 +13,6 @@ import {
 	ClubEvent,
 	CompletePayment,
 	DjangoUser,
-	PayoutSummary,
 	Player,
 	CompleteRegistration,
 	EventTypeChoices,
@@ -569,7 +568,12 @@ export class MailService {
 	async sendPayoutNotification(
 		eventName: string,
 		eventDate: string,
-		payouts: PayoutSummary[],
+		payouts: {
+			playerName: string
+			playerEmail: string
+			payoutType: string
+			totalAmount: number
+		}[],
 	): Promise<void> {
 		for (const payout of payouts) {
 			try {

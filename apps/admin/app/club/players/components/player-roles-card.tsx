@@ -43,6 +43,11 @@ const ROLE_OPTIONS: { role: AdminRole; label: string; description: string }[] = 
 		label: "Document Admin",
 		description: "With Board: manages library folders, access, tags, and Trash.",
 	},
+	{
+		role: "payouts",
+		label: "Payouts",
+		description: "Only event payouts: marks credit posted and cash delivered.",
+	},
 ]
 
 interface PlayerRolesCardProps {

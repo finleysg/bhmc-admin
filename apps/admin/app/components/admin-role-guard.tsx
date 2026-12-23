@@ -6,28 +6,30 @@ import { useEffect } from "react"
 import { useAuth } from "../../lib/auth-context"
 
 const UNGUARDED_ROUTES = ["/sign-in", "/restricted"]
-/** The only area a Board member without Event or Club Admin may use. */
-const LIBRARY_ROUTES = ["/library", "/api/library"]
-
 const isUnder = (pathname: string, routes: string[]) =>
 	routes.some((route) => pathname === route || pathname.startsWith(`${route}/`))
 
-/** Where a signed-in user may not be, and where to send them instead (null: stay). */
-function redirectFor(pathname: string, hasAdminAccess: boolean, hasBoardAccess: boolean) {
-	if (hasAdminAccess) return null
-	if (hasBoardAccess) return isUnder(pathname, LIBRARY_ROUTES) ? null : "/library"
-	return "/restricted"
+/**
+ * Where a signed-in user may not be, and where to send them instead (null: stay). Without Event
+ * or Club Admin, `areas` are all a user may use, plus the dashboard to choose between several.
+ */
+function redirectFor(pathname: string, hasAdminAccess: boolean, areas: string[]) {
+	if (hasAdminAccess || isUnder(pathname, areas)) return null
+	if (areas.length === 0) return "/restricted"
+	if (areas.length === 1) return areas[0]
+	return pathname === "/" ? null : "/"
 }
 
 export function AdminRoleGuard({ children }: { children: React.ReactNode }) {
-	const { isAuthenticated, hasAdminAccess, hasBoardAccess, isLoading } = useAuth()
+	const { isAuthenticated, hasAdminAccess, hasBoardAccess, hasPayoutsAccess, isLoading } = useAuth()
 	const router = useRouter()
 	const pathname = usePathname()
 
+	const areas = [...(hasBoardAccess ? ["/library"] : []), ...(hasPayoutsAccess ? ["/payouts"] : [])]
 	const isUnguarded = isUnder(pathname, UNGUARDED_ROUTES)
 	const target =
 		!isLoading && !isUnguarded && isAuthenticated
-			? redirectFor(pathname, hasAdminAccess, hasBoardAccess)
+			? redirectFor(pathname, hasAdminAccess, areas)
 			: null
 
 	useEffect(() => {

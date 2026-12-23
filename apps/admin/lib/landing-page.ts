@@ -6,6 +6,7 @@ const ROLE_AREAS: [AdminRole, string][] = [
 	["club-admin", "/club"],
 	["event-admin", "/events"],
 	["board", "/library"],
+	["payouts", "/payouts"],
 ]
 
 /**

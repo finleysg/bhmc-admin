@@ -65,7 +65,8 @@ PAYOUT_CHOICES = (("Individual", "Individual"), ("Team", "Team"))
 PAYOUT_STATUS_CHOICES = (
     ("Pending", "Pending"),
     ("Confirmed", "Confirmed"),
-    ("Paid", "Paid"),
+    ("Posted", "Posted"),
+    ("Delivered", "Delivered"),
 )
 TOURNAMENT_FORMAT_CHOICES = (
     ("Skins", "Skins"),

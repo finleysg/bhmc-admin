@@ -7,6 +7,7 @@ import { EventsModule } from "../events/events.module"
 import { GolfgeniusModule } from "../golfgenius/golfgenius.module"
 import { LibraryModule } from "../library"
 import { OAuthModule } from "../oauth"
+import { PayoutsModule } from "../payouts"
 import { PhotosModule } from "../photos"
 import { PublicSiteModule } from "../public-site"
 import { ReadinessModule } from "../readiness"
@@ -27,6 +28,7 @@ import { McpTools } from "./mcp-tools"
 		GolfgeniusModule,
 		LibraryModule,
 		OAuthModule,
+		PayoutsModule,
 		PhotosModule,
 		PublicSiteModule,
 		ReadinessModule,

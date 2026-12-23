@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react"
 import { toast } from "sonner"
 
+import { MoneyWarnings } from "@/components/money-warnings"
 import { Button } from "@/components/shadcn/button"
 import {
 	Dialog,
@@ -78,18 +79,11 @@ export function CloseEventButton({
 						<DialogTitle>Close the event?</DialogTitle>
 						<DialogDescription>
 							Close it once the challenge period is over. Its results become final and its pending
-							payouts are confirmed, ready to be posted or delivered. Payouts already confirmed or
-							paid are left as they are.
+							payouts are confirmed, ready to be posted or delivered. Payouts already confirmed,
+							posted, or delivered are left as they are.
 						</DialogDescription>
 					</DialogHeader>
-					{warnings.map((warning) => (
-						<p
-							key={warning}
-							className="rounded-md border-2 border-destructive p-3 text-sm font-medium text-destructive"
-						>
-							{warning}
-						</p>
-					))}
+					<MoneyWarnings warnings={warnings} />
 					<DialogFooter>
 						<Button variant="outline" onClick={() => setOpen(false)}>
 							Cancel

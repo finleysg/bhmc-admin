@@ -45,7 +45,7 @@ export function closeoutTools({
 			name: "import_golf_genius_results",
 			title: "Import results from Golf Genius",
 			description:
-				"Runs one closeout import for an event. scores, points, and results read Golf Genius and run as background jobs: applying returns a run id; follow it with get_golf_genius_run until its status is complete or error. low-scores (the season's new low scores on each course, from the imported scores) and champions (each tournament's winners, replacing the event's champions) run at once and return what they did. Import again whenever results change in Golf Genius; low scores need scores first, and champions need results first. After results finish, call get_event_closeout and tell the user about any warnings before doing anything else." +
+				"Runs one closeout import for an event. scores, points, and results read Golf Genius and run as background jobs: applying returns a run id; follow it with get_golf_genius_run until its status is complete or error. low-scores (the season's new low scores on each course, from the imported scores) and champions (each tournament's winners, replacing the event's champions) run at once and return what they did. Import again whenever results change in Golf Genius; low scores need scores first, and champions need results first. A tournament whose payouts are already posted or delivered keeps its results and reports an error. After results finish, call get_event_closeout and tell the user about any warnings before doing anything else." +
 				APPLY_NOTE,
 			roles: ["event-admin"],
 			annotations: WRITE,
@@ -78,7 +78,7 @@ export function closeoutTools({
 			name: "close_event",
 			title: "Close an event",
 			description:
-				"Closes an event after the challenge period: its results become final and its pending payouts are confirmed, ready to be posted or delivered. Payouts already confirmed or paid are left alone. If results are imported again later, close it again to confirm the new ones. The dry run says how many results would be confirmed, with any warnings; don't close an event with warnings until the user has seen them." +
+				"Closes an event after the challenge period: its results become final and its pending payouts are confirmed, ready to be posted or delivered. Payouts already confirmed, posted, or delivered are left alone. If results are imported again later, close it again to confirm the new ones. The dry run says how many results would be confirmed, with any warnings; don't close an event with warnings until the user has seen them." +
 				APPLY_NOTE,
 			roles: ["event-admin"],
 			annotations: WRITE,

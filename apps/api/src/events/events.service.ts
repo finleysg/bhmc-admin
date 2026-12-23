@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 
 import { BadRequestException, Inject, Injectable, Logger } from "@nestjs/common"
 import { validateClubEvent } from "@repo/domain/functions"
@@ -6,7 +6,6 @@ import {
 	ClubEvent,
 	EventFeeWithType,
 	EventSessionWithFees,
-	PayoutSummary,
 	PreparedTournamentPoints,
 	PreparedTournamentResult,
 	TournamentResults,
@@ -14,7 +13,7 @@ import {
 } from "@repo/domain/types"
 
 import { CoursesService } from "../courses"
-import { DrizzleService, player, tournament, tournamentResult } from "../database"
+import { DrizzleService, player, tournamentResult } from "../database"
 import {
 	mapPreparedPointsToTournamentPointsInsert,
 	mapPreparedResultsToTournamentResultInsert,
@@ -121,86 +120,6 @@ export class EventsService {
 			.orderBy(tournamentResult.flight)
 
 		return results.map((row) => toTournamentResults(row.result, toPlayer(row.player)))
-	}
-
-	async getPayoutSummary(eventId: number, payoutType: string): Promise<PayoutSummary[]> {
-		const rows = await this.drizzle.db
-			.select({
-				playerId: player.id,
-				playerName: sql<string>`concat(${player.firstName}, ' ', ${player.lastName})`.as(
-					"player_name",
-				),
-				playerEmail: player.email,
-				totalAmount: sql<number>`sum(${tournamentResult.amount})`.as("total_amount"),
-				statusRank:
-					sql<number>`min(case ${tournamentResult.payoutStatus} when 'Pending' then 1 when 'Confirmed' then 2 when 'Paid' then 3 else 0 end)`.as(
-						"status_rank",
-					),
-			})
-			.from(tournamentResult)
-			.innerJoin(tournament, eq(tournamentResult.tournamentId, tournament.id))
-			.innerJoin(player, eq(tournamentResult.playerId, player.id))
-			.where(
-				and(
-					eq(tournament.eventId, eventId),
-					eq(tournamentResult.payoutType, payoutType),
-					sql`${tournamentResult.amount} > 0`,
-				),
-			)
-			.groupBy(player.id, player.firstName, player.lastName, player.email)
-
-		const statusMap: Record<number, string> = { 1: "Pending", 2: "Confirmed", 3: "Paid" }
-
-		return rows.map((r) => ({
-			playerId: r.playerId,
-			playerName: r.playerName,
-			playerEmail: r.playerEmail,
-			totalAmount: parseFloat(r.totalAmount.toString()),
-			payoutType,
-			payoutStatus: statusMap[r.statusRank] ?? "Pending",
-		}))
-	}
-
-	async markPayoutsPaid(eventId: number, payoutType: string): Promise<PayoutSummary[]> {
-		const tournaments = await this.repository.findTournamentsByEventId(eventId)
-		if (tournaments.length === 0) {
-			throw new BadRequestException(`No tournaments found for event ${eventId}`)
-		}
-
-		const tournamentIds = tournaments.map((t) => t.id)
-
-		const matchingResults = await this.drizzle.db
-			.select({
-				id: tournamentResult.id,
-				payoutStatus: tournamentResult.payoutStatus,
-			})
-			.from(tournamentResult)
-			.where(
-				and(
-					inArray(tournamentResult.tournamentId, tournamentIds),
-					eq(tournamentResult.payoutType, payoutType),
-					sql`${tournamentResult.amount} > 0`,
-				),
-			)
-
-		if (matchingResults.length === 0) {
-			throw new BadRequestException(`No ${payoutType} results found for event ${eventId}`)
-		}
-
-		const notConfirmed = matchingResults.filter((r) => r.payoutStatus !== "Confirmed")
-		if (notConfirmed.length > 0) {
-			throw new BadRequestException(
-				`Cannot mark payouts as paid: ${notConfirmed.length} result(s) are not in Confirmed status`,
-			)
-		}
-
-		const resultIds = matchingResults.map((r) => r.id)
-		await this.drizzle.db
-			.update(tournamentResult)
-			.set({ payoutStatus: "Paid" })
-			.where(inArray(tournamentResult.id, resultIds))
-
-		return this.getPayoutSummary(eventId, payoutType)
 	}
 
 	async deleteTournamentPoints(tournamentId: number) {

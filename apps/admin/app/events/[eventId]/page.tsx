@@ -65,7 +65,7 @@ export default async function EventHubPage({ params }: { params: Promise<{ event
 				<LinkCard
 					title="Payout Status"
 					description="View and manage event payouts."
-					href={`/events/${eventId}/payouts`}
+					href={`/payouts/${eventId}`}
 					disabled={false}
 					icon={"💰"}
 				/>

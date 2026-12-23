@@ -37,6 +37,7 @@ import {
 	resultsPdf,
 } from "./closeout"
 import { documentsPost, ggRoster, ggRun, ggSyncEvent, ggTeesheet, prepStatus } from "./preparation"
+import { payoutsList, payoutsSettle, payoutsShow } from "./payouts"
 import { CredentialStore } from "./credentials"
 import { CliError } from "./errors"
 import {
@@ -840,6 +841,31 @@ program
 	.option("--apply", "close it")
 	.action((eventId: string, options: { apply?: boolean }) =>
 		run((ctx) => closeEvent(ctx, eventId, options))(),
+	)
+
+const payouts = program
+	.command("payouts")
+	.description("Event payouts: pro shop credit and cash skins")
+
+payouts
+	.command("list")
+	.description("The season's events with payouts, and where each stands")
+	.option("--season <year>", "season (default: this year)")
+	.action((options: { season?: string }) => run((ctx) => payoutsList(ctx, options))())
+
+payouts
+	.command("show <eventId>")
+	.description("One event's payouts, by player")
+	.action((eventId: string) => run((ctx) => payoutsShow(ctx, eventId))())
+
+payouts
+	.command("settle <eventId> <credit|cash>")
+	.description(
+		"Mark credit payouts Posted or cash payouts Delivered, emailing the players paid (dry run unless --apply)",
+	)
+	.option("--apply", "mark them")
+	.action((eventId: string, kind: string, options: { apply?: boolean }) =>
+		run((ctx) => payoutsSettle(ctx, eventId, kind, options))(),
 	)
 
 program

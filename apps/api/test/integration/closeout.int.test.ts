@@ -184,13 +184,13 @@ describe("results and closeout", () => {
 		const { evt, tournamentId } = await playedWeeknight()
 		const [a, b] = [await createUser(), await createUser()]
 		await result(tournamentId, a, "Pending")
-		await result(tournamentId, b, "Paid")
+		await result(tournamentId, b, "Posted")
 
 		const res = await t.http(admin).post(`/events/${evt.id}/close`).expect(201)
 		const body = res.body as EventCloseout
 
 		expect(body.closed).toBe(true)
-		expect(await statuses(tournamentId)).toEqual(["Confirmed", "Paid"])
+		expect(await statuses(tournamentId)).toEqual(["Confirmed", "Posted"])
 		const audits = await testDb().select().from(adminAuditEntry)
 		expect(audits).toEqual([
 			expect.objectContaining({

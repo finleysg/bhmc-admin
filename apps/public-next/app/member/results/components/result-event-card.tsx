@@ -85,7 +85,7 @@ export function ResultEventCard({ summary }: ResultEventCardProps) {
 						{summary.payouts.map((payout, i) => {
 							const status = payout.payoutStatus.toLowerCase()
 							const badgeClass =
-								status === "paid"
+								status === "posted" || status === "delivered"
 									? "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300"
 									: status === "confirmed"
 										? "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300"

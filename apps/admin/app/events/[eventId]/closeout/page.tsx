@@ -7,6 +7,7 @@ import type {
 	IntegrationLog,
 } from "@repo/domain/types"
 
+import { MoneyWarnings } from "@/components/money-warnings"
 import { Badge } from "@/components/shadcn/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/shadcn/card"
 import { apiGet, apiRequest } from "@/lib/server-api"
@@ -99,16 +100,7 @@ export default async function CloseoutPage({ params }: { params: Promise<{ event
 
 	return (
 		<div className="mx-auto max-w-3xl space-y-4 md:py-8">
-			{warnings.map((warning) => (
-				<div
-					key={warning}
-					role="alert"
-					className="rounded-md border-2 border-destructive bg-destructive/10 p-4 text-destructive"
-				>
-					<p className="text-lg font-bold">Stop: the skins money doesn&apos;t add up</p>
-					<p>{warning}</p>
-				</div>
-			))}
+			<MoneyWarnings warnings={warnings} />
 			<Card>
 				<CardHeader>
 					<CardTitle className="flex items-center gap-2">

@@ -18,6 +18,7 @@ import { LibraryModule } from "./library"
 import { MailModule } from "./mail/mail.module"
 import { McpModule } from "./mcp/mcp.module"
 import { OAuthModule } from "./oauth"
+import { PayoutsModule } from "./payouts"
 import { PhotosModule } from "./photos"
 import { PostHogModule } from "./posthog"
 import { ReadinessModule } from "./readiness"
@@ -47,6 +48,7 @@ import { StripeModule } from "./stripe/stripe.module"
 		MailModule,
 		McpModule,
 		OAuthModule,
+		PayoutsModule,
 		PhotosModule,
 		ReadinessModule,
 		CloseoutModule,

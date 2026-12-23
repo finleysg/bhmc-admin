@@ -734,7 +734,7 @@ export class ReportsService {
 		for (const { title, lines } of report.sections) {
 			summary.addRow([title]).font = { bold: true, underline: true }
 			for (const line of lines) {
-				summary.addRow([line.label, line.amount]).font = { bold: !line.entries }
+				summary.addRow([line.label, line.amount]).font = { bold: line.isTotal === true }
 			}
 			summary.addRow([])
 		}

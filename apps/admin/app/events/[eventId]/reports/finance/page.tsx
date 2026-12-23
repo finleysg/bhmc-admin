@@ -1,5 +1,6 @@
 "use client"
 
+import { ChevronRightIcon } from "@heroicons/react/24/outline"
 import { useParams } from "next/navigation"
 
 import { ReportPage } from "@/components/report-page"
@@ -42,13 +43,16 @@ const Line = ({ line }: { line: FinanceReportLine }) => {
 	)
 	if (!line.entries?.length) {
 		return (
-			<div className={`flex justify-between py-1 ${line.entries ? "" : "font-bold"}`}>{amount}</div>
+			<div className={`flex justify-between py-1 pl-6 ${line.isTotal ? "font-bold" : ""}`}>
+				{amount}
+			</div>
 		)
 	}
 	return (
-		<details>
-			<summary className="flex justify-between py-1 cursor-pointer hover:bg-base-200">
-				{amount}
+		<details className="group">
+			<summary className="flex items-center gap-2 py-1 cursor-pointer hover:bg-base-200">
+				<ChevronRightIcon className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" />
+				<span className="flex flex-1 justify-between">{amount}</span>
 			</summary>
 			<Entries entries={line.entries} />
 		</details>
@@ -97,6 +101,7 @@ export default function FinanceReportPage() {
 			fetchPath={`/api/events/${eventId}/reports/finance`}
 			excelPath={`/api/events/${eventId}/reports/finance/excel`}
 			filenamePrefix="finance-report"
+			showCount={false}
 		>
 			{(data) => <FinanceSummary data={data} />}
 		</ReportPage>

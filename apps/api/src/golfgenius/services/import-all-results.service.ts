@@ -6,6 +6,7 @@ import {
 	TournamentData,
 } from "@repo/domain/types"
 
+import { SettledPayoutsError } from "../../events/events.repository"
 import { EventsService } from "../../events/events.service"
 import { EventRosterService } from "../../registration/services/event-roster.service"
 import { ApiClient } from "../api-client"
@@ -229,11 +230,15 @@ export class ImportAllResultsService {
 			onTournamentComplete?.(true, tournamentData.name)
 		} catch (error) {
 			const errorMessage = error instanceof Error ? error.message : String(error)
-			result.errors.push(`Unexpected error: ${errorMessage}`)
-			this.logger.error("Unexpected error importing results", {
-				tournamentId: tournamentData.id,
-				error: errorMessage,
-			})
+			if (error instanceof SettledPayoutsError) {
+				result.errors.push(errorMessage)
+			} else {
+				result.errors.push(`Unexpected error: ${errorMessage}`)
+				this.logger.error("Unexpected error importing results", {
+					tournamentId: tournamentData.id,
+					error: errorMessage,
+				})
+			}
 
 			// Call tournament completion callback on failure
 			onTournamentComplete?.(false, tournamentData.name)

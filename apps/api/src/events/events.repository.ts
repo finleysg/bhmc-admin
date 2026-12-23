@@ -1,6 +1,6 @@
 import { and, count, eq, inArray } from "drizzle-orm"
 
-import { EventTypeChoices } from "@repo/domain/types"
+import { EventTypeChoices, PayoutStatusChoices } from "@repo/domain/types"
 
 import { Inject, Injectable } from "@nestjs/common"
 
@@ -27,6 +27,17 @@ import {
 	type RoundInsert,
 	type TournamentInsert,
 } from "../database"
+
+const UNSETTLED: string[] = [PayoutStatusChoices.PENDING, PayoutStatusChoices.CONFIRMED]
+
+/** A tournament's payouts are posted or delivered, so its results can't be replaced. */
+export class SettledPayoutsError extends Error {
+	constructor() {
+		super(
+			"Its payouts are already posted or delivered, so its results were kept and not imported again. To replace them, a superuser must reverse the payouts first.",
+		)
+	}
+}
 
 @Injectable()
 export class EventsRepository {
@@ -134,10 +145,19 @@ export class EventsRepository {
 		return this.drizzle.db.select().from(tournament).where(eq(tournament.eventId, eventId))
 	}
 
+	/** Deletes a tournament's results, unless any have been paid (SettledPayoutsError). */
 	async deleteTournamentResults(tournamentId: number): Promise<void> {
-		await this.drizzle.db
-			.delete(tournamentResult)
-			.where(eq(tournamentResult.tournamentId, tournamentId))
+		await this.drizzle.db.transaction(async (tx) => {
+			const rows = await tx
+				.select({ status: tournamentResult.payoutStatus })
+				.from(tournamentResult)
+				.where(eq(tournamentResult.tournamentId, tournamentId))
+				.for("update")
+			if (rows.some((r) => r.status && !UNSETTLED.includes(r.status))) {
+				throw new SettledPayoutsError()
+			}
+			await tx.delete(tournamentResult).where(eq(tournamentResult.tournamentId, tournamentId))
+		})
 	}
 
 	async deleteTournamentPoints(tournamentId: number): Promise<void> {

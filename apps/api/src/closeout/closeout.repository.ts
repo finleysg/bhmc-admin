@@ -225,7 +225,7 @@ export class CloseoutRepository {
 
 	/**
 	 * Confirms the event's Pending results (locking them first) and returns how many. Results
-	 * already Confirmed or Paid are left as they are.
+	 * already Confirmed, Posted, or Delivered are left as they are.
 	 */
 	async confirmPendingPayouts(tx: MySql2Database, eventId: number): Promise<number> {
 		const rows = await tx

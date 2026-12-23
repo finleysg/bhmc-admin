@@ -19,6 +19,8 @@ describe("admin roles (ADR 0003)", () => {
 		users.eventAdmin = await createUser({ roles: ["event-admin"] })
 		users.clubAdmin = await createUser({ roles: ["club-admin"] })
 		users.board = await createUser({ roles: ["board"] })
+		users.payouts = await createUser({ roles: ["payouts"] })
+		users.boardAndPayouts = await createUser({ roles: ["board", "payouts"] })
 		users.superuser = await createUser({ superuser: true })
 	})
 
@@ -53,9 +55,19 @@ describe("admin roles (ADR 0003)", () => {
 			allowed: ["event-admin", "club-admin"],
 		},
 		{
-			name: "GET payouts (event-only endpoint on the same controller)",
+			name: "GET payouts",
 			call: (u) => t.http(u).get(`/events/${eventId}/payouts`),
+			allowed: ["event-admin", "payouts"],
+		},
+		{
+			name: "GET event setup",
+			call: (u) => t.http(u).get(`/events/${eventId}/setup`),
 			allowed: ["event-admin"],
+		},
+		{
+			name: "GET settings",
+			call: (u) => t.http(u).get("/settings"),
+			allowed: ["club-admin"],
 		},
 		{
 			name: "GET player search",
@@ -69,18 +81,20 @@ describe("admin roles (ADR 0003)", () => {
 		},
 	]
 
-	const roleOf: Record<string, AdminRole | null> = {
-		member: null,
-		staff: null,
-		eventAdmin: "event-admin",
-		clubAdmin: "club-admin",
-		board: "board",
+	const rolesOf: Record<string, AdminRole[]> = {
+		member: [],
+		staff: [],
+		eventAdmin: ["event-admin"],
+		clubAdmin: ["club-admin"],
+		board: ["board"],
+		payouts: ["payouts"],
+		boardAndPayouts: ["board", "payouts"],
 	}
 
 	for (const endpoint of endpoints) {
 		describe(endpoint.name, () => {
-			for (const [who, role] of Object.entries(roleOf)) {
-				const allowed = role !== null && endpoint.allowed.includes(role)
+			for (const [who, roles] of Object.entries(rolesOf)) {
+				const allowed = roles.some((role) => endpoint.allowed.includes(role))
 				it(`${allowed ? "allows" : "forbids"} ${who}`, async () => {
 					const res = await endpoint.call(users[who])
 					if (allowed) expect(res.status).not.toBe(403)

@@ -11,7 +11,12 @@ const replace = jest.fn()
 
 function renderAt(
 	pathname: string,
-	access: { hasAdminAccess?: boolean; hasBoardAccess?: boolean; isAuthenticated?: boolean },
+	access: {
+		hasAdminAccess?: boolean
+		hasBoardAccess?: boolean
+		hasPayoutsAccess?: boolean
+		isAuthenticated?: boolean
+	},
 ) {
 	jest.mocked(usePathname).mockReturnValue(pathname)
 	jest.mocked(useRouter).mockReturnValue({ replace } as unknown as ReturnType<typeof useRouter>)
@@ -20,6 +25,7 @@ function renderAt(
 		isAuthenticated: true,
 		hasAdminAccess: false,
 		hasBoardAccess: false,
+		hasPayoutsAccess: false,
 		...access,
 	} as ReturnType<typeof useAuth>)
 	render(
@@ -51,6 +57,24 @@ describe("AdminRoleGuard", () => {
 			expect(screen.getByText("content")).toBeInTheDocument()
 		},
 	)
+
+	it("keeps a Payouts-only user to the payouts pages", () => {
+		renderAt("/events/7", { hasPayoutsAccess: true })
+		expect(replace).toHaveBeenCalledWith("/payouts")
+
+		replace.mockClear()
+		renderAt("/payouts/7", { hasPayoutsAccess: true })
+		expect(replace).not.toHaveBeenCalled()
+	})
+
+	it("combines narrow roles: both areas and the dashboard, nothing else", () => {
+		const both = { hasBoardAccess: true, hasPayoutsAccess: true }
+		for (const path of ["/", "/library", "/payouts"]) renderAt(path, both)
+		expect(replace).not.toHaveBeenCalled()
+
+		renderAt("/events", both)
+		expect(replace).toHaveBeenCalledWith("/")
+	})
 
 	it("sends a user with no role to /restricted", () => {
 		renderAt("/library", {})

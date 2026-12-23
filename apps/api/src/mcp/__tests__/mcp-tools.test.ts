@@ -2,6 +2,7 @@ import { ConflictException } from "@nestjs/common"
 import type { DjangoUser } from "@repo/domain/types"
 
 import type { CloseoutService, ResultsPdfService } from "../../closeout"
+import type { PayoutsService } from "../../payouts"
 import type { ContentService } from "../../content"
 import type { DocumentsService } from "../../documents"
 import type { EventSetupService } from "../../events/setup/event-setup.service"
@@ -142,6 +143,7 @@ describe("McpTools", () => {
 		planAdd: jest.fn(),
 		add: jest.fn(),
 	}
+	const payouts = { forSeason: jest.fn(), forEvent: jest.fn(), settle: jest.fn() }
 	const tools = new McpTools(
 		readiness as unknown as ReadinessService,
 		{} as InspectorService,
@@ -164,6 +166,7 @@ describe("McpTools", () => {
 		reports as unknown as ReportsService,
 		resultsPdf as unknown as ResultsPdfService,
 		eventPlayers as unknown as EventPlayerService,
+		payouts as unknown as PayoutsService,
 	)
 	const ctx: ToolContext = { user: user(["Event Admin"]), audit: { actorId: 7, client: "mcp" } }
 	const byName = (name: string) => tools.all.find((t) => t.name === name)!
@@ -178,6 +181,25 @@ describe("McpTools", () => {
 	}
 
 	beforeEach(() => jest.clearAllMocks())
+
+	it("previews settling payouts, and settles only with apply", async () => {
+		payouts.forEvent.mockResolvedValue({
+			groups: [{ method: "Cash", status: "Confirmed", readyTotal: 40, players: [] }],
+			warnings: ["Skins pay out $40"],
+		})
+		const args = { eventId: 721, method: "Cash" }
+
+		const preview = await run("settle_event_payouts", args)
+		expect(JSON.parse(preview.content[0].text)).toMatchObject({
+			dryRun: true,
+			wouldMark: 40,
+			warnings: ["Skins pay out $40"],
+		})
+		expect(payouts.settle).not.toHaveBeenCalled()
+
+		await run("settle_event_payouts", { ...args, apply: true })
+		expect(payouts.settle).toHaveBeenCalledWith(721, { method: "Cash" }, ctx.audit)
+	})
 
 	it("offers each user only the tools their roles allow", () => {
 		const names = (u: DjangoUser) => tools.forUser(u).map((t) => t.name)

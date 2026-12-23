@@ -40,6 +40,11 @@ export interface FinanceData {
 	}[]
 }
 
+const UNMATCHED = "Not matched to a fee"
+const FEES_PAID = "Stripe fees paid by players"
+const FEES_RETURNED = "Stripe fees returned to players"
+const LAST = [FEES_PAID, FEES_RETURNED, UNMATCHED]
+
 const GREENS_FEE = "Greens Fee"
 const CART_FEE = "Cart Fee"
 
@@ -71,12 +76,16 @@ class Lines {
 		return [...this.byLabel.keys()].reduce((sum, label) => sum + this.cents(label), 0)
 	}
 
+	/** In the order first added, with what isn't a fee type last. */
 	toLines(): FinanceReportLine[] {
-		return [...this.byLabel].map(([label, entries]) => ({
-			label,
-			amount: this.cents(label) / 100,
-			entries,
-		}))
+		const last = (label: string) => LAST.indexOf(label)
+		return [...this.byLabel]
+			.sort(([a], [b]) => last(a) - last(b))
+			.map(([label, entries]) => ({
+				label,
+				amount: this.cents(label) / 100,
+				entries,
+			}))
 	}
 }
 
@@ -138,7 +147,7 @@ export function buildFinanceReport(eventId: number, data: FinanceData): FinanceR
 			const difference = toCents(p.amount) - paidCents
 			if (difference !== 0 && difference !== stripeFeeCents) {
 				differs++
-				collected.add("Not matched to a fee", {
+				collected.add(UNMATCHED, {
 					...base,
 					name: p.userName,
 					description: "The payment's amount differs from its fees",
@@ -147,7 +156,7 @@ export function buildFinanceReport(eventId: number, data: FinanceData): FinanceR
 				paidCents += difference
 			}
 			const fee = { ...base, name: p.userName, description: "Stripe fee" }
-			collected.add("Stripe fees paid by players", { ...fee, amount: stripeFeeCents / 100 })
+			collected.add(FEES_PAID, { ...fee, amount: stripeFeeCents / 100 })
 			stripeCost.add("Stripe fees", { ...fee, amount: stripeFeeCents / 100 })
 		}
 		methods.add(methodLabel(p.code), {
@@ -190,7 +199,7 @@ export function buildFinanceReport(eventId: number, data: FinanceData): FinanceR
 		}
 		if (whole) {
 			const stripeFee = Math.min(left, stripeFeeCents)
-			refunded.add("Stripe fees returned to players", {
+			refunded.add(FEES_RETURNED, {
 				...refundOf,
 				description: "Stripe fee",
 				amount: stripeFee / 100,
@@ -200,7 +209,7 @@ export function buildFinanceReport(eventId: number, data: FinanceData): FinanceR
 		if (left > 0) {
 			unmatchedCount++
 			unmatchedCents += left
-			refunded.add("Not matched to a fee", {
+			refunded.add(UNMATCHED, {
 				...refundOf,
 				description:
 					sent
@@ -257,7 +266,7 @@ export function buildFinanceReport(eventId: number, data: FinanceData): FinanceR
 
 	const section = (title: string, lines: Lines, totalLabel: string): FinanceReportSection => ({
 		title,
-		lines: [...lines.toLines(), { label: totalLabel, amount: lines.total() / 100 }],
+		lines: [...lines.toLines(), { label: totalLabel, amount: lines.total() / 100, isTotal: true }],
 	})
 	const net = collected.total() - refunded.total()
 	const balance = net - payouts.total() - stripeCost.total() - passThrough.total()
@@ -281,7 +290,7 @@ export function buildFinanceReport(eventId: number, data: FinanceData): FinanceR
 						entries: l.entries!.map((e) => ({ ...e, amount: -e.amount })),
 					})),
 					{ label: "Pass-through fees", amount: -passThrough.total() / 100 || 0 },
-					{ label: "Balance", amount: balance / 100 },
+					{ label: "Balance", amount: balance / 100, isTotal: true },
 				],
 			},
 		],

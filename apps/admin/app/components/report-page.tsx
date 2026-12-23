@@ -13,6 +13,8 @@ interface ReportPageProps<T> {
 	fetchPath: string
 	excelPath: string
 	filenamePrefix: string
+	/** Shows how many records there are beside the title (default: yes). */
+	showCount?: boolean
 	children: (data: T | null) => ReactNode
 }
 
@@ -22,6 +24,7 @@ export function ReportPage<T>({
 	fetchPath,
 	excelPath,
 	filenamePrefix,
+	showCount = true,
 	children,
 }: ReportPageProps<T>) {
 	const { data, loading, error } = useAuthenticatedFetch<T>(fetchPath)
@@ -64,7 +67,7 @@ export function ReportPage<T>({
 				<div className="flex items-center justify-between mb-4">
 					<h1 className="text-xl text-info font-bold">
 						{title}
-						{!isSingleObject && (
+						{showCount && !isSingleObject && (
 							<span>
 								{" "}
 								({recordCount} {recordCount === 1 ? "record" : "records"})

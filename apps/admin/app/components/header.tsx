@@ -21,11 +21,11 @@ function getTitle(pathname: string): string {
 				return "Event Reports"
 			}
 			if (subpage === "players") return "Player Management"
-			if (subpage === "payouts") return "Payout Status"
 			if (subpage === "copy") return "Copy Event"
 		}
 		return "Event Administration"
 	}
+	if (segments[0] === "payouts") return "Payouts"
 	if (segments[0] === "library") return "Document Library"
 	return "BHMC Administration"
 }

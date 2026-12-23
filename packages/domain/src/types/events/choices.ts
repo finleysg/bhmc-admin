@@ -67,7 +67,10 @@ export const PayoutChoices = {
 export const PayoutStatusChoices = {
 	PENDING: "Pending",
 	CONFIRMED: "Confirmed",
-	PAID: "Paid",
+	/** Credit entered in the pro shop's system: final. */
+	POSTED: "Posted",
+	/** Cash at the pro shop for pickup: final. */
+	DELIVERED: "Delivered",
 } as const
 
 export const TournamentFormatChoices = {
