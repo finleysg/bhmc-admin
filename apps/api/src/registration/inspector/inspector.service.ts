@@ -8,7 +8,6 @@ import {
 import type { MySql2Database } from "drizzle-orm/mysql2"
 import { z } from "zod"
 
-import { getAmount } from "@repo/domain/functions"
 import {
 	NotificationTypeChoices,
 	RegistrationStatusChoices,
@@ -23,10 +22,9 @@ import {
 import { AuditService, type AuditContext } from "../../audit"
 import { toPage, type Paging } from "../../common"
 import { DrizzleService, toDbString, type PaymentRow, type RefundRow } from "../../database"
-import { toEventFee } from "../../events"
+import { feeAmountFor } from "../fee-amount"
 import { parseBody } from "../../events/setup/event-setup.schemas"
 import { StripeService } from "../../stripe/stripe.service"
-import { toPlayer } from "../mappers"
 import { ChangeLogService } from "../services/changelog.service"
 import { RefundService } from "../services/refund.service"
 import { RegistrationBroadcastService } from "../services/registration-broadcast.service"
@@ -427,11 +425,7 @@ export class InspectorService {
 				? await this.repository.findSessionFee(tx, slot.sessionId, eventFeeId)
 				: null
 			const startDate = await this.repository.findEventStartDate(tx, eventId)
-			const amount = values.waived
-				? 0
-				: sessionFee
-					? Number(sessionFee.amount)
-					: getAmount(toEventFee(fee), toPlayer(playerRow), new Date(startDate))
+			const amount = values.waived ? 0 : feeAmountFor(fee, playerRow, sessionFee, startDate)
 
 			const userId =
 				(await this.repository.findRegistrationUserId(tx, slot.registrationId)) ?? playerRow.userId

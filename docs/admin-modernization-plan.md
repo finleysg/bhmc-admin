@@ -261,6 +261,13 @@ Built so far:
 - **Settled is final.** Import Results keeps a tournament's results once any of its payouts are settled, and reports it as an error on the checklist. Only a superuser can reverse (`payouts.credit.reverse`, `payouts.cash.reverse`), with a reason.
 - **Reminders** in the daily alert email ("Payouts to finish"): credit still Confirmed 3 days after the event was closed, and cash 7 days after, each with its own days and recipients in Settings (Event Admins when empty). Each links to the event's payouts page, sign-in required, using the API's `ADMIN_URL` (no link when unset). "Remind later" on that page puts one kind off for everyone for some days (`core_payoutsnooze`), cleared when the payouts are settled.
 - **Agents:** MCP `list_payouts`, `get_event_payouts`, `settle_event_payouts`, and `snooze_payout_reminder`; CLI `payouts list|show|settle|snooze`. Neither can reverse.
+- **Marking without emails:** a superuser can skip the players' emails (`notify: false`), for cleaning up old payouts.
+- **Check-in** (`/check-in`, `apps/api/src/registration/check-in`), for the new Starter role and Event Admins. An event's groups in tee order from the imported tee sheet (players missing from it listed after, as they signed up), each player's fees, and "Record cash". A required fee, or one on a payment request, that isn't paid is owed; an online payment begun and not finished is shown as such.
+  - Every paid fee is listed, read-only. Greens and cart fees are paid in the pro shop, never at the tee, so unpaid ones aren't shown or accepted (by name, `CourseFeeNames`, shared with the finance report).
+  - Team skins are one payment for the team: once a player pays, they are paid for the teammates. Teams are players who signed up together, in sign-up order; partners who signed up separately are found on the tee sheet, when a group's leftover players make exactly one team.
+  - Cash is a confirmed "Cash" payment (`payment_key` "check-in"), audited as `check-in.cash.record`, and shows as cash in the finance report. It can be undone there (`check-in.cash.undo`), which removes it.
+  - Taking cash first closes the player's unfinished online payment: its PaymentIntent is canceled at Stripe (nothing is recorded if it was paid, or Stripe can't be reached) and the player's fees leave it. Others on that payment can still pay theirs.
+  - A player held for payment is reserved when they pay. Expiry cleanup no longer deletes confirmed payments, and keeps the registration's user while any of its players are reserved.
 - **Payment report:** the refunded total leaves out refunds without a Stripe refund ID, dates are in club time, and the Excel file has Fees and Refunds sheets.
 
 ### 8. Registration Repairs and Event Player Management (done)

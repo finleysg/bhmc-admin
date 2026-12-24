@@ -20,6 +20,7 @@ describe("admin roles (ADR 0003)", () => {
 		users.clubAdmin = await createUser({ roles: ["club-admin"] })
 		users.board = await createUser({ roles: ["board"] })
 		users.payouts = await createUser({ roles: ["payouts"] })
+		users.starter = await createUser({ roles: ["starter"] })
 		users.boardAndPayouts = await createUser({ roles: ["board", "payouts"] })
 		users.superuser = await createUser({ superuser: true })
 	})
@@ -60,6 +61,16 @@ describe("admin roles (ADR 0003)", () => {
 			allowed: ["event-admin", "payouts"],
 		},
 		{
+			name: "GET check-in",
+			call: (u) => t.http(u).get(`/check-in/${eventId}`),
+			allowed: ["event-admin", "starter"],
+		},
+		{
+			name: "GET registration inspector",
+			call: (u) => t.http(u).get(`/registration-inspector/events/${eventId}/registrations`),
+			allowed: ["event-admin"],
+		},
+		{
 			name: "GET event setup",
 			call: (u) => t.http(u).get(`/events/${eventId}/setup`),
 			allowed: ["event-admin"],
@@ -88,6 +99,7 @@ describe("admin roles (ADR 0003)", () => {
 		clubAdmin: ["club-admin"],
 		board: ["board"],
 		payouts: ["payouts"],
+		starter: ["starter"],
 		boardAndPayouts: ["board", "payouts"],
 	}
 

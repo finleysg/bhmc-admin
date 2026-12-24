@@ -40,6 +40,13 @@ export default async function EventHubPage({ params }: { params: Promise<{ event
 				/>
 
 				<LinkCard
+					title="Check-in"
+					description="Groups in tee order: who owes a fee, and recording cash."
+					href={`/check-in/${eventId}`}
+					icon={"🚩"}
+				/>
+
+				<LinkCard
 					title="Results and Closeout"
 					description="Import scores, points, results, low scores, and champions, then close the event."
 					href={`/events/${eventId}/closeout`}

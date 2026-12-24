@@ -24,6 +24,7 @@ describe("landingPageFor", () => {
 		["a Board member", user(["Board"]), "/library"],
 		["a document admin", user(["Board", "Document Admin"]), "/library"],
 		["Payouts", user(["Payouts"]), "/payouts"],
+		["a Starter", user(["Starter"]), "/check-in"],
 		["a Board member with Payouts", user(["Board", "Payouts"]), "/"],
 		["an Event and Club Admin", user(["Event Admin", "Club Admin"]), "/"],
 		["a Club Admin on the board", user(["Club Admin", "Board"]), "/"],

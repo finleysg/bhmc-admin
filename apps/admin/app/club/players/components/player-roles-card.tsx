@@ -48,6 +48,11 @@ const ROLE_OPTIONS: { role: AdminRole; label: string; description: string }[] = 
 		label: "Payouts",
 		description: "Only event payouts: marks credit posted and cash delivered.",
 	},
+	{
+		role: "starter",
+		label: "Starter",
+		description: "Only check-in: sees who owes a fee at the tee and records cash.",
+	},
 ]
 
 interface PlayerRolesCardProps {

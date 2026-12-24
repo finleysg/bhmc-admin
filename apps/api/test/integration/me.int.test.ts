@@ -40,7 +40,7 @@ describe("GET /me", () => {
 
 		expect(res.body).toMatchObject({
 			isSuperuser: true,
-			roles: ["board", "club-admin", "document-admin", "event-admin", "payouts"],
+			roles: ["board", "club-admin", "document-admin", "event-admin", "payouts", "starter"],
 		})
 	})
 

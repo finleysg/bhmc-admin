@@ -35,6 +35,8 @@ export class CleanupService {
 			const payments = await this.paymentsRepository.findPaymentsForRegistration(reg.id)
 			this.logger.log(`Found ${payments.length} payments to delete.`)
 			for (const payment of payments) {
+				// Money taken for one player of the group (cash at check-in) outlives the others' hold.
+				if (payment.confirmed) continue
 				this.logger.log(`Deleting fees and payment for id ${payment.id}`)
 				await this.paymentsRepository.deletePaymentDetailsByPayment(payment.id)
 				await this.paymentsRepository.deletePayment(payment.id)
@@ -48,8 +50,14 @@ export class CleanupService {
 			const slotIds = reg.slots.map((s) => s.id)
 			await this.releaseSlots(slotIds, canChoose)
 
-			// Null out userId/expires instead of deleting (preserves changelog FK)
-			await this.repository.updateRegistration(reg.id, { userId: null, expires: null })
+			// Null out userId/expires instead of deleting (preserves changelog FK). Players already
+			// reserved keep the registration, and so its user.
+			const remaining = await this.repository.findRegistrationSlotsByRegistrationId(reg.id)
+			const hasReserved = remaining.some((s) => s.status === RegistrationStatusChoices.RESERVED)
+			await this.repository.updateRegistration(
+				reg.id,
+				hasReserved ? { expires: null } : { userId: null, expires: null },
+			)
 
 			if (reg.userId) {
 				void this.changeLog.log({

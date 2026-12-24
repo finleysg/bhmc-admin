@@ -73,6 +73,15 @@ export const PayoutStatusChoices = {
 	DELIVERED: "Delivered",
 } as const
 
+/**
+ * Fees collected for the golf course, by fee type name: passed through in the finance report, and
+ * paid in the pro shop, never at the tee.
+ */
+export const CourseFeeNames = {
+	GREENS: "Greens Fee",
+	CART: "Cart Fee",
+} as const
+
 export const TournamentFormatChoices = {
 	SKINS: "skins",
 	STABLEFORD: "stableford",

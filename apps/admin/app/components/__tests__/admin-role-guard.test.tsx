@@ -15,6 +15,7 @@ function renderAt(
 		hasAdminAccess?: boolean
 		hasBoardAccess?: boolean
 		hasPayoutsAccess?: boolean
+		hasCheckInAccess?: boolean
 		isAuthenticated?: boolean
 	},
 ) {
@@ -26,6 +27,7 @@ function renderAt(
 		hasAdminAccess: false,
 		hasBoardAccess: false,
 		hasPayoutsAccess: false,
+		hasCheckInAccess: false,
 		...access,
 	} as ReturnType<typeof useAuth>)
 	render(
@@ -64,6 +66,15 @@ describe("AdminRoleGuard", () => {
 
 		replace.mockClear()
 		renderAt("/payouts/7", { hasPayoutsAccess: true })
+		expect(replace).not.toHaveBeenCalled()
+	})
+
+	it("keeps a Starter to check-in", () => {
+		renderAt("/payouts", { hasCheckInAccess: true })
+		expect(replace).toHaveBeenCalledWith("/check-in")
+
+		replace.mockClear()
+		renderAt("/check-in/7", { hasCheckInAccess: true })
 		expect(replace).not.toHaveBeenCalled()
 	})
 

@@ -35,6 +35,9 @@ import {
 	EventPlayerService,
 	EventPlayersController,
 	MemberGroupController,
+	CheckInController,
+	CheckInRepository,
+	CheckInService,
 } from "./"
 import { PlayersController } from "./controllers/players.controller"
 
@@ -48,6 +51,7 @@ import { PlayersController } from "./controllers/players.controller"
 		forwardRef(() => StripeModule),
 	],
 	controllers: [
+		CheckInController,
 		EventPlayersController,
 		MemberGroupController,
 		AdminRegistrationController,
@@ -58,6 +62,8 @@ import { PlayersController } from "./controllers/players.controller"
 		UserRegistrationController,
 	],
 	providers: [
+		CheckInRepository,
+		CheckInService,
 		EventPlayerNotifier,
 		EventPlayerRepository,
 		EventPlayerService,

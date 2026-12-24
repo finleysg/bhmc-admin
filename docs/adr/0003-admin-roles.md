@@ -10,6 +10,7 @@ Today the admin app admits only superusers, but the API's `@Admin()` check admit
 | Club Admin  | Membership and club players, documents, photos, announcements, club content and records, membership reports, Settings                                                   |
 | Board       | The Document Library ([ADR 0007](0007-document-library.md)). Board members who also hold Document Admin are its document admins.                                        |
 | Payouts     | Event payouts only: seeing them, and marking credit posted and cash delivered. Event Admin covers this too.                                                             |
+| Starter     | Check-in only (`/check-in`): who owes a fee at the tee, and recording or undoing cash taken there. Event Admin covers this too.                                         |
 
 ## Consequences
 

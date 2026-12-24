@@ -28,7 +28,8 @@ export interface DjangoUser {
 }
 
 /** Admin roles, each backed by a Django auth group (ADR 0003). */
-export type AdminRole = "event-admin" | "club-admin" | "board" | "document-admin" | "payouts"
+export type AdminRole =
+	"event-admin" | "club-admin" | "board" | "document-admin" | "payouts" | "starter"
 
 export const ADMIN_ROLE_GROUPS: Record<AdminRole, string> = {
 	"event-admin": "Event Admin",
@@ -36,6 +37,7 @@ export const ADMIN_ROLE_GROUPS: Record<AdminRole, string> = {
 	board: "Board",
 	"document-admin": "Document Admin",
 	payouts: "Payouts",
+	starter: "Starter",
 }
 
 /** A player's admin roles, as managed in club player management. */

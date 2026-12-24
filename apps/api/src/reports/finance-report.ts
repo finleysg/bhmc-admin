@@ -1,9 +1,10 @@
 import { formatCurrency } from "@repo/domain/functions"
-import type {
-	FinanceReport,
-	FinanceReportEntry,
-	FinanceReportLine,
-	FinanceReportSection,
+import {
+	CourseFeeNames,
+	type FinanceReport,
+	type FinanceReportEntry,
+	type FinanceReportLine,
+	type FinanceReportSection,
 } from "@repo/domain/types"
 
 import { isPaymentIntentId, isStripeRefundId } from "../registration/inspector/stripe-check"
@@ -45,8 +46,7 @@ const FEES_PAID = "Stripe fees paid by players"
 const FEES_RETURNED = "Stripe fees returned to players"
 const LAST = [FEES_PAID, FEES_RETURNED, UNMATCHED]
 
-const GREENS_FEE = "Greens Fee"
-const CART_FEE = "Cart Fee"
+const { GREENS: GREENS_FEE, CART: CART_FEE } = CourseFeeNames
 
 const toCents = (dollars: number) => Math.round(dollars * 100)
 const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`

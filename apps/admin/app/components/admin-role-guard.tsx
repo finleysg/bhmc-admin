@@ -21,11 +21,22 @@ function redirectFor(pathname: string, hasAdminAccess: boolean, areas: string[])
 }
 
 export function AdminRoleGuard({ children }: { children: React.ReactNode }) {
-	const { isAuthenticated, hasAdminAccess, hasBoardAccess, hasPayoutsAccess, isLoading } = useAuth()
+	const {
+		isAuthenticated,
+		hasAdminAccess,
+		hasBoardAccess,
+		hasPayoutsAccess,
+		hasCheckInAccess,
+		isLoading,
+	} = useAuth()
 	const router = useRouter()
 	const pathname = usePathname()
 
-	const areas = [...(hasBoardAccess ? ["/library"] : []), ...(hasPayoutsAccess ? ["/payouts"] : [])]
+	const areas = [
+		...(hasBoardAccess ? ["/library"] : []),
+		...(hasPayoutsAccess ? ["/payouts"] : []),
+		...(hasCheckInAccess ? ["/check-in"] : []),
+	]
 	const isUnguarded = isUnder(pathname, UNGUARDED_ROUTES)
 	const target =
 		!isLoading && !isUnguarded && isAuthenticated

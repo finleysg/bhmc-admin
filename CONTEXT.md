@@ -16,6 +16,9 @@ _Avoid_: Staff, superuser
 The pro shop liaison or treasurer, permitted only to see event payouts and mark them posted or delivered.
 _Avoid_: Treasurer (a person who may hold it)
 
+**Starter**:
+Who calls groups to the first tee, usually pro shop staff, permitted only to use check-in.
+
 ## Event setup
 
 **Season**:
@@ -74,6 +77,12 @@ The informal window (about a day) after results are published during which playe
 **Close (an event)**:
 Declaring an event's results final after the challenge period, which confirms its payouts.
 _Avoid_: Confirm results, complete (which refers to the Golf Genius step)
+
+## Check-in
+
+**Check-in**:
+The starter's work at the first tee: seeing which players in a group still owe a fee and recording the cash they pay.
+_Avoid_: Registration, arrival
 
 ## Payouts
 

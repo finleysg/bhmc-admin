@@ -8,7 +8,7 @@ import { PageLayout } from "./components/ui/page-layout"
 import { PageHeader } from "./components/ui/page-header"
 
 export default function Home() {
-	const { user, hasBoardAccess, hasPayoutsAccess } = useAuth()
+	const { user, hasBoardAccess, hasPayoutsAccess, hasCheckInAccess } = useAuth()
 	const signedIn = user !== null
 
 	return (
@@ -49,6 +49,16 @@ export default function Home() {
 						href="/events"
 						disabled={false}
 						icon={"📅"}
+					/>
+				)}
+
+				{hasCheckInAccess && (
+					<LinkCard
+						title="Check-in"
+						description="See who owes a fee at the tee, and record cash."
+						href="/check-in"
+						disabled={false}
+						icon={"🚩"}
 					/>
 				)}
 

@@ -26,6 +26,7 @@ function getTitle(pathname: string): string {
 		return "Event Administration"
 	}
 	if (segments[0] === "payouts") return "Payouts"
+	if (segments[0] === "check-in") return "Check-in"
 	if (segments[0] === "library") return "Document Library"
 	return "BHMC Administration"
 }

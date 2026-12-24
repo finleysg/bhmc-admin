@@ -16,6 +16,8 @@ interface AuthContextType {
 	hasBoardAccess: boolean
 	/** Can see and settle event payouts: the Payouts role, or Event Admin */
 	hasPayoutsAccess: boolean
+	/** Can use check-in at the first tee: the Starter role, or Event Admin */
+	hasCheckInAccess: boolean
 	login: (
 		email: string,
 		password: string,
@@ -80,6 +82,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 			hasAdminAccess: user ? hasAdminRole(user, ["event-admin", "club-admin"]) : false,
 			hasBoardAccess: user ? hasAdminRole(user, ["board"]) : false,
 			hasPayoutsAccess: user ? hasAdminRole(user, ["payouts", "event-admin"]) : false,
+			hasCheckInAccess: user ? hasAdminRole(user, ["starter", "event-admin"]) : false,
 			login,
 			logout,
 			refreshUser,
