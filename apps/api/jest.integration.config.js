@@ -6,7 +6,12 @@ module.exports = {
 	roots: ["<rootDir>/test/integration"],
 	testMatch: ["**/*.int.test.ts"],
 	moduleFileExtensions: ["ts", "tsx", "js", "jsx", "json"],
+	globalSetup: "<rootDir>/test/integration/support/global-setup.ts",
+	// The emails never use code blocks, and loading its syntax highlighter (prismjs) takes over a
+	// second in every test file.
+	moduleNameMapper: {
+		"^@react-email/code-block$": "<rootDir>/test/integration/support/empty.ts",
+	},
 	setupFiles: ["<rootDir>/test/integration/support/env.ts"],
-	maxWorkers: 1,
 	testTimeout: 30000,
 }

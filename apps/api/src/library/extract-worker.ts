@@ -1,9 +1,8 @@
 /**
  * Runs in a worker thread (see extract.ts), so a parser that hangs or eats memory can be
- * killed without taking the API down. Posts { text } or { error }.
+ * killed without taking the API down. Posts { text } or { error }. Each file gets a new worker,
+ * so a parser is imported only for the format that needs it.
  */
-import { Workbook } from "exceljs"
-import * as mammoth from "mammoth"
 import { parentPort, workerData } from "node:worker_threads"
 
 export interface ExtractRequest {
@@ -29,7 +28,8 @@ async function extractPdf(data: Uint8Array): Promise<string> {
 }
 
 async function extractXlsx(data: Uint8Array): Promise<string> {
-	const workbook = new Workbook()
+	const { default: exceljs } = await import("exceljs")
+	const workbook = new exceljs.Workbook()
 	await workbook.xlsx.load(Buffer.from(data) as unknown as ArrayBuffer)
 	const lines: string[] = []
 	workbook.eachSheet((sheet) => {
@@ -50,8 +50,10 @@ export async function extract({ data, ext }: ExtractRequest): Promise<string | n
 	switch (ext) {
 		case "pdf":
 			return extractPdf(data)
-		case "docx":
+		case "docx": {
+			const { default: mammoth } = await import("mammoth")
 			return (await mammoth.extractRawText({ buffer: Buffer.from(data) })).value
+		}
 		case "xlsx":
 			return extractXlsx(data)
 		case "txt":
