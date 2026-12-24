@@ -11,6 +11,7 @@ This project uses TypeScript with strict mode. Always handle possibly-undefined 
 ## Data
 
 - The Django backend at backend.bhmc.org is the source of truth for data. The NestJS API reads/writes the same MySQL database using Drizzle ORM (schema defined externally — no migrations in this repo).
+- `docs/database-schema.drawio` is the maintained diagram of that schema. Any change that adds, removes or alters a table, column or foreign key must update the diagram in the same pull request: the table on its area page, and the overview page if a table or a link between areas changes. Its "History & framework (legacy)" page is legacy, especially once Django is eliminated.
 
 ## Build & Development
 
