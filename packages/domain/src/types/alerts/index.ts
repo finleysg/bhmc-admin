@@ -8,8 +8,17 @@ export type AlertType =
 	| "credit-not-posted"
 	| "cash-not-delivered"
 
-/** Holding any of these (superusers hold them all) lets an admin choose their alerts. */
-export const ALERT_ROLES: AdminRole[] = ["event-admin", "club-admin", "board", "payouts", "starter"]
+/** The role each alert is for. Superusers can opt in to them all. */
+export const ALERT_ROLE: Record<AlertType, AdminRole> = {
+	"registration-readiness": "event-admin",
+	"play-readiness": "event-admin",
+	"results-not-closed": "event-admin",
+	"credit-not-posted": "payouts",
+	"cash-not-delivered": "payouts",
+}
+
+/** The roles that have any alerts to choose from. */
+export const ALERT_ROLES: AdminRole[] = [...new Set(Object.values(ALERT_ROLE))]
 
 /** One alert as shown on an admin's Email Alerts page. */
 export interface AlertSubscriptionView {

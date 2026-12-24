@@ -1,5 +1,3 @@
-import Link from "next/link"
-
 import type { AdminSettingView } from "@repo/domain/types"
 
 import { Card, CardContent, CardFooter } from "@/components/shadcn/card"
@@ -42,11 +40,7 @@ export default async function SettingsPage() {
 				<h2 className="font-heading text-2xl font-bold">Settings</h2>
 				<p className="text-muted-foreground">
 					Operational values for alerts and checks. Every change is recorded in the audit history.
-					Each admin chooses which alerts they get under{" "}
-					<Link href="/email-alerts" className="text-primary hover:underline">
-						Email Alerts
-					</Link>
-					.
+					Each admin chooses which alerts to get on their own Email Alerts page.
 				</p>
 			</div>
 			{settings.map((setting) => (

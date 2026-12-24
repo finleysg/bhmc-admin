@@ -1,9 +1,9 @@
-import { eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 
 import type { AlertSubscriptionView, AlertType } from "@repo/domain/types"
 
 import { ALERT_SOURCES, AlertsService, type AlertFinding } from "../../src/alerts"
-import { adminAuditEntry, authUser, authUserGroups } from "../../src/database"
+import { adminAuditEntry, authGroup, authUser, authUserGroups } from "../../src/database"
 import { createTestApp, TestApp } from "./support/app"
 import { closeTestDb, resetDb, testDb } from "./support/db"
 import { createUser, TestUser } from "./support/factories"
@@ -86,28 +86,71 @@ describe("admin alerts", () => {
 	})
 
 	it("shows and saves an admin's own choices, audited", async () => {
-		const starter = await createUser({ roles: ["starter"] })
-		const before = await t.http(starter).get("/alerts/subscriptions").expect(200)
+		const admin = await createUser({ superuser: true })
+		const before = await t.http(admin).get("/alerts/subscriptions").expect(200)
 		expect(before.body).toHaveLength(5)
 		expect(chosen(before.body)).toEqual([])
 
-		const saved = await choose(starter, "cash-not-delivered", "play-readiness").expect(200)
+		const saved = await choose(admin, "cash-not-delivered", "play-readiness").expect(200)
 		expect(chosen(saved.body)).toEqual(["play-readiness", "cash-not-delivered"])
-		await choose(starter, "play-readiness", "cash-not-delivered").expect(200) // no change
+		await choose(admin, "play-readiness", "cash-not-delivered").expect(200) // no change
 
 		const entries = await testDb().select().from(adminAuditEntry)
 		expect(entries).toEqual([
 			expect.objectContaining({
 				operation: "alert-subscriptions.update",
-				actorId: starter.id,
-				entityId: starter.id,
+				actorId: admin.id,
+				entityId: admin.id,
 				changes: { alerts: { before: [], after: ["play-readiness", "cash-not-delivered"] } },
 			}),
 		])
 	})
 
+	it("offers each role its own alerts, and refuses the rest", async () => {
+		const eventAlerts = ["registration-readiness", "play-readiness", "results-not-closed"]
+		const payoutAlerts = ["credit-not-posted", "cash-not-delivered"]
+		const offered = async (user: TestUser) => {
+			const res = await t.http(user).get("/alerts/subscriptions").expect(200)
+			return (res.body as AlertSubscriptionView[]).map((a) => a.alert)
+		}
+		const eventAdmin = await createUser({ roles: ["event-admin"] })
+		const payouts = await createUser({ roles: ["payouts"] })
+
+		expect(await offered(eventAdmin)).toEqual(eventAlerts)
+		expect(await offered(payouts)).toEqual(payoutAlerts)
+		expect(await offered(await createUser({ roles: ["event-admin", "payouts"] }))).toEqual([
+			...eventAlerts,
+			...payoutAlerts,
+		])
+		await choose(eventAdmin, "credit-not-posted").expect(400)
+		await choose(payouts, "play-readiness").expect(400)
+		for (const role of ["club-admin", "board", "starter"] as const) {
+			await t
+				.http(await createUser({ roles: [role] }))
+				.get("/alerts/subscriptions")
+				.expect(403)
+		}
+	})
+
+	it("stops an alert when its role goes, though the admin keeps another", async () => {
+		const admin = await createUser({ roles: ["event-admin", "payouts"] })
+		await choose(admin, "play-readiness", "cash-not-delivered").expect(200)
+		const [payoutsGroup] = await testDb()
+			.select()
+			.from(authGroup)
+			.where(eq(authGroup.name, "Payouts"))
+		await testDb()
+			.delete(authUserGroups)
+			.where(and(eq(authUserGroups.userId, admin.id), eq(authUserGroups.groupId, payoutsGroup.id)))
+
+		findings = [finding("cash-not-delivered")]
+		expect(await recipients()).toEqual([])
+		findings = [finding("play-readiness")]
+		expect(await recipients()).toEqual([admin.email])
+	})
+
 	it("refuses unknown alerts, and anyone without an admin role", async () => {
-		const admin = await createUser({ roles: ["club-admin"] })
+		const admin = await createUser({ roles: ["event-admin"] })
 		await choose(admin, "nope").expect(400)
 		await t.http(admin).put("/alerts/subscriptions").send({}).expect(400)
 

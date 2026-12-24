@@ -22,11 +22,11 @@ export class AlertsController {
 		return this.alerts.plan(new Date())
 	}
 
-	/** Every alert, and whether the signed-in admin has opted in. */
+	/** The alerts for the signed-in admin's roles, and whether they have opted in to each. */
 	@Get("subscriptions")
 	@Roles(...ALERT_ROLES)
 	async mine(@Req() req: AuthenticatedRequest): Promise<AlertSubscriptionView[]> {
-		return this.subscriptions.forUser(req.user.id)
+		return this.subscriptions.forUser(req.user)
 	}
 
 	/** Sets which alerts the signed-in admin gets: `{ alerts }` lists all of them. */
@@ -37,6 +37,6 @@ export class AlertsController {
 		@Body() body: { alerts?: unknown },
 		@Audit() audit: AuditContext,
 	): Promise<AlertSubscriptionView[]> {
-		return this.subscriptions.update(req.user.id, body?.alerts, audit)
+		return this.subscriptions.update(req.user, body?.alerts, audit)
 	}
 }

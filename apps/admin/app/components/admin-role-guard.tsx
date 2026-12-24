@@ -11,13 +11,11 @@ const isUnder = (pathname: string, routes: string[]) =>
 
 /**
  * Where a signed-in user may not be, and where to send them instead (null: stay). Without Event
- * or Club Admin, `areas` are all a user may use, plus the dashboard to choose between several
- * and their own email alerts.
+ * or Club Admin, `areas` are all a user may use, plus the dashboard to choose between several.
  */
 function redirectFor(pathname: string, hasAdminAccess: boolean, areas: string[]) {
 	if (hasAdminAccess || isUnder(pathname, areas)) return null
 	if (areas.length === 0) return "/restricted"
-	if (isUnder(pathname, ["/email-alerts"])) return null
 	if (areas.length === 1) return areas[0]
 	return pathname === "/" ? null : "/"
 }
@@ -40,8 +38,10 @@ export function AdminRoleGuard({ children }: { children: React.ReactNode }) {
 		...(hasCheckInAccess ? ["/check-in"] : []),
 	]
 	const isUnguarded = isUnder(pathname, UNGUARDED_ROUTES)
+	// The payout alerts are for the Payouts role; the API refuses roles with no alerts.
+	const isOwnAlerts = hasPayoutsAccess && isUnder(pathname, ["/email-alerts"])
 	const target =
-		!isLoading && !isUnguarded && isAuthenticated
+		!isLoading && !isUnguarded && !isOwnAlerts && isAuthenticated
 			? redirectFor(pathname, hasAdminAccess, areas)
 			: null
 

@@ -1,8 +1,8 @@
-import { and, eq, exists, inArray, ne, or } from "drizzle-orm"
+import { and, eq, exists, ne, or } from "drizzle-orm"
 import type { MySql2Database } from "drizzle-orm/mysql2"
 
 import { Inject, Injectable } from "@nestjs/common"
-import { ADMIN_ROLE_GROUPS, ALERT_ROLES, type AlertType } from "@repo/domain/types"
+import { ADMIN_ROLE_GROUPS, ALERT_ROLE, type AlertType } from "@repo/domain/types"
 
 import {
 	alertSubscription,
@@ -18,8 +18,8 @@ export class AlertSubscriptionsRepository {
 	constructor(@Inject(DrizzleService) private drizzle: DrizzleService) {}
 
 	/**
-	 * Email addresses opted in to the alert, while the user is active and still an admin (a
-	 * superuser, or a member of a role's group): losing a role ends the emails.
+	 * Email addresses opted in to the alert, while the user is active and still holds the alert's
+	 * role (or is a superuser): losing the role ends the emails.
 	 */
 	async emailsFor(alert: AlertType): Promise<string[]> {
 		const db = this.drizzle.db
@@ -31,10 +31,7 @@ export class AlertSubscriptionsRepository {
 				.where(
 					and(
 						eq(authUserGroups.userId, authUser.id),
-						inArray(
-							authGroup.name,
-							ALERT_ROLES.map((role) => ADMIN_ROLE_GROUPS[role]),
-						),
+						eq(authGroup.name, ADMIN_ROLE_GROUPS[ALERT_ROLE[alert]]),
 					),
 				),
 		)
