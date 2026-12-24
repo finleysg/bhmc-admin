@@ -1,21 +1,37 @@
-import { render, screen } from "@testing-library/react"
+import { render, screen, waitFor } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { usePathname } from "next/navigation"
+import { toast } from "sonner"
 
 import { useAuth } from "../../../lib/auth-context"
+import { hardNavigate } from "../../../lib/landing-page"
 import Header from "../header"
 
 jest.mock("next/navigation", () => ({ usePathname: jest.fn() }))
+jest.mock("sonner", () => ({ toast: { error: jest.fn() } }))
 jest.mock("../../../lib/auth-context", () => ({ useAuth: jest.fn() }))
+jest.mock("../../../lib/landing-page", () => ({ hardNavigate: jest.fn() }))
 
-const signedInAs = (user: { firstName: string; lastName: string; email: string } | null) => {
+const logout = jest.fn()
+const pat = { firstName: "Pat", lastName: "Golfer", email: "pat@example.com" }
+
+const signedInAs = (user: typeof pat | null) => {
 	jest.mocked(usePathname).mockReturnValue("/")
-	jest.mocked(useAuth).mockReturnValue({ user } as ReturnType<typeof useAuth>)
+	jest.mocked(useAuth).mockReturnValue({ user, logout } as unknown as ReturnType<typeof useAuth>)
 	render(<Header />)
 }
 
+const signOut = async () => {
+	const user = userEvent.setup()
+	await user.click(screen.getByRole("button", { name: "Pat Golfer" }))
+	await user.click(await screen.findByRole("menuitem", { name: "Sign out" }))
+}
+
 describe("Header", () => {
+	beforeEach(() => jest.clearAllMocks())
+
 	it("shows the signed-in user's name", () => {
-		signedInAs({ firstName: "Pat", lastName: "Golfer", email: "pat@example.com" })
+		signedInAs(pat)
 
 		expect(screen.getByText("Pat Golfer")).toBeInTheDocument()
 	})
@@ -30,5 +46,24 @@ describe("Header", () => {
 		signedInAs(null)
 
 		expect(screen.getByRole("banner")).toHaveTextContent(/^BHMC Administration$/)
+	})
+
+	it("signs out from the menu and loads the sign-in page", async () => {
+		logout.mockResolvedValue(true)
+		signedInAs(pat)
+
+		await signOut()
+
+		await waitFor(() => expect(hardNavigate).toHaveBeenCalledWith("/sign-in"))
+	})
+
+	it("stays put and says so when signing out fails", async () => {
+		logout.mockResolvedValue(false)
+		signedInAs(pat)
+
+		await signOut()
+
+		await waitFor(() => expect(toast.error).toHaveBeenCalled())
+		expect(hardNavigate).not.toHaveBeenCalled()
 	})
 })

@@ -2,9 +2,8 @@
 
 import { usePathname } from "next/navigation"
 
-import { useAuth } from "../../lib/auth-context"
-
 import ThemeToggle from "./theme-toggle"
+import UserMenu from "./user-menu"
 
 function getTitle(pathname: string): string {
 	const segments = pathname.split("/").filter(Boolean)
@@ -37,17 +36,12 @@ function getTitle(pathname: string): string {
 export default function Header() {
 	const pathname = usePathname()
 	const title = getTitle(pathname)
-	const { user } = useAuth()
 
 	return (
 		<header className="sticky top-0 z-40 border-b bg-header text-header-foreground">
 			<div className="container mx-auto flex min-h-14 items-center gap-4 px-4">
 				<h1 className="flex-1 font-heading text-xl font-bold">{title}</h1>
-				{user && (
-					<span className="max-w-32 truncate text-sm sm:max-w-none">
-						{`${user.firstName} ${user.lastName}`.trim() || user.email}
-					</span>
-				)}
+				<UserMenu />
 				<ThemeToggle />
 			</div>
 		</header>
