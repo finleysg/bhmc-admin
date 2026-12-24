@@ -1,14 +1,12 @@
 import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { usePathname } from "next/navigation"
-import { toast } from "sonner"
 
 import { useAuth } from "../../../lib/auth-context"
 import { hardNavigate } from "../../../lib/landing-page"
 import Header from "../header"
 
 jest.mock("next/navigation", () => ({ usePathname: jest.fn() }))
-jest.mock("sonner", () => ({ toast: { error: jest.fn() } }))
 jest.mock("../../../lib/auth-context", () => ({ useAuth: jest.fn() }))
 jest.mock("../../../lib/landing-page", () => ({ hardNavigate: jest.fn() }))
 
@@ -27,10 +25,16 @@ const signedInAs = (user: typeof pat | null) => {
 	render(<Header />)
 }
 
-const signOut = async () => {
+const chooseSignOut = async () => {
 	const user = userEvent.setup()
 	await user.click(screen.getByRole("button", { name: "Pat Golfer" }))
 	await user.click(await screen.findByRole("menuitem", { name: "Sign out" }))
+	return user
+}
+
+const signOut = async () => {
+	const user = await chooseSignOut()
+	await user.click(await screen.findByRole("button", { name: "Sign out" }))
 }
 
 describe("Header", () => {
@@ -54,7 +58,20 @@ describe("Header", () => {
 		expect(screen.getByRole("banner")).toHaveTextContent(/^BHMC Administration$/)
 	})
 
-	it("signs out from the menu and loads the sign-in page", async () => {
+	it("asks first, saying that bhmc.org is signed out too", async () => {
+		signedInAs(pat)
+
+		const user = await chooseSignOut()
+
+		expect(await screen.findByRole("dialog", { name: "Sign out?" })).toHaveTextContent("bhmc.org")
+
+		await user.keyboard("{Escape}")
+
+		await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+		expect(logout).not.toHaveBeenCalled()
+	})
+
+	it("signs out once confirmed and loads the sign-in page", async () => {
 		logout.mockResolvedValue(true)
 		signedInAs(pat)
 
@@ -69,7 +86,7 @@ describe("Header", () => {
 
 		await signOut()
 
-		await waitFor(() => expect(toast.error).toHaveBeenCalled())
+		expect(await screen.findByText(/Could not sign out/)).toBeInTheDocument()
 		expect(hardNavigate).not.toHaveBeenCalled()
 	})
 })
