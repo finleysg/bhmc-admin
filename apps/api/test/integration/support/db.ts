@@ -55,6 +55,7 @@ const RESET_TABLES = [
 	"documents_document",
 	"core_readinessdismissal",
 	"core_payoutsnooze",
+	"core_alertsubscription",
 	"core_golfgeniusintegrationlog",
 	"events_eventpairing",
 	"core_lowscore",

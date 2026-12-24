@@ -38,8 +38,10 @@ export function AdminRoleGuard({ children }: { children: React.ReactNode }) {
 		...(hasCheckInAccess ? ["/check-in"] : []),
 	]
 	const isUnguarded = isUnder(pathname, UNGUARDED_ROUTES)
+	// The payout alerts are for the Payouts role; the API refuses roles with no alerts.
+	const isOwnAlerts = hasPayoutsAccess && isUnder(pathname, ["/email-alerts"])
 	const target =
-		!isLoading && !isUnguarded && isAuthenticated
+		!isLoading && !isUnguarded && !isOwnAlerts && isAuthenticated
 			? redirectFor(pathname, hasAdminAccess, areas)
 			: null
 

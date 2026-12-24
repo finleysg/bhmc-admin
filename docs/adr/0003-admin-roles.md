@@ -21,4 +21,4 @@ Today the admin app admits only superusers, but the API's `@Admin()` check admit
 - Board was added later, for the Document Library. It grants nothing else in the admin, nor MCP access. Club Admin does not imply library access: a Club Admin who is not on the board doesn't see the library.
 - Only superusers grant or revoke roles (`/players/:id/roles`, `@Superuser()`). Other admins don't see the roles card on a player.
 - Payouts was added for the pro shop liaison and the treasurer, so they don't need Event Admin. Its pages are under `/payouts` in the admin, apart from the event pages, which read endpoints it can't use. An admin can hold several roles and gets all they allow.
-- Treasurer and pro shop alert recipients are email addresses in Settings, not role holders.
+- Holding a role sends no alert emails. Event Admins and Payouts holders opt in to the alerts for their role, and superusers to any, on their own Email Alerts page.

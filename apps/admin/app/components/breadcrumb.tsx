@@ -93,6 +93,8 @@ function generateBreadcrumbs(pathname: string): BreadcrumbItem[] {
 					label = "Dam Cup"
 				} else if (segment === "copy") {
 					label = "Copy Event"
+				} else if (segment === "email-alerts") {
+					label = "Email Alerts"
 				} else if (segment === "settings") {
 					label = "Settings"
 				} else {

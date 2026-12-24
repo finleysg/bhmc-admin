@@ -347,7 +347,11 @@ describe("readiness", () => {
 				signupStart: mysql(later),
 			})
 
-			// Alerts go to members of the Event Admin group (eventAdmin is one).
+			await t
+				.http(eventAdmin)
+				.put("/alerts/subscriptions")
+				.send({ alerts: ["registration-readiness"] })
+				.expect(200)
 			const res = await t.http(eventAdmin).get("/alerts/preview")
 
 			expect(res.status).toBe(200)

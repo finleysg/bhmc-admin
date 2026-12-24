@@ -1,16 +1,11 @@
 import { Inject, Injectable, Logger } from "@nestjs/common"
-import { ADMIN_ROLE_GROUPS } from "@repo/domain/types"
+import type { AlertType } from "@repo/domain/types"
 
 import { MailService } from "../mail/mail.service"
 
 import { AlertDigestEmail } from "./alert-digest-email"
-import { AlertRecipientsRepository } from "./alert-recipients.repository"
-import {
-	ALERT_SOURCES,
-	type AlertDigest,
-	type AlertRecipient,
-	type AlertSource,
-} from "./alerts.types"
+import { AlertSubscriptionsRepository } from "./alert-subscriptions.repository"
+import { ALERT_SOURCES, type AlertDigest, type AlertSource } from "./alerts.types"
 
 /** Alerts go out at 7am Central; dates in the email are the club's. */
 export const ALERT_TIME_ZONE = "America/Chicago"
@@ -21,26 +16,25 @@ export class AlertsService {
 
 	constructor(
 		@Inject(ALERT_SOURCES) private readonly sources: AlertSource[],
-		@Inject(AlertRecipientsRepository) private readonly recipients: AlertRecipientsRepository,
+		@Inject(AlertSubscriptionsRepository)
+		private readonly subscriptions: AlertSubscriptionsRepository,
 		@Inject(MailService) private readonly mail: MailService,
 	) {}
 
-	/** What today's run would send: one digest per recipient, each listing their findings. */
+	/** What today's run would send: one digest per admin, listing the findings they opted in to. */
 	async plan(today: Date): Promise<AlertDigest[]> {
 		const byEmail = new Map<string, AlertDigest>()
-		const roleEmails = new Map<string, Promise<string[]>>()
-		const emailsFor = (recipient: AlertRecipient): Promise<string[]> => {
-			if ("email" in recipient) return Promise.resolve([recipient.email])
-			const group = ADMIN_ROLE_GROUPS[recipient.role]
-			if (!roleEmails.has(group)) roleEmails.set(group, this.recipients.emailsInGroup(group))
-			return roleEmails.get(group)!
-		}
+		const recipients = new Map<AlertType, string[]>()
 
 		for (const source of this.sources) {
-			for (const { recipients, ...finding } of await source.findings(today)) {
-				const emails = (await Promise.all(recipients.map(emailsFor))).flat()
-				// One copy per person, however many ways they're addressed.
-				for (const email of new Set(emails.map((e) => e.trim().toLowerCase()))) {
+			for (const { alert, ...finding } of await source.findings(today)) {
+				if (!recipients.has(alert)) {
+					const emails = await this.subscriptions.emailsFor(alert)
+					if (emails.length === 0) this.logger.warn(`No admin has opted in to ${alert} alerts`)
+					// One copy per address, even if two accounts share it.
+					recipients.set(alert, [...new Set(emails.map((e) => e.trim().toLowerCase()))])
+				}
+				for (const email of recipients.get(alert)!) {
 					const digest = byEmail.get(email) ?? { email, findings: [] }
 					digest.findings.push(finding)
 					byEmail.set(email, digest)
