@@ -674,8 +674,9 @@ describe("Document Library", () => {
 		it("finds visible matches even when hidden matches outnumber the result limit", async () => {
 			const exec = await folder("Executive")
 			await restrict(exec.id, [])
+			// Images match by name only, so these skip text extraction (a worker thread per file).
 			for (let i = 0; i < 51; i++) {
-				expect((await upload(admin, exec.id, `Budget hidden ${i}.txt`, TXT("x"))).status).toBe(201)
+				expect((await upload(admin, exec.id, `Budget hidden ${i}.png`, PNG)).status).toBe(201)
 			}
 			const visible = await upload(member, "root", "Budget visible.txt", TXT("x"))
 
