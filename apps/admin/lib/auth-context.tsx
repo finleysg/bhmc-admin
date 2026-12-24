@@ -22,7 +22,8 @@ interface AuthContextType {
 		email: string,
 		password: string,
 	) => Promise<{ success: true; user: DjangoUser } | { success: false; error: string }>
-	logout: () => Promise<void>
+	/** Resolves to false, leaving the user signed in, if the server did not sign them out */
+	logout: () => Promise<boolean>
 	refreshUser: () => Promise<void>
 }
 
@@ -70,8 +71,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 	}, [])
 
 	const logout = useCallback(async () => {
-		await djangoLogout()
-		setUser(null)
+		const { success } = await djangoLogout()
+		if (success) setUser(null)
+		return success
 	}, [])
 
 	const value = useMemo(

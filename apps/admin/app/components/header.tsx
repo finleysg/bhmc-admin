@@ -12,6 +12,7 @@ import { Button } from "@/components/shadcn/button"
 import { useAuth } from "../../lib/auth-context"
 
 import ThemeToggle from "./theme-toggle"
+import UserMenu from "./user-menu"
 
 function getTitle(pathname: string): string {
 	const segments = pathname.split("/").filter(Boolean)
@@ -63,6 +64,7 @@ export default function Header() {
 						</Link>
 					</Button>
 				)}
+				<UserMenu />
 				<ThemeToggle />
 			</div>
 		</header>
