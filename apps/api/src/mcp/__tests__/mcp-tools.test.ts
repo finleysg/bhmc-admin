@@ -198,7 +198,12 @@ describe("McpTools", () => {
 		expect(payouts.settle).not.toHaveBeenCalled()
 
 		await run("settle_event_payouts", { ...args, apply: true })
-		expect(payouts.settle).toHaveBeenCalledWith(721, { method: "Cash" }, ctx.audit)
+		expect(payouts.settle).toHaveBeenCalledWith(
+			721,
+			{ method: "Cash", notify: true },
+			ctx.audit,
+			false,
+		)
 	})
 
 	it("offers each user only the tools their roles allow", () => {

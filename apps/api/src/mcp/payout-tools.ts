@@ -33,17 +33,33 @@ export function payoutTools(payouts: PayoutsService): McpTool[] {
 			name: "settle_event_payouts",
 			title: "Mark payouts posted or delivered",
 			description:
-				"Marks an event's Confirmed payouts final: Credit becomes Posted (the pro shop entered it in their system), Cash becomes Delivered (the envelopes are at the pro shop). It emails every player paid and can't be undone here: only a superuser can reverse it, in the admin. Do it only when the user says it has been done. The dry run shows what would be marked, with any warnings." +
+				"Marks an event's Confirmed payouts final: Credit becomes Posted (the pro shop entered it in their system), Cash becomes Delivered (the envelopes are at the pro shop). It emails every player paid (unless a superuser says not to) and can't be undone here: only a superuser can reverse it, in the admin. Do it only when the user says it has been done. The dry run shows what would be marked, with any warnings." +
 				APPLY_NOTE,
 			roles: ["payouts", "event-admin"],
 			annotations: WRITE,
-			inputSchema: z.object({ eventId: id, method: z.enum(["Credit", "Cash"]), apply }),
-			run: async ({ eventId, method, apply }, ctx) => {
-				if (apply) return payouts.settle(eventId, { method }, ctx.audit)
+			inputSchema: z.object({
+				eventId: id,
+				method: z.enum(["Credit", "Cash"]),
+				emailPlayers: z
+					.boolean()
+					.default(true)
+					.describe("False skips the players' emails, for old payouts. Superusers only."),
+				apply,
+			}),
+			run: async ({ eventId, method, emailPlayers, apply }, ctx) => {
+				if (apply) {
+					return payouts.settle(
+						eventId,
+						{ method, notify: emailPlayers },
+						ctx.audit,
+						ctx.user.isSuperuser,
+					)
+				}
 				const { groups, warnings } = await payouts.forEvent(eventId)
 				const group = groups.find((g) => g.method === method)
 				return {
 					dryRun: true,
+					wouldEmailPlayers: emailPlayers,
 					status: group?.status ?? "None",
 					wouldMark: group?.readyTotal ?? 0,
 					players: group?.players.filter((p) => p.status === "Confirmed") ?? [],

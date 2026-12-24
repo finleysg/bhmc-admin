@@ -863,8 +863,9 @@ payouts
 	.description(
 		"Mark credit payouts Posted or cash payouts Delivered, emailing the players paid (dry run unless --apply)",
 	)
+	.option("--no-email", "don't email the players (superusers only, for old payouts)")
 	.option("--apply", "mark them")
-	.action((eventId: string, kind: string, options: { apply?: boolean }) =>
+	.action((eventId: string, kind: string, options: { apply?: boolean; email?: boolean }) =>
 		run((ctx) => payoutsSettle(ctx, eventId, kind, options))(),
 	)
 

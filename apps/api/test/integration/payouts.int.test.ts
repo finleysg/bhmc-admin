@@ -125,6 +125,18 @@ describe("event payouts", () => {
 		])
 	})
 
+	it("settles without emails for a superuser only", async () => {
+		const quiet = (user: TestUser) =>
+			t.http(user).post(`/events/${eventId}/payouts/settle`).send({ method: "Cash", notify: false })
+		await quiet(clerk).expect(403)
+		await quiet(await createUser({ roles: ["event-admin"] })).expect(403)
+		expect(await statuses(skinsId)).toEqual(["Confirmed"])
+
+		await quiet(superuser).expect(201)
+		expect(await statuses(skinsId)).toEqual(["Delivered"])
+		expect(t.mail.sendPayoutNotification).not.toHaveBeenCalled()
+	})
+
 	it("settles once when submitted twice at the same time", async () => {
 		const results = await Promise.all([settle("Cash"), settle("Cash")])
 		expect(results.map((r) => r.status).sort()).toEqual([201, 409])

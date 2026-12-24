@@ -34,6 +34,7 @@ describe("payout actions", () => {
 	beforeEach(() => jest.clearAllMocks())
 
 	it("marks payouts only after confirming, with the amount still owed", async () => {
+		asUser(false)
 		jest.mocked(settlePayouts).mockResolvedValue({ status: "success", message: "Done" })
 		render(<SettleButton eventId={7} group={group} />)
 
@@ -42,7 +43,23 @@ describe("payout actions", () => {
 		expect(screen.getByText("Has $20.00 of credit been posted?")).toBeInTheDocument()
 
 		await userEvent.click(screen.getByRole("button", { name: "Mark posted" }))
-		expect(settlePayouts).toHaveBeenCalledWith(7, "Credit")
+		expect(settlePayouts).toHaveBeenCalledWith(7, "Credit", true)
+	})
+
+	it("lets a superuser, and no one else, skip the emails", async () => {
+		jest.mocked(settlePayouts).mockResolvedValue({ status: "success", message: "Done" })
+		asUser(false)
+		const { unmount } = render(<SettleButton eventId={7} group={group} />)
+		await userEvent.click(screen.getByRole("button", { name: "Mark posted" }))
+		expect(screen.queryByRole("checkbox")).not.toBeInTheDocument()
+		unmount()
+
+		asUser(true)
+		render(<SettleButton eventId={7} group={group} />)
+		await userEvent.click(screen.getByRole("button", { name: "Mark posted" }))
+		await userEvent.click(screen.getByRole("checkbox", { name: /Don't email/ }))
+		await userEvent.click(screen.getByRole("button", { name: "Mark posted" }))
+		expect(settlePayouts).toHaveBeenCalledWith(7, "Credit", false)
 	})
 
 	it("puts reminders off for a week unless told otherwise", async () => {

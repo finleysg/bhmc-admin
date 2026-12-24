@@ -27,12 +27,15 @@ export async function payoutsSettle(
 	ctx: CommandContext,
 	eventId: string,
 	kind: string,
-	options: { apply?: boolean },
+	options: { apply?: boolean; email?: boolean },
 ) {
 	const id = eventIdOf(eventId)
 	const method = methodOf(kind)
 	if (options.apply) {
-		return ctx.api.request<EventPayouts>("POST", `/events/${id}/payouts/settle`, { method })
+		return ctx.api.request<EventPayouts>("POST", `/events/${id}/payouts/settle`, {
+			method,
+			notify: options.email !== false,
+		})
 	}
 	const { groups, warnings } = await ctx.api.get<EventPayouts>(`/events/${id}/payouts`)
 	const group = groups.find((g) => g.method === method)

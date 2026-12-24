@@ -7,9 +7,13 @@ import type { PayoutMethod } from "@repo/domain/types"
 import type { FormState } from "@/lib/form-state"
 import { apiRequest } from "@/lib/server-api"
 
-/** Marks credit payouts posted, or cash payouts delivered. */
-export async function settlePayouts(eventId: number, method: PayoutMethod): Promise<FormState> {
-	const result = await apiRequest(`/events/${eventId}/payouts/settle`, "POST", { method })
+/** Marks credit payouts posted, or cash payouts delivered. Only superusers can skip the emails. */
+export async function settlePayouts(
+	eventId: number,
+	method: PayoutMethod,
+	notify: boolean,
+): Promise<FormState> {
+	const result = await apiRequest(`/events/${eventId}/payouts/settle`, "POST", { method, notify })
 	// Refreshed either way: a refusal usually means someone else changed them.
 	revalidatePath("/payouts", "layout")
 	if (!result.ok) return { status: "error", message: result.message }

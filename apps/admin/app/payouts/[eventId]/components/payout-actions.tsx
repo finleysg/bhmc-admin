@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { formatCurrency } from "@repo/domain/functions"
 import type { PayoutGroup, PayoutMethod } from "@repo/domain/types"
 
+import { Checkbox } from "@/components/shadcn/checkbox"
 import { Button } from "@/components/shadcn/button"
 import {
 	Dialog,
@@ -44,8 +45,10 @@ function useDialogAction(action: () => Promise<FormState>) {
 }
 
 export function SettleButton({ eventId, group }: { eventId: number; group: PayoutGroup }) {
+	const { user } = useAuth()
+	const [notify, setNotify] = useState(true)
 	const { open, setOpen, isPending, run } = useDialogAction(() =>
-		settlePayouts(eventId, group.method),
+		settlePayouts(eventId, group.method, notify),
 	)
 	const credit = group.method === "Credit"
 	const players = group.players.filter((p) => p.status === "Confirmed").length
@@ -68,10 +71,23 @@ export function SettleButton({ eventId, group }: { eventId: number; group: Payou
 							{credit
 								? "Mark it only once the pro shop has entered it in their system."
 								: "Mark it only once the envelopes are at the pro shop."}{" "}
-							{players === 1 ? "The player is" : `All ${players} players are`} emailed right away,
-							and this can&apos;t be undone.
+							{!notify
+								? "No one is emailed, and this can't be undone."
+								: `${players === 1 ? "The player is" : `All ${players} players are`} emailed right away, and this can't be undone.`}
 						</DialogDescription>
 					</DialogHeader>
+					{user?.isSuperuser && (
+						<div className="flex items-center gap-2">
+							<Checkbox
+								id={`quiet-${group.method}`}
+								checked={!notify}
+								onCheckedChange={(checked) => setNotify(checked !== true)}
+							/>
+							<Label htmlFor={`quiet-${group.method}`}>
+								Don&apos;t email the players (for old payouts)
+							</Label>
+						</div>
+					)}
 					<DialogFooter>
 						<Button variant="outline" onClick={() => setOpen(false)}>
 							Cancel

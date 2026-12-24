@@ -1,8 +1,18 @@
-import { Body, Controller, Get, Inject, Param, ParseIntPipe, Post, Query } from "@nestjs/common"
+import {
+	Body,
+	Controller,
+	Get,
+	Inject,
+	Param,
+	ParseIntPipe,
+	Post,
+	Query,
+	Req,
+} from "@nestjs/common"
 import type { EventPayouts, EventPayoutTotals } from "@repo/domain/types"
 
 import { Audit, type AuditContext } from "../audit"
-import { Roles, Superuser } from "../auth"
+import { type AuthenticatedRequest, Roles, Superuser } from "../auth"
 
 import { PayoutsService } from "./payouts.service"
 
@@ -23,14 +33,18 @@ export class PayoutsController {
 		return this.service.forEvent(eventId)
 	}
 
-	/** Marks Confirmed credit payouts Posted, or cash payouts Delivered: `{ method }`. */
+	/**
+	 * Marks Confirmed credit payouts Posted, or cash payouts Delivered: `{ method }`. A superuser can
+	 * add `notify: false` to skip the players' emails.
+	 */
 	@Post("events/:eventId/payouts/settle")
 	async settle(
 		@Param("eventId", ParseIntPipe) eventId: number,
 		@Body() body: unknown,
 		@Audit() audit: AuditContext,
+		@Req() req: AuthenticatedRequest,
 	): Promise<EventPayouts> {
-		return this.service.settle(eventId, body, audit)
+		return this.service.settle(eventId, body, audit, req.user.isSuperuser)
 	}
 
 	/** Puts off everyone's reminders: `{ method, days }`. */

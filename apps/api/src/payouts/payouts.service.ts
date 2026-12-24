@@ -1,6 +1,7 @@
 import {
 	BadRequestException,
 	ConflictException,
+	ForbiddenException,
 	Inject,
 	Injectable,
 	Logger,
@@ -49,7 +50,8 @@ const SETTLEMENT = {
 >
 
 const method = z.enum(["Credit", "Cash"])
-const settleSchema = z.object({ method })
+/** `notify: false` marks them without emailing the players: superusers only, for old payouts. */
+const settleSchema = z.object({ method, notify: z.boolean().default(true) })
 const reverseSchema = z.object({
 	method,
 	reason: z.string().trim().min(5, "Give a reason for the reversal").max(500),
@@ -163,8 +165,16 @@ export class PayoutsService {
 	 * players paid. Refused while any are Pending (close the event first). After more results are
 	 * imported and confirmed, only the new ones are settled.
 	 */
-	async settle(eventId: number, body: unknown, context: AuditContext): Promise<EventPayouts> {
-		const { method: kind } = parseBody(settleSchema, body)
+	async settle(
+		eventId: number,
+		body: unknown,
+		context: AuditContext,
+		isSuperuser: boolean,
+	): Promise<EventPayouts> {
+		const { method: kind, notify } = parseBody(settleSchema, body)
+		if (!notify && !isSuperuser) {
+			throw new ForbiddenException("Only a superuser can mark payouts without emailing the players")
+		}
 		const evt = await this.findEvent(eventId)
 		const { status, settle } = SETTLEMENT[kind]
 		const what = `${kind.toLowerCase()} payouts`
@@ -193,10 +203,12 @@ export class PayoutsService {
 				entityId: eventId,
 				eventId,
 				before: { status: CONFIRMED },
-				after: { status, payouts: ready.length, total: total(ready) },
+				after: { status, payouts: ready.length, total: total(ready), playersEmailed: notify },
 			})
 			return ready
 		})
+
+		if (!notify) return this.forEvent(eventId)
 
 		// Sent after the change is saved, without holding up the response.
 		const date = parseLocalDate(evt.startDate).toLocaleDateString("en-US", {
