@@ -10,7 +10,7 @@ import { PreparationService } from "./preparation.service"
 const DAY_MS = 86_400_000
 
 /**
- * Tells Event Admins about events played within the lead time that still have blocking Ready to
+ * Reports events played within the lead time that still have blocking Ready to
  * Play findings. Warnings (late changes) stay on the event's Preparation page.
  */
 @Injectable()
@@ -34,10 +34,10 @@ export class PlayAlertSource implements AlertSource {
 			const { readiness } = await this.preparation.forEvent(evt.id, {}, today)
 			for (const f of readiness.findings.filter((f) => f.severity === "blocking")) {
 				findings.push({
+					alert: "play-readiness",
 					source: this.name,
 					title: `${evt.name} (${evt.startDate}): ${f.what}`,
 					detail: `${f.why} ${f.fix}`,
-					recipients: [{ role: "event-admin" }],
 				})
 			}
 		}

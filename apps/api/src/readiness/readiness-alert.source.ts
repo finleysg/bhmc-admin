@@ -9,7 +9,7 @@ import { ReadinessService } from "./readiness.service"
 const DAY_MS = 86_400_000
 
 /**
- * Tells Event Admins about events whose registration opens within the lead time
+ * Reports events whose registration opens within the lead time
  * and that still have blocking findings or warnings not dismissed.
  */
 @Injectable()
@@ -39,10 +39,10 @@ export class ReadinessAlertSource implements AlertSource {
 				readiness.findings
 					.filter((f) => !f.dismissed)
 					.map((f) => ({
+						alert: "registration-readiness" as const,
 						source: this.name,
 						title: `${event.name} (${event.startDate}): ${f.what}`,
 						detail: `${f.why} ${f.fix}`,
-						recipients: [{ role: "event-admin" as const }],
 					})),
 			)
 	}

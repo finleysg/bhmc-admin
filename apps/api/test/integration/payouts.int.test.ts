@@ -4,7 +4,6 @@ import type { EventPayouts, EventPayoutTotals } from "@repo/domain/types"
 
 import {
 	adminAuditEntry,
-	adminSetting,
 	payoutSnooze,
 	round,
 	tournament,
@@ -199,7 +198,7 @@ describe("event payouts", () => {
 				expect.objectContaining({
 					title: expect.stringContaining("$55.00 of pro shop credit") as string,
 					link: `https://admin.test/payouts/${eventId}`,
-					recipients: [{ role: "event-admin" }],
+					alert: "credit-not-posted",
 				}),
 			])
 
@@ -207,21 +206,10 @@ describe("event payouts", () => {
 			expect(await reminders()).toHaveLength(2)
 		})
 
-		it("sends each kind to its own recipients", async () => {
+		it("reports each kind as its own alert", async () => {
 			await closed(8)
-			await testDb()
-				.insert(adminSetting)
-				.values({
-					key: "payouts.cashAlertRecipients",
-					value: ["treasurer@example.com"],
-					updatedAt: "2026-12-01 00:00:00",
-					updatedById: superuser.id,
-				})
 			const findings = await t.app.get(OwedPayoutsAlertSource).findings(new Date())
-			expect(findings.map((f) => f.recipients)).toEqual([
-				[{ role: "event-admin" }],
-				[{ email: "treasurer@example.com" }],
-			])
+			expect(findings.map((f) => f.alert)).toEqual(["credit-not-posted", "cash-not-delivered"])
 		})
 
 		it("puts off one kind until the day chosen, audited", async () => {

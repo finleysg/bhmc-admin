@@ -312,7 +312,7 @@ describe("pre-event preparation", () => {
 		])
 		expect(alerts[0]).toMatchObject({
 			source: "Ready to Play",
-			recipients: [{ role: "event-admin" }],
+			alert: "play-readiness",
 		})
 	})
 

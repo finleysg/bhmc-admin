@@ -87,6 +87,14 @@ describe("AdminRoleGuard", () => {
 		expect(replace).toHaveBeenCalledWith("/")
 	})
 
+	it("lets any admin choose their email alerts, but not a user with no role", () => {
+		renderAt("/email-alerts", { hasCheckInAccess: true })
+		expect(replace).not.toHaveBeenCalled()
+
+		renderAt("/email-alerts", {})
+		expect(replace).toHaveBeenCalledWith("/restricted")
+	})
+
 	it("sends a user with no role to /restricted", () => {
 		renderAt("/library", {})
 

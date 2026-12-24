@@ -1,15 +1,12 @@
 import { eq } from "drizzle-orm"
 
+import type { AlertSubscriptionView, AlertType } from "@repo/domain/types"
+
 import { ALERT_SOURCES, AlertsService, type AlertFinding } from "../../src/alerts"
-import { authGroup, authUser, authUserGroups } from "../../src/database"
+import { adminAuditEntry, authUser, authUserGroups } from "../../src/database"
 import { createTestApp, TestApp } from "./support/app"
 import { closeTestDb, resetDb, testDb } from "./support/db"
 import { createUser, TestUser } from "./support/factories"
-
-async function joinGroup(userId: number, name: string) {
-	const [group] = await testDb().select().from(authGroup).where(eq(authGroup.name, name))
-	await testDb().insert(authUserGroups).values({ userId, groupId: group.id })
-}
 
 describe("admin alerts", () => {
 	let t: TestApp
@@ -31,55 +28,92 @@ describe("admin alerts", () => {
 		await closeTestDb()
 	})
 
-	const eventAdminFinding = (): AlertFinding => ({
+	const finding = (alert: AlertType, title = "Fees missing"): AlertFinding => ({
+		alert,
 		source: "Readiness",
-		title: "Fees missing",
+		title,
 		detail: "Configure the event's fees before signup opens.",
-		recipients: [{ role: "event-admin" }],
 	})
 
-	it("addresses role findings to active group members only", async () => {
-		const member = await createUser()
-		await joinGroup(member.id, "Event Admin")
-		const inactive = await createUser()
-		await joinGroup(inactive.id, "Event Admin")
-		await testDb().update(authUser).set({ isActive: 0 }).where(eq(authUser.id, inactive.id))
-		const otherRole = await createUser()
-		await joinGroup(otherRole.id, "Club Admin")
-		await createUser({ superuser: true }) // holds every permission, but isn't a member
-		findings = [eventAdminFinding()]
+	const choose = (user: TestUser, ...alerts: string[]) =>
+		t.http(user).put("/alerts/subscriptions").send({ alerts })
 
-		const viewer = await createUser({ roles: ["club-admin"] })
-		const res = await t.http(viewer).get("/alerts/preview")
+	const recipients = async () =>
+		(await t.app.get(AlertsService).plan(new Date())).map((d) => d.email).sort()
 
-		expect(res.status).toBe(200)
-		expect((res.body as { email: string }[]).map((d) => d.email)).toEqual([member.email])
+	const chosen = (body: unknown) =>
+		(body as AlertSubscriptionView[]).filter((a) => a.subscribed).map((a) => a.alert)
+
+	it("emails no one by default, Event Admins and superusers included", async () => {
+		await createUser({ roles: ["event-admin"] })
+		await createUser({ superuser: true })
+		findings = [finding("registration-readiness")]
+
+		expect(await t.app.get(AlertsService).run(new Date())).toEqual({ sent: 0, failed: 0 })
+		expect(t.mail.sendEmail).not.toHaveBeenCalled()
 	})
 
-	it("previews nothing when there are no findings", async () => {
+	it("sends each admin only the alerts they opted in to, a superuser in no group included", async () => {
+		const superuser = await createUser({ superuser: true })
+		const treasurer = await createUser({ roles: ["payouts"] })
+		await choose(superuser, "registration-readiness", "cash-not-delivered").expect(200)
+		await choose(treasurer, "cash-not-delivered").expect(200)
+		findings = [finding("registration-readiness", "A"), finding("cash-not-delivered", "B")]
+
+		const res = await t.http(superuser).get("/alerts/preview").expect(200)
+
+		const digests = res.body as { email: string; findings: { title: string }[] }[]
+		expect(
+			Object.fromEntries(digests.map((d) => [d.email, d.findings.map((f) => f.title)])),
+		).toEqual({ [superuser.email]: ["A", "B"], [treasurer.email]: ["B"] })
+	})
+
+	it("stops when an admin opts out, loses their role, or is deactivated", async () => {
+		const optsOut = await createUser({ roles: ["event-admin"] })
+		const losesRole = await createUser({ roles: ["event-admin"] })
+		const deactivated = await createUser({ roles: ["event-admin"] })
+		for (const user of [optsOut, losesRole, deactivated]) {
+			await choose(user, "play-readiness").expect(200)
+		}
+		findings = [finding("play-readiness")]
+		expect(await recipients()).toHaveLength(3)
+
+		await choose(optsOut).expect(200)
+		await testDb().delete(authUserGroups).where(eq(authUserGroups.userId, losesRole.id))
+		await testDb().update(authUser).set({ isActive: 0 }).where(eq(authUser.id, deactivated.id))
+
+		expect(await recipients()).toEqual([])
+	})
+
+	it("shows and saves an admin's own choices, audited", async () => {
+		const starter = await createUser({ roles: ["starter"] })
+		const before = await t.http(starter).get("/alerts/subscriptions").expect(200)
+		expect(before.body).toHaveLength(5)
+		expect(chosen(before.body)).toEqual([])
+
+		const saved = await choose(starter, "cash-not-delivered", "play-readiness").expect(200)
+		expect(chosen(saved.body)).toEqual(["play-readiness", "cash-not-delivered"])
+		await choose(starter, "play-readiness", "cash-not-delivered").expect(200) // no change
+
+		const entries = await testDb().select().from(adminAuditEntry)
+		expect(entries).toEqual([
+			expect.objectContaining({
+				operation: "alert-subscriptions.update",
+				actorId: starter.id,
+				entityId: starter.id,
+				changes: { alerts: { before: [], after: ["play-readiness", "cash-not-delivered"] } },
+			}),
+		])
+	})
+
+	it("refuses unknown alerts, and anyone without an admin role", async () => {
 		const admin = await createUser({ roles: ["club-admin"] })
+		await choose(admin, "nope").expect(400)
+		await t.http(admin).put("/alerts/subscriptions").send({}).expect(400)
 
-		const res = await t.http(admin).get("/alerts/preview")
-
-		expect(res.body).toEqual([])
-	})
-
-	it("forbids the preview to members without an admin role", async () => {
-		const member: TestUser = await createUser()
-
-		expect((await t.http(member).get("/alerts/preview")).status).toBe(403)
-	})
-
-	it("emails each recipient their digest when the daily run fires", async () => {
 		const member = await createUser()
-		await joinGroup(member.id, "Event Admin")
-		findings = [eventAdminFinding()]
-
-		const result = await t.app.get(AlertsService).run(new Date())
-
-		expect(result).toEqual({ sent: 1, failed: 0 })
-		expect(t.mail.sendEmail).toHaveBeenCalledWith(
-			expect.objectContaining({ to: member.email, subject: "BHMC admin alerts: 1 item" }),
-		)
+		await choose(member, "play-readiness").expect(403)
+		await t.http(member).get("/alerts/subscriptions").expect(403)
+		await t.http(member).get("/alerts/preview").expect(403)
 	})
 })

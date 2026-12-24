@@ -7,7 +7,6 @@ import { LibraryService } from "../../src/library"
 import { PublicSiteService } from "../../src/public-site"
 import {
 	adminAuditEntry,
-	adminSetting,
 	champion,
 	course,
 	feeType,
@@ -250,7 +249,7 @@ describe("results and closeout", () => {
 				})
 		}
 
-		it("alerts Event Admins about an event not closed days after its results", async () => {
+		it("reports an event not closed days after its results", async () => {
 			const { evt } = await playedWeeknight()
 			await resultsImported(evt.id, daysAgo(4))
 
@@ -260,7 +259,7 @@ describe("results and closeout", () => {
 				expect.objectContaining({
 					source: "Results not closed",
 					title: expect.stringContaining("more than 3 days ago") as string,
-					recipients: [{ role: "event-admin" }],
+					alert: "results-not-closed",
 				}),
 			])
 		})
@@ -275,26 +274,17 @@ describe("results and closeout", () => {
 			expect(await t.app.get(UnclosedAlertSource).findings(new Date())).toEqual([])
 		})
 
-		it("alerts again when results are imported after the close, to the configured recipients", async () => {
+		it("alerts again when results are imported after the close", async () => {
 			const { evt, tournamentId } = await playedWeeknight()
 			await t.http(admin).post(`/events/${evt.id}/close`).expect(201)
 			await result(tournamentId, await createUser(), "Pending")
 			await resultsImported(evt.id, daysAgo(5))
-			await testDb()
-				.insert(adminSetting)
-				.values({
-					key: "closeout.unclosedAlertRecipients",
-					value: ["treasurer@example.com"],
-					updatedAt: "2026-12-01 00:00:00",
-					updatedById: admin.id,
-				})
 
 			const alerts = await t.app.get(UnclosedAlertSource).findings(new Date())
 
 			expect(alerts).toEqual([
 				expect.objectContaining({
 					title: expect.stringContaining("imported again after it was closed") as string,
-					recipients: [{ email: "treasurer@example.com" }],
 				}),
 			])
 		})

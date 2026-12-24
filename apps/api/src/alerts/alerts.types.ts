@@ -1,10 +1,9 @@
-import type { AdminRole } from "@repo/domain/types"
-
-/** Who should hear about a finding: everyone holding a role, or a specific address. */
-export type AlertRecipient = { role: AdminRole } | { email: string }
+import type { AlertType } from "@repo/domain/types"
 
 /** One thing that needs attention, stated so the reader can act on it. */
 export interface AlertFinding {
+	/** Which alert this is; admins opt in to each. */
+	alert: AlertType
 	/** The source's name, used to group findings in the digest. */
 	source: string
 	/** What is wrong. */
@@ -13,7 +12,6 @@ export interface AlertFinding {
 	detail: string
 	/** Where to fix it, as an absolute URL. */
 	link?: string
-	recipients: AlertRecipient[]
 }
 
 /**
@@ -30,5 +28,5 @@ export const ALERT_SOURCES = Symbol("ALERT_SOURCES")
 /** Everything one recipient will receive in today's email. */
 export interface AlertDigest {
 	email: string
-	findings: Omit<AlertFinding, "recipients">[]
+	findings: Omit<AlertFinding, "alert">[]
 }

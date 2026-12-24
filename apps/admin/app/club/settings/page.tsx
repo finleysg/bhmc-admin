@@ -1,3 +1,5 @@
+import Link from "next/link"
+
 import type { AdminSettingView } from "@repo/domain/types"
 
 import { Card, CardContent, CardFooter } from "@/components/shadcn/card"
@@ -14,9 +16,8 @@ function formatUpdatedAt(updatedAt: string): string {
 	})
 }
 
-/** The default as text: "7 days", or an email list ("none" when empty). */
+/** The default as text: "7 days". */
 function defaultText(setting: AdminSettingView): string {
-	if (setting.type === "emails") return setting.defaultValue.join(", ") || "none"
 	return setting.defaultValue + (setting.unit ? ` ${setting.unit}` : "")
 }
 
@@ -41,6 +42,11 @@ export default async function SettingsPage() {
 				<h2 className="font-heading text-2xl font-bold">Settings</h2>
 				<p className="text-muted-foreground">
 					Operational values for alerts and checks. Every change is recorded in the audit history.
+					Each admin chooses which alerts they get under{" "}
+					<Link href="/email-alerts" className="text-primary hover:underline">
+						Email Alerts
+					</Link>
+					.
 				</p>
 			</div>
 			{settings.map((setting) => (

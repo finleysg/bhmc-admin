@@ -6,7 +6,8 @@ import { MailModule } from "../mail/mail.module"
 import { OwedPayoutsAlertSource, PayoutsModule } from "../payouts"
 import { PlayAlertSource, ReadinessAlertSource, ReadinessModule } from "../readiness"
 
-import { AlertRecipientsRepository } from "./alert-recipients.repository"
+import { AlertSubscriptionsRepository } from "./alert-subscriptions.repository"
+import { AlertSubscriptionsService } from "./alert-subscriptions.service"
 import { AlertsController } from "./alerts.controller"
 import { AlertsCron } from "./alerts.cron"
 import { AlertsService } from "./alerts.service"
@@ -16,7 +17,8 @@ import { ALERT_SOURCES, type AlertSource } from "./alerts.types"
 	imports: [DatabaseModule, MailModule, ReadinessModule, CloseoutModule, PayoutsModule],
 	controllers: [AlertsController],
 	providers: [
-		AlertRecipientsRepository,
+		AlertSubscriptionsRepository,
+		AlertSubscriptionsService,
 		AlertsService,
 		AlertsCron,
 		// Each alert source is added to this list.

@@ -134,6 +134,23 @@ export const payoutSnooze = mysqlTable(
 	],
 )
 
+/** An alert email an admin has opted in to (Django model core.AlertSubscription). */
+export const alertSubscription = mysqlTable(
+	"core_alertsubscription",
+	{
+		id: int().autoincrement().notNull(),
+		userId: int("user_id")
+			.notNull()
+			.references(() => authUser.id),
+		alert: varchar({ length: 40 }).notNull(),
+		subscribedAt: datetime("subscribed_at", { mode: "string", fsp: 6 }).notNull(),
+	},
+	(table) => [
+		primaryKey({ columns: [table.id], name: "core_alertsubscription_id" }),
+		unique("alert_subscription_unique").on(table.userId, table.alert),
+	],
+)
+
 /**
  * An OAuth client registered with the API's authorization server (Django model
  * core.OAuthClient). `clientId` is the public OAuth client_id; other tables reference `id`.

@@ -11,11 +11,13 @@ const isUnder = (pathname: string, routes: string[]) =>
 
 /**
  * Where a signed-in user may not be, and where to send them instead (null: stay). Without Event
- * or Club Admin, `areas` are all a user may use, plus the dashboard to choose between several.
+ * or Club Admin, `areas` are all a user may use, plus the dashboard to choose between several
+ * and their own email alerts.
  */
 function redirectFor(pathname: string, hasAdminAccess: boolean, areas: string[]) {
 	if (hasAdminAccess || isUnder(pathname, areas)) return null
 	if (areas.length === 0) return "/restricted"
+	if (isUnder(pathname, ["/email-alerts"])) return null
 	if (areas.length === 1) return areas[0]
 	return pathname === "/" ? null : "/"
 }
