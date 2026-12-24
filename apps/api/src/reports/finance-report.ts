@@ -30,6 +30,14 @@ export interface FinanceData {
 	}[]
 	/** The refunds of those payments. */
 	refunds: { paymentId: number; code: string; date: string; notes: string; amount: number }[]
+	/** Money paid directly to the club, recorded outside registration, without voided entries. */
+	direct: {
+		date: string
+		name: string
+		method: string
+		note: string
+		amount: number
+	}[]
 	/** Results that won money. */
 	payouts: {
 		playerName: string
@@ -44,7 +52,8 @@ export interface FinanceData {
 const UNMATCHED = "Not matched to a fee"
 const FEES_PAID = "Stripe fees paid by players"
 const FEES_RETURNED = "Stripe fees returned to players"
-const LAST = [FEES_PAID, FEES_RETURNED, UNMATCHED]
+const DIRECT = "Direct payments"
+const LAST = [DIRECT, FEES_PAID, FEES_RETURNED, UNMATCHED]
 
 const { GREENS: GREENS_FEE, CART: CART_FEE } = CourseFeeNames
 
@@ -221,6 +230,18 @@ export function buildFinanceReport(eventId: number, data: FinanceData): FinanceR
 		}
 	}
 
+	for (const c of data.direct) {
+		const entry = {
+			date: c.date,
+			name: c.name,
+			description: c.note,
+			reference: c.method,
+			amount: c.amount,
+		}
+		collected.add(DIRECT, entry)
+		methods.add(methodLabel(c.method), entry)
+	}
+
 	let untypedCount = 0
 	for (const p of data.payouts) {
 		const known = p.type === "Credit" || p.type === "Cash"
@@ -238,6 +259,11 @@ export function buildFinanceReport(eventId: number, data: FinanceData): FinanceR
 	}
 
 	const warnings: string[] = []
+	if (collected.cents(DIRECT) > 0) {
+		warnings.push(
+			`${money(collected.cents(DIRECT))} of direct payments isn't split by fee. If any of it was for greens or cart fees, pass-through fees are understated.`,
+		)
+	}
 	if (unmatchedCount > 0) {
 		warnings.push(
 			`Refunds of ${plural(unmatchedCount, "payment")} include ${money(unmatchedCents)} that can't be matched to a fee, usually because they were made in the Stripe dashboard. They reduce the balance, but greens and cart fees may be overstated.`,

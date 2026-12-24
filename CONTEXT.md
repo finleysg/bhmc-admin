@@ -84,6 +84,10 @@ _Avoid_: Confirm results, complete (which refers to the Golf Genius step)
 The starter's work at the first tee: seeing which players in a group still owe a fee and recording the cash they pay.
 _Avoid_: Registration, arrival
 
+**Direct Payment**:
+Money for an event paid straight to the club or one of its people, outside registration (cash, a check, a Venmo to someone's own account), recorded to document it. It pays no one's fee, and is voided rather than deleted.
+_Avoid_: Cash entry, manual payment
+
 ## Payouts
 
 **Payout**:

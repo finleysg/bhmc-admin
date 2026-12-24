@@ -33,8 +33,11 @@ export interface CloseoutSnapshot {
 	failures: Partial<Record<IntegrationActionName, { at: string; message: string }>>
 	/** Results still Pending: imported and not yet confirmed by Close Event. */
 	pendingPayouts: number
-	/** Dollars: what the skins tournaments pay out, and the skins fees players paid. */
-	skins: { paidOut: number; collected: number }
+	/**
+	 * Dollars: what the skins tournaments pay out, the skins fees players paid, and the event's
+	 * direct payments, which may include skins but don't say how much.
+	 */
+	skins: { paidOut: number; collected: number; direct: number }
 	/** When the event's Results document was last posted (ISO), if it has been. */
 	resultsPostedAt: string | null
 	/**
@@ -108,14 +111,17 @@ const after = (a: CloseoutRun | undefined, b: CloseoutRun | undefined) =>
  * not be recorded here (up to half as much again in 2026), so only about double is flagged.
  */
 export function skinsWarning(s: Pick<CloseoutSnapshot, "event" | "skins">): string | null {
-	const { paidOut, collected } = s.skins
+	const { paidOut, collected, direct } = s.skins
 	const weeknight = s.event.eventType === EventTypeChoices.WEEKNIGHT
 	if (paidOut === 0 || paidOut <= collected * (weeknight ? 1.05 : 1.9)) return null
 	const collectedText = collected
 		? `but players paid ${formatCurrency(collected)} in skins fees (${(paidOut / collected).toFixed(1)} times as much)`
 		: "but no skins fees are recorded"
 	const cash = weeknight ? "" : ", unless the rest was collected in cash"
-	return `Skins pay out ${formatCurrency(paidOut)}, ${collectedText}${cash}. Check the event's skins fee here against the skins amount per player in Golf Genius before closing the event or paying anyone.`
+	const directText = direct
+		? ` Direct payments of ${formatCurrency(direct)} are also recorded: see whether they were for skins.`
+		: ""
+	return `Skins pay out ${formatCurrency(paidOut)}, ${collectedText}${cash}.${directText} Check the event's skins fee here against the skins amount per player in Golf Genius before closing the event or paying anyone.`
 }
 
 /** The closeout checklist: only the imports that apply to the event, then closing it. */

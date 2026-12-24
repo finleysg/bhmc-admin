@@ -2,6 +2,7 @@ import { ConflictException } from "@nestjs/common"
 import type { DjangoUser } from "@repo/domain/types"
 
 import type { CloseoutService, ResultsPdfService } from "../../closeout"
+import type { DirectPaymentsService } from "../../direct-payments"
 import type { PayoutsService } from "../../payouts"
 import type { ContentService } from "../../content"
 import type { DocumentsService } from "../../documents"
@@ -167,6 +168,7 @@ describe("McpTools", () => {
 		resultsPdf as unknown as ResultsPdfService,
 		eventPlayers as unknown as EventPlayerService,
 		payouts as unknown as PayoutsService,
+		{} as DirectPaymentsService,
 	)
 	const ctx: ToolContext = { user: user(["Event Admin"]), audit: { actorId: 7, client: "mcp" } }
 	const byName = (name: string) => tools.all.find((t) => t.name === name)!

@@ -70,6 +70,13 @@ export default async function EventHubPage({ params }: { params: Promise<{ event
 				/>
 
 				<LinkCard
+					title="Direct Payments"
+					description="Document cash, checks, or a Venmo received outside the site."
+					href={`/events/${eventId}/direct-payments`}
+					icon={"💵"}
+				/>
+
+				<LinkCard
 					title="Payout Status"
 					description="View and manage event payouts."
 					href={`/payouts/${eventId}`}

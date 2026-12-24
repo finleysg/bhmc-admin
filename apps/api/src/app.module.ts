@@ -22,6 +22,7 @@ import { PayoutsModule } from "./payouts"
 import { PhotosModule } from "./photos"
 import { PostHogModule } from "./posthog"
 import { ReadinessModule } from "./readiness"
+import { DirectPaymentsModule } from "./direct-payments"
 import { CloseoutModule } from "./closeout"
 import { RecordsModule } from "./records"
 import { RegistrationModule } from "./registration/registration.module"
@@ -51,6 +52,7 @@ import { StripeModule } from "./stripe/stripe.module"
 		PayoutsModule,
 		PhotosModule,
 		ReadinessModule,
+		DirectPaymentsModule,
 		CloseoutModule,
 		RecordsModule,
 		RegistrationModule,

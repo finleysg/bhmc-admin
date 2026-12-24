@@ -37,6 +37,7 @@ import {
 	resultsPdf,
 } from "./closeout"
 import { documentsPost, ggRoster, ggRun, ggSyncEvent, ggTeesheet, prepStatus } from "./preparation"
+import { directPaymentsAdd, directPaymentsList, directPaymentsVoid } from "./direct-payments"
 import { payoutsList, payoutsSettle, payoutsShow, payoutsSnooze } from "./payouts"
 import { CredentialStore } from "./credentials"
 import { CliError } from "./errors"
@@ -841,6 +842,39 @@ program
 	.option("--apply", "close it")
 	.action((eventId: string, options: { apply?: boolean }) =>
 		run((ctx) => closeEvent(ctx, eventId, options))(),
+	)
+
+const directPayments = program
+	.command("direct-payments")
+	.description("Money paid directly for an event (cash, a check, a Venmo), for unusual situations")
+
+directPayments
+	.command("list <eventId>")
+	.description("The event's direct payments")
+	.action((eventId: string) => run((ctx) => directPaymentsList(ctx, eventId))())
+
+directPayments
+	.command("add <eventId> <amount>")
+	.description("Record a payment; no registration changes (dry run unless --apply)")
+	.requiredOption("--method <method>", "Cash, Check, Venmo, or Other")
+	.requiredOption("--note <text>", "what it was for, and who has the money")
+	.requiredOption("--paid-by <name>", "who paid")
+	.option("--apply", "record it")
+	.action(
+		(
+			eventId: string,
+			amount: string,
+			options: { method: string; note: string; paidBy: string; apply?: boolean },
+		) => run((ctx) => directPaymentsAdd(ctx, eventId, amount, options))(),
+	)
+
+directPayments
+	.command("void <eventId> <entryId>")
+	.description("Void a payment recorded by mistake (dry run unless --apply)")
+	.requiredOption("--reason <text>", "why")
+	.option("--apply", "void it")
+	.action((eventId: string, entryId: string, options: { reason: string; apply?: boolean }) =>
+		run((ctx) => directPaymentsVoid(ctx, eventId, entryId, options))(),
 	)
 
 const payouts = program

@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common"
 
+import { DirectPaymentsModule } from "../direct-payments"
 import { CloseoutModule } from "../closeout"
 import { ContentModule } from "../content"
 import { DocumentsModule } from "../documents"
@@ -21,6 +22,7 @@ import { McpTools } from "./mcp-tools"
 
 @Module({
 	imports: [
+		DirectPaymentsModule,
 		CloseoutModule,
 		ContentModule,
 		DocumentsModule,

@@ -36,6 +36,7 @@ const RESET_TABLES = [
 	"register_registrationchangelog",
 	"register_registrationfee",
 	"payments_refund",
+	"payments_directpayment",
 	"payments_payment",
 	"register_registrationslot",
 	"register_registration",

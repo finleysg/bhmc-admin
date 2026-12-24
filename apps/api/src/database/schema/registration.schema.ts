@@ -58,6 +58,29 @@ export const refund = mysqlTable(
 	(table) => [primaryKey({ columns: [table.id], name: "payments_refund_id" })],
 )
 
+/** Money paid directly to the club for an event, outside registration (payments.DirectPayment). */
+export const directPayment = mysqlTable(
+	"payments_directpayment",
+	{
+		id: int().autoincrement().notNull(),
+		eventId: int("event_id")
+			.notNull()
+			.references(() => event.id),
+		method: varchar({ length: 10 }).notNull(),
+		amount: decimal({ precision: 7, scale: 2 }).notNull(),
+		paidBy: varchar("paid_by", { length: 100 }).notNull(),
+		note: varchar({ length: 500 }).notNull(),
+		recordedById: int("recorded_by_id")
+			.notNull()
+			.references(() => authUser.id),
+		recordedAt: datetime("recorded_at", { mode: "string", fsp: 6 }).notNull(),
+		voidedById: int("voided_by_id").references(() => authUser.id),
+		voidedAt: datetime("voided_at", { mode: "string", fsp: 6 }),
+		voidReason: varchar("void_reason", { length: 500 }),
+	},
+	(table) => [primaryKey({ columns: [table.id], name: "payments_directpayment_id" })],
+)
+
 export const player = mysqlTable(
 	"register_player",
 	{

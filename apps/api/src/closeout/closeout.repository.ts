@@ -13,6 +13,7 @@ import {
 import { fromMysqlDatetime } from "../common"
 
 import {
+	directPayment,
 	champion,
 	course,
 	document,
@@ -138,10 +139,10 @@ export class CloseoutRepository {
 		}
 	}
 
-	/** What the event's skins tournaments pay out, and the skins fees players paid for it. */
+	/** What the event's skins tournaments pay out, and the skins fees players paid, and its direct payments. */
 	private async skinsMoney(eventId: number): Promise<CloseoutSnapshot["skins"]> {
 		const db = this.drizzle.db
-		const [[out], [collected]] = await Promise.all([
+		const [[out], [collected], [direct]] = await Promise.all([
 			db
 				.select({ total: sum(tournamentResult.amount) })
 				.from(tournamentResult)
@@ -166,8 +167,16 @@ export class CloseoutRepository {
 						like(feeType.name, "%skin%"),
 					),
 				),
+			db
+				.select({ total: sum(directPayment.amount) })
+				.from(directPayment)
+				.where(and(eq(directPayment.eventId, eventId), isNull(directPayment.voidedAt))),
 		])
-		return { paidOut: Number(out?.total ?? 0), collected: Number(collected?.total ?? 0) }
+		return {
+			paidOut: Number(out?.total ?? 0),
+			collected: Number(collected?.total ?? 0),
+			direct: Number(direct?.total ?? 0),
+		}
 	}
 
 	/** Events whose results were last imported (finished) at or before `cutoff`. */

@@ -37,7 +37,7 @@ const payout = (type: string | null, amount: number) => ({
 })
 
 const build = (data: Partial<FinanceData>) =>
-	buildFinanceReport(1, { payments: [], fees: [], refunds: [], payouts: [], ...data })
+	buildFinanceReport(1, { payments: [], fees: [], refunds: [], direct: [], payouts: [], ...data })
 
 /** A line's amount by section and label; undefined when there is no such line. */
 const amount = (report: FinanceReport, section: string, label: string) =>
@@ -86,6 +86,23 @@ describe("buildFinanceReport", () => {
 		expect(amount(report, "How it was paid", "Total collected")).toBe(
 			amount(report, "Collected", "Total collected"),
 		)
+	})
+
+	test("direct payments count as collected on their own line, by how they were paid", () => {
+		const direct = (method: string, amount: number) => ({
+			date: "",
+			name: "Payer",
+			method,
+			note: "Two entries and skins",
+			amount,
+		})
+		const report = build({ direct: [direct("Cash", 880), direct("Venmo", 24), direct("Check", 5)] })
+		expect(amount(report, "Collected", "Direct payments")).toBe(909)
+		expect(amount(report, "How it was paid", "Cash")).toBe(880)
+		expect(amount(report, "How it was paid", "Other (check, Venmo, ...)")).toBe(29)
+		expect(amount(report, "Balance", "Balance")).toBe(909)
+		expect(report.warnings).toEqual([expect.stringContaining("$909.00 of direct payments")])
+		expectDetailSumsToLines(report)
 	})
 
 	test("a waived payment's unpaid fees were never collected", () => {

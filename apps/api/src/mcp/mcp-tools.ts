@@ -26,12 +26,14 @@ import type { LibraryActor } from "../library/library.service"
 import { InspectorService } from "../registration/inspector/inspector.service"
 import { ContentService } from "../content"
 import { DocumentsService } from "../documents"
+import { DirectPaymentsService } from "../direct-payments"
 import { PayoutsService } from "../payouts"
 import { PhotosService } from "../photos"
 import { FeeTypesService, PoliciesService, RecordsService } from "../records"
 import { EventPlayerService, PlayerService } from "../registration"
 import { ReportsService } from "../reports"
 
+import { directPaymentTools } from "./direct-payment-tools"
 import { closeoutTools } from "./closeout-tools"
 import { clubTools } from "./club-tools"
 import { golfGeniusTools } from "./golf-genius-tools"
@@ -101,6 +103,7 @@ export class McpTools {
 		@Inject(ResultsPdfService) private readonly resultsPdf: ResultsPdfService,
 		@Inject(EventPlayerService) private readonly eventPlayers: EventPlayerService,
 		@Inject(PayoutsService) private readonly payouts: PayoutsService,
+		@Inject(DirectPaymentsService) private readonly directPayments: DirectPaymentsService,
 	) {
 		this.all = this.define()
 	}
@@ -623,6 +626,7 @@ export class McpTools {
 				reports: this.reports,
 			}),
 			...payoutTools(this.payouts),
+			...directPaymentTools(this.directPayments),
 			...playerTools({ eventPlayers: this.eventPlayers, publicSite: this.publicSite }),
 			...recordTools({
 				records: this.records,

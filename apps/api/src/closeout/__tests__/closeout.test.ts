@@ -26,7 +26,7 @@ function played(overrides: Partial<CloseoutSnapshot> = {}): CloseoutSnapshot {
 		runs: {},
 		failures: {},
 		pendingPayouts: 0,
-		skins: { paidOut: 0, collected: 0 },
+		skins: { paidOut: 0, collected: 0, direct: 0 },
 		resultsPostedAt: null,
 		resultsPdf: false,
 		...overrides,
@@ -49,8 +49,8 @@ describe("isScrambleOrShamble", () => {
 })
 
 describe("skinsWarning", () => {
-	const check = (eventType: string, paidOut: number, collected: number) =>
-		skinsWarning({ event: { ...played().event, eventType }, skins: { paidOut, collected } })
+	const check = (eventType: string, paidOut: number, collected: number, direct = 0) =>
+		skinsWarning({ event: { ...played().event, eventType }, skins: { paidOut, collected, direct } })
 
 	it("flags a weeknight paying out more than it collected, past rounding", () => {
 		expect(check("N", 2182, 1110)).toContain("$2,182.00, but players paid $1,110.00")
@@ -68,8 +68,13 @@ describe("skinsWarning", () => {
 		expect(check("N", 0, 0)).toBeNull()
 	})
 
+	it("points to direct payments, which may explain it, without counting them", () => {
+		expect(check("O", 268, 0, 300)).toContain("Direct payments of $300.00 are also recorded")
+		expect(check("N", 1926, 1920, 300)).toBeNull()
+	})
+
 	it("is on the import results and close steps", () => {
-		const s = played({ skins: { paidOut: 2182, collected: 1110 } })
+		const s = played({ skins: { paidOut: 2182, collected: 1110, direct: 0 } })
 		expect(
 			closeoutSteps(s)
 				.filter((x) => x.warnings.length > 0)

@@ -23,6 +23,7 @@ import {
 	RegisteredPlayer,
 } from "@repo/domain/types"
 
+import { DirectPaymentsRepository } from "../direct-payments"
 import { CoursesService, toHole } from "../courses"
 import {
 	authUser,
@@ -98,6 +99,7 @@ export class ReportsService {
 		@Inject(EventsService) private readonly events: EventsService,
 		@Inject(EventRosterService) private readonly roster: EventRosterService,
 		@Inject(DrizzleService) private readonly drizzle: DrizzleService,
+		@Inject(DirectPaymentsRepository) private readonly directPayments: DirectPaymentsRepository,
 	) {}
 
 	private async validateEvent(eventId: number): Promise<void> {
@@ -616,6 +618,8 @@ export class ReportsService {
 			.where(and(eq(tournament.eventId, eventId), sql`${tournamentResult.amount} > 0`))
 			.orderBy(player.lastName, player.firstName, tournament.name)
 
+		const direct = await this.directPayments.entries(eventId, true)
+
 		const localDate = (value: string | null) => (value ? toLocalDatetime(value) : "")
 		return buildFinanceReport(eventId, {
 			payments: payments.map((p) => ({
@@ -639,6 +643,13 @@ export class ReportsService {
 				date: localDate(r.refundDate),
 				notes: r.notes ?? "",
 				amount: Number(r.refundAmount),
+			})),
+			direct: direct.map((c) => ({
+				date: localDate(c.entry.recordedAt),
+				name: c.entry.paidBy,
+				method: c.entry.method,
+				note: `${c.entry.note} (recorded by ${c.recorderFirst} ${c.recorderLast})`,
+				amount: Number(c.entry.amount),
 			})),
 			payouts: payouts.map((p) => ({
 				playerName: `${p.firstName} ${p.lastName}`,

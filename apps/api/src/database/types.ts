@@ -26,6 +26,7 @@ import {
 	hole,
 	integrationLog,
 	lowScore,
+	directPayment,
 	payment,
 	photo,
 	pageContent,
@@ -73,6 +74,7 @@ export type RegistrationRow = typeof registration.$inferSelect
 export type RegistrationSlotRow = typeof registrationSlot.$inferSelect
 export type RegistrationFeeRow = typeof registrationFee.$inferSelect
 export type RegistrationChangeLogRow = typeof registrationChangeLog.$inferSelect
+export type DirectPaymentInsert = typeof directPayment.$inferInsert
 export type PaymentRow = typeof payment.$inferSelect
 export type RefundRow = typeof refund.$inferSelect
 

@@ -71,6 +71,8 @@ function generateBreadcrumbs(pathname: string): BreadcrumbItem[] {
 					label = "Reports"
 				} else if (segment === "players") {
 					label = "Players"
+				} else if (segment === "direct-payments") {
+					label = "Direct Payments"
 				} else if (segment === "check-in") {
 					label = "Check-in"
 				} else if (segment === "payouts") {

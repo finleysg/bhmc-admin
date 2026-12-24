@@ -21,6 +21,7 @@ function getTitle(pathname: string): string {
 				return "Event Reports"
 			}
 			if (subpage === "players") return "Player Management"
+			if (subpage === "direct-payments") return "Direct Payments"
 			if (subpage === "copy") return "Copy Event"
 		}
 		return "Event Administration"
