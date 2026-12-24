@@ -200,6 +200,25 @@ class PayoutSnooze(models.Model):
         return f"{self.event_id} {self.payout_type} until {self.remind_on}"
 
 
+class AlertSubscription(models.Model):
+    """
+    An alert email an admin has opted in to. Written by the NestJS API, which defines the
+    alerts. No row means the admin doesn't get that alert.
+    """
+
+    user = models.ForeignKey(verbose_name="User", to=settings.AUTH_USER_MODEL, on_delete=CASCADE)
+    alert = models.CharField(verbose_name="Alert", max_length=40)
+    subscribed_at = models.DateTimeField(verbose_name="Subscribed at")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "alert"], name="alert_subscription_unique")
+        ]
+
+    def __str__(self):
+        return f"{self.user_id} {self.alert}"
+
+
 class OAuthClient(models.Model):
     """
     An OAuth client (an MCP client such as claude.ai or Claude Code) registered with the

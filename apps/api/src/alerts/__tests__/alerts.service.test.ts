@@ -1,3 +1,5 @@
+import type { AlertType } from "@repo/domain/types"
+
 import { AlertsService } from "../alerts.service"
 import type { AlertFinding, AlertSource } from "../alerts.types"
 
@@ -7,20 +9,20 @@ function source(name: string, findings: AlertFinding[]): AlertSource {
 	return { name, findings: jest.fn().mockResolvedValue(findings) }
 }
 
-const finding = (title: string, recipients: AlertFinding["recipients"]): AlertFinding => ({
+const finding = (title: string, alert: AlertType = "play-readiness"): AlertFinding => ({
+	alert,
 	source: "Readiness",
 	title,
 	detail: `${title} detail`,
-	recipients,
 })
 
-function setup(sources: AlertSource[], groups: Record<string, string[]> = {}) {
-	const recipients = {
-		emailsInGroup: jest.fn((group: string) => Promise.resolve(groups[group] ?? [])),
+function setup(sources: AlertSource[], subscribers: Partial<Record<AlertType, string[]>> = {}) {
+	const subscriptions = {
+		emailsFor: jest.fn((alert: AlertType) => Promise.resolve(subscribers[alert] ?? [])),
 	}
 	const mail = { sendEmail: jest.fn().mockResolvedValue(undefined) }
-	const service = new AlertsService(sources, recipients as never, mail as never)
-	return { service, recipients, mail }
+	const service = new AlertsService(sources, subscriptions as never, mail as never)
+	return { service, subscriptions, mail }
 }
 
 describe("AlertsService", () => {
@@ -31,15 +33,10 @@ describe("AlertsService", () => {
 		expect(mail.sendEmail).not.toHaveBeenCalled()
 	})
 
-	it("sends one digest per recipient with all of their findings", async () => {
+	it("sends one digest per admin with all of their findings", async () => {
 		const { service, mail } = setup(
-			[
-				source("Readiness", [
-					finding("Fees missing", [{ role: "event-admin" }]),
-					finding("Dates out of order", [{ role: "event-admin" }]),
-				]),
-			],
-			{ "Event Admin": ["ann@example.com", "bob@example.com"] },
+			[source("Readiness", [finding("Fees missing"), finding("Dates out of order")])],
+			{ "play-readiness": ["ann@example.com", "bob@example.com"] },
 		)
 
 		expect(await service.run(today)).toEqual({ sent: 2, failed: 0 })
@@ -49,15 +46,10 @@ describe("AlertsService", () => {
 		)
 	})
 
-	it("sends a person one copy of a finding however they are addressed", async () => {
-		const { service } = setup(
-			[
-				source("Readiness", [
-					finding("Fees missing", [{ role: "event-admin" }, { email: "Ann@Example.com " }]),
-				]),
-			],
-			{ "Event Admin": ["ann@example.com"] },
-		)
+	it("sends one copy of a finding to an address two accounts share", async () => {
+		const { service } = setup([source("Readiness", [finding("Fees missing")])], {
+			"play-readiness": ["ann@example.com", "Ann@Example.com "],
+		})
 
 		expect(await service.plan(today)).toEqual([
 			{
@@ -67,13 +59,16 @@ describe("AlertsService", () => {
 		])
 	})
 
-	it("routes findings to the right people", async () => {
+	it("sends each alert only to those who opted in to it", async () => {
 		const { service } = setup(
 			[
-				source("Readiness", [finding("Fees missing", [{ role: "event-admin" }])]),
-				source("Payouts", [finding("Credit not posted", [{ email: "treasurer@example.com" }])]),
+				source("Readiness", [finding("Fees missing")]),
+				source("Payouts", [
+					finding("Credit not posted", "credit-not-posted"),
+					finding("Cash not delivered", "cash-not-delivered"),
+				]),
 			],
-			{ "Event Admin": ["ann@example.com"], "Club Admin": ["cat@example.com"] },
+			{ "play-readiness": ["ann@example.com"], "credit-not-posted": ["treasurer@example.com"] },
 		)
 
 		const plan = await service.plan(today)
@@ -84,27 +79,18 @@ describe("AlertsService", () => {
 		])
 	})
 
-	it("looks up each role's members once per run", async () => {
-		const { service, recipients } = setup(
-			[
-				source("Readiness", [
-					finding("A", [{ role: "event-admin" }]),
-					finding("B", [{ role: "event-admin" }]),
-				]),
-			],
-			{ "Event Admin": ["ann@example.com"] },
-		)
+	it("looks up each alert's subscribers once per run", async () => {
+		const { service, subscriptions } = setup([source("Readiness", [finding("A"), finding("B")])])
 
 		await service.plan(today)
 
-		expect(recipients.emailsInGroup).toHaveBeenCalledTimes(1)
+		expect(subscriptions.emailsFor).toHaveBeenCalledTimes(1)
 	})
 
 	it("keeps sending after one recipient fails", async () => {
-		const { service, mail } = setup(
-			[source("Readiness", [finding("Fees missing", [{ role: "event-admin" }])])],
-			{ "Event Admin": ["ann@example.com", "bob@example.com"] },
-		)
+		const { service, mail } = setup([source("Readiness", [finding("Fees missing")])], {
+			"play-readiness": ["ann@example.com", "bob@example.com"],
+		})
 		mail.sendEmail.mockRejectedValueOnce(new Error("smtp down"))
 
 		expect(await service.run(today)).toEqual({ sent: 1, failed: 1 })

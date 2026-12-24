@@ -13,7 +13,13 @@ jest.mock("../../../lib/auth-context", () => ({ useAuth: jest.fn() }))
 jest.mock("../../../lib/landing-page", () => ({ hardNavigate: jest.fn() }))
 
 const logout = jest.fn()
-const pat = { firstName: "Pat", lastName: "Golfer", email: "pat@example.com" }
+const pat = {
+	firstName: "Pat",
+	lastName: "Golfer",
+	email: "pat@example.com",
+	isSuperuser: false,
+	groups: [] as string[],
+}
 
 const signedInAs = (user: typeof pat | null) => {
 	jest.mocked(usePathname).mockReturnValue("/")
@@ -37,7 +43,7 @@ describe("Header", () => {
 	})
 
 	it("falls back to the email when the account has no name", () => {
-		signedInAs({ firstName: "", lastName: "", email: "pat@example.com" })
+		signedInAs({ ...pat, firstName: "", lastName: "" })
 
 		expect(screen.getByText("pat@example.com")).toBeInTheDocument()
 	})

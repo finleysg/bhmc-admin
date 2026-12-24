@@ -8,7 +8,6 @@ import {
 	isSettingKey,
 	SETTING_DEFINITIONS,
 	type SettingKey,
-	type SettingValue,
 	validateSetting,
 } from "./settings.definitions"
 import { SettingsRepository, type SettingRow } from "./settings.repository"
@@ -30,8 +29,8 @@ export class SettingsService {
 	}
 
 	/** The current value of one setting, for code that acts on it (e.g. alerts). */
-	async get<K extends SettingKey>(key: K): Promise<SettingValue<K>> {
-		return (await this.list()).find((s) => s.key === key)!.value as SettingValue<K>
+	async get(key: SettingKey): Promise<number> {
+		return (await this.list()).find((s) => s.key === key)!.value
 	}
 
 	/** Saves a setting and audits the change, in one transaction. */
@@ -59,23 +58,12 @@ export class SettingsService {
 
 	private toView(key: SettingKey, row: SettingRow | undefined): AdminSettingView {
 		const def = SETTING_DEFINITIONS[key]
-		const base = {
+		return {
 			key,
 			label: def.label,
 			description: def.description,
 			updatedAt: row?.updatedAt ?? null,
 			updatedBy: row?.updatedBy ?? null,
-		}
-		if (def.type === "emails") {
-			return {
-				...base,
-				type: def.type,
-				value: row ? (row.value as string[]) : [...def.default],
-				defaultValue: [...def.default],
-			}
-		}
-		return {
-			...base,
 			type: def.type,
 			min: def.min,
 			max: def.max,
