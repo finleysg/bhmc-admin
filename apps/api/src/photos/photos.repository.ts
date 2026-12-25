@@ -77,6 +77,15 @@ export class PhotosRepository {
 		return row
 	}
 
+	/** The stored original of every photo and profile picture. */
+	async rawImages(): Promise<string[]> {
+		const rows = await this.drizzle.db
+			.selectDistinct({ rawImage: photo.rawImage })
+			.from(photo)
+			.orderBy(asc(photo.rawImage))
+		return rows.map((r) => r.rawImage)
+	}
+
 	async lock(tx: Tx, id: number): Promise<PhotoRow | undefined> {
 		const [row] = await tx.select().from(photo).where(eq(photo.id, id)).for("update")
 		return row
