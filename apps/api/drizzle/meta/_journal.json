@@ -8,6 +8,13 @@
 			"when": 1798228673000,
 			"tag": "0000_baseline",
 			"breakpoints": true
+		},
+		{
+			"idx": 1,
+			"version": "5",
+			"when": 1798237445967,
+			"tag": "0001_utf8mb4_tables",
+			"breakpoints": true
 		}
 	]
 }

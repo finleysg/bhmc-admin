@@ -8,7 +8,7 @@ Goal: turn off `bhmc-backend`. The [admin modernization](admin-modernization-pla
 | 2     | Photo sizes                                   |               | Not started |
 | 3     | The public site's reads, profile, and friends | 2, for photos | Not started |
 | 4     | Take Django off the internet                  | 1, 3, 6       | Not started |
-| 5     | Schema migrations                             |               | In review   |
+| 5     | Schema migrations                             |               | Merged      |
 | 6     | Records only editable in Django admin         |               | Not started |
 | 7     | Shut down                                     | 4, 5          | Not started |
 

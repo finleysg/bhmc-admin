@@ -11,9 +11,9 @@ Django owned the MySQL schema through its migrations, so every new table needed 
 
 ## How production differs from the baseline
 
-Compared on 2026-12-25 with a structure-only copy of production. Every baseline table is there, with the same columns, types, and unique keys. The differences are older than these migrations, and nothing has been changed to remove them:
+Compared on 2026-12-25 with a structure-only copy of production. Every baseline table is there, with the same columns, types, and unique keys. The differences are older than these migrations, and only the first has a migration:
 
-- **Text encoding.** 39 tables are `latin1` and 13 are `utf8mb3`; the baseline is all `utf8mb4`. Production refuses text that these can't hold, such as an emoji in a contact message, and the integration tests don't show it.
+- **Text encoding.** 39 tables are `latin1` and 13 are `utf8mb3`; the baseline is all `utf8mb4`. Production refuses text that these can't hold, such as an emoji in a contact message. `0001_utf8mb4_tables` converts all of them except the unused `points_playerpoints`.
 - **`register_player.profile_picture_id`** has an index but no foreign key.
 - **`scores_eventscore.is_net`** has a default of 0.
 - **Names:** the `tag_id` indexes on `documents_documenttag` and `documents_phototag` end in `documents_tag_id`, not `content_tag_id`. `django_admin_log` lacks a check constraint.

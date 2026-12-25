@@ -1,0 +1,5245 @@
+{
+	"id": "3f52cc7d-6fc1-4ffc-ae1e-45952b3412ff",
+	"prevId": "06b9d327-a302-4aa7-9729-76ab9d7741d4",
+	"version": "5",
+	"dialect": "mysql",
+	"tables": {
+		"messaging_announcement": {
+			"name": "messaging_announcement",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"title": {
+					"name": "title",
+					"type": "varchar(200)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"text": {
+					"name": "text",
+					"type": "longtext",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"starts": {
+					"name": "starts",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"expires": {
+					"name": "expires",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"visibility": {
+					"name": "visibility",
+					"type": "varchar(1)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"event_id": {
+					"name": "event_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"messaging_announcement_event_id_events_event_id_fk": {
+					"name": "messaging_announcement_event_id_events_event_id_fk",
+					"tableFrom": "messaging_announcement",
+					"columnsFrom": ["event_id"],
+					"tableTo": "events_event",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"messaging_announcement_id": {
+					"name": "messaging_announcement_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {},
+			"checkConstraint": {}
+		},
+		"messaging_announcement_documents": {
+			"name": "messaging_announcement_documents",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"announcement_id": {
+					"name": "announcement_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"document_id": {
+					"name": "document_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"messaging_announcement_documents_announcement_id_messaging_announcement_id_fk": {
+					"name": "messaging_announcement_documents_announcement_id_messaging_announcement_id_fk",
+					"tableFrom": "messaging_announcement_documents",
+					"columnsFrom": ["announcement_id"],
+					"tableTo": "messaging_announcement",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"messaging_announcement_documents_document_id_documents_document_id_fk": {
+					"name": "messaging_announcement_documents_document_id_documents_document_id_fk",
+					"tableFrom": "messaging_announcement_documents",
+					"columnsFrom": ["document_id"],
+					"tableTo": "documents_document",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"messaging_announcement_documents_id": {
+					"name": "messaging_announcement_documents_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"messaging_announcement_d_announcement_id_document_4bf0f623_uniq": {
+					"name": "messaging_announcement_d_announcement_id_document_4bf0f623_uniq",
+					"columns": ["announcement_id", "document_id"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"messaging_contactmessage": {
+			"name": "messaging_contactmessage",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"full_name": {
+					"name": "full_name",
+					"type": "varchar(100)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"email": {
+					"name": "email",
+					"type": "varchar(254)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"message_text": {
+					"name": "message_text",
+					"type": "longtext",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"message_date": {
+					"name": "message_date",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {
+				"messaging_contactmessage_id": {
+					"name": "messaging_contactmessage_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {},
+			"checkConstraint": {}
+		},
+		"documents_document": {
+			"name": "documents_document",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"year": {
+					"name": "year",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"title": {
+					"name": "title",
+					"type": "varchar(120)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"document_type": {
+					"name": "document_type",
+					"type": "varchar(1)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"file": {
+					"name": "file",
+					"type": "varchar(100)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"created_by": {
+					"name": "created_by",
+					"type": "varchar(100)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"last_update": {
+					"name": "last_update",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"event_id": {
+					"name": "event_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"documents_document_event_id_events_event_id_fk": {
+					"name": "documents_document_event_id_events_event_id_fk",
+					"tableFrom": "documents_document",
+					"columnsFrom": ["event_id"],
+					"tableTo": "events_event",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"documents_document_id": {
+					"name": "documents_document_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {},
+			"checkConstraint": {}
+		},
+		"auth_group": {
+			"name": "auth_group",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"name": {
+					"name": "name",
+					"type": "varchar(150)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {
+				"auth_group_id": {
+					"name": "auth_group_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"name": {
+					"name": "name",
+					"columns": ["name"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"auth_user": {
+			"name": "auth_user",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"password": {
+					"name": "password",
+					"type": "varchar(128)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"last_login": {
+					"name": "last_login",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"is_superuser": {
+					"name": "is_superuser",
+					"type": "tinyint",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"username": {
+					"name": "username",
+					"type": "varchar(150)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"first_name": {
+					"name": "first_name",
+					"type": "varchar(150)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"last_name": {
+					"name": "last_name",
+					"type": "varchar(150)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"email": {
+					"name": "email",
+					"type": "varchar(254)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"is_staff": {
+					"name": "is_staff",
+					"type": "tinyint",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"is_active": {
+					"name": "is_active",
+					"type": "tinyint",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"date_joined": {
+					"name": "date_joined",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {
+				"auth_user_id": {
+					"name": "auth_user_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"username": {
+					"name": "username",
+					"columns": ["username"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"auth_user_groups": {
+			"name": "auth_user_groups",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"user_id": {
+					"name": "user_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"group_id": {
+					"name": "group_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"auth_user_groups_user_id_auth_user_id_fk": {
+					"name": "auth_user_groups_user_id_auth_user_id_fk",
+					"tableFrom": "auth_user_groups",
+					"columnsFrom": ["user_id"],
+					"tableTo": "auth_user",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"auth_user_groups_group_id_auth_group_id_fk": {
+					"name": "auth_user_groups_group_id_auth_group_id_fk",
+					"tableFrom": "auth_user_groups",
+					"columnsFrom": ["group_id"],
+					"tableTo": "auth_group",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"auth_user_groups_id": {
+					"name": "auth_user_groups_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"auth_user_groups_user_id_group_id_94350c0c_uniq": {
+					"name": "auth_user_groups_user_id_group_id_94350c0c_uniq",
+					"columns": ["user_id", "group_id"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"authtoken_token": {
+			"name": "authtoken_token",
+			"columns": {
+				"key": {
+					"name": "key",
+					"type": "varchar(40)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"created": {
+					"name": "created",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"user_id": {
+					"name": "user_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"authtoken_token_user_id_auth_user_id_fk": {
+					"name": "authtoken_token_user_id_auth_user_id_fk",
+					"tableFrom": "authtoken_token",
+					"columnsFrom": ["user_id"],
+					"tableTo": "auth_user",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"authtoken_token_key": {
+					"name": "authtoken_token_key",
+					"columns": ["key"]
+				}
+			},
+			"uniqueConstraints": {
+				"user_id": {
+					"name": "user_id",
+					"columns": ["user_id"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"content_tag": {
+			"name": "content_tag",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"name": {
+					"name": "name",
+					"type": "varchar(40)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {
+				"content_tag_id": {
+					"name": "content_tag_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {},
+			"checkConstraint": {}
+		},
+		"content_pagecontent": {
+			"name": "content_pagecontent",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"key": {
+					"name": "key",
+					"type": "varchar(20)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"title": {
+					"name": "title",
+					"type": "varchar(120)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"content": {
+					"name": "content",
+					"type": "longtext",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {
+				"content_pagecontent_id": {
+					"name": "content_pagecontent_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {},
+			"checkConstraint": {}
+		},
+		"core_adminauditentry": {
+			"name": "core_adminauditentry",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"actor_id": {
+					"name": "actor_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"client": {
+					"name": "client",
+					"type": "varchar(3)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"operation": {
+					"name": "operation",
+					"type": "varchar(60)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"entity_type": {
+					"name": "entity_type",
+					"type": "varchar(30)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"entity_id": {
+					"name": "entity_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"event_id": {
+					"name": "event_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"changes": {
+					"name": "changes",
+					"type": "json",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {
+				"audit_entity_idx": {
+					"name": "audit_entity_idx",
+					"columns": ["entity_type", "entity_id"],
+					"isUnique": false
+				},
+				"audit_created_idx": {
+					"name": "audit_created_idx",
+					"columns": ["created_at"],
+					"isUnique": false
+				}
+			},
+			"foreignKeys": {
+				"core_adminauditentry_actor_id_auth_user_id_fk": {
+					"name": "core_adminauditentry_actor_id_auth_user_id_fk",
+					"tableFrom": "core_adminauditentry",
+					"columnsFrom": ["actor_id"],
+					"tableTo": "auth_user",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"core_adminauditentry_event_id_events_event_id_fk": {
+					"name": "core_adminauditentry_event_id_events_event_id_fk",
+					"tableFrom": "core_adminauditentry",
+					"columnsFrom": ["event_id"],
+					"tableTo": "events_event",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"core_adminauditentry_id": {
+					"name": "core_adminauditentry_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {},
+			"checkConstraint": {}
+		},
+		"core_adminsetting": {
+			"name": "core_adminsetting",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"key": {
+					"name": "key",
+					"type": "varchar(60)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"value": {
+					"name": "value",
+					"type": "json",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"updated_by_id": {
+					"name": "updated_by_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"updated_at": {
+					"name": "updated_at",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"core_adminsetting_updated_by_id_auth_user_id_fk": {
+					"name": "core_adminsetting_updated_by_id_auth_user_id_fk",
+					"tableFrom": "core_adminsetting",
+					"columnsFrom": ["updated_by_id"],
+					"tableTo": "auth_user",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"core_adminsetting_id": {
+					"name": "core_adminsetting_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"key": {
+					"name": "key",
+					"columns": ["key"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"core_alertsubscription": {
+			"name": "core_alertsubscription",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"user_id": {
+					"name": "user_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"alert": {
+					"name": "alert",
+					"type": "varchar(40)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"subscribed_at": {
+					"name": "subscribed_at",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"core_alertsubscription_user_id_auth_user_id_fk": {
+					"name": "core_alertsubscription_user_id_auth_user_id_fk",
+					"tableFrom": "core_alertsubscription",
+					"columnsFrom": ["user_id"],
+					"tableTo": "auth_user",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"core_alertsubscription_id": {
+					"name": "core_alertsubscription_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"alert_subscription_unique": {
+					"name": "alert_subscription_unique",
+					"columns": ["user_id", "alert"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"core_majorchampion": {
+			"name": "core_majorchampion",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"season": {
+					"name": "season",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"event_name": {
+					"name": "event_name",
+					"type": "varchar(60)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"flight": {
+					"name": "flight",
+					"type": "varchar(30)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"score": {
+					"name": "score",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"player_id": {
+					"name": "player_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"is_net": {
+					"name": "is_net",
+					"type": "tinyint",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"event_id": {
+					"name": "event_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"team_id": {
+					"name": "team_id",
+					"type": "varchar(8)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"core_majorchampion_player_id_register_player_id_fk": {
+					"name": "core_majorchampion_player_id_register_player_id_fk",
+					"tableFrom": "core_majorchampion",
+					"columnsFrom": ["player_id"],
+					"tableTo": "register_player",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"core_majorchampion_event_id_events_event_id_fk": {
+					"name": "core_majorchampion_event_id_events_event_id_fk",
+					"tableFrom": "core_majorchampion",
+					"columnsFrom": ["event_id"],
+					"tableTo": "events_event",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"core_majorchampion_id_pk": {
+					"name": "core_majorchampion_id_pk",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {},
+			"checkConstraint": {}
+		},
+		"core_libraryfile": {
+			"name": "core_libraryfile",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"folder_id": {
+					"name": "folder_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"name": {
+					"name": "name",
+					"type": "varchar(255)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"current_version_id": {
+					"name": "current_version_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"created_by_id": {
+					"name": "created_by_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"updated_by_id": {
+					"name": "updated_by_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"updated_at": {
+					"name": "updated_at",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"deleted_at": {
+					"name": "deleted_at",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"deleted_by_id": {
+					"name": "deleted_by_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"deleted_batch_id": {
+					"name": "deleted_batch_id",
+					"type": "varchar(36)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				}
+			},
+			"indexes": {
+				"core_libraryfile_deleted_batch_id_214ecd04": {
+					"name": "core_libraryfile_deleted_batch_id_214ecd04",
+					"columns": ["deleted_batch_id"],
+					"isUnique": false
+				}
+			},
+			"foreignKeys": {
+				"core_libraryfile_folder_id_core_libraryfolder_id_fk": {
+					"name": "core_libraryfile_folder_id_core_libraryfolder_id_fk",
+					"tableFrom": "core_libraryfile",
+					"columnsFrom": ["folder_id"],
+					"tableTo": "core_libraryfolder",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"core_libraryfile_current_version_id_core_libraryfileversion_id_fk": {
+					"name": "core_libraryfile_current_version_id_core_libraryfileversion_id_fk",
+					"tableFrom": "core_libraryfile",
+					"columnsFrom": ["current_version_id"],
+					"tableTo": "core_libraryfileversion",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"core_libraryfile_created_by_id_auth_user_id_fk": {
+					"name": "core_libraryfile_created_by_id_auth_user_id_fk",
+					"tableFrom": "core_libraryfile",
+					"columnsFrom": ["created_by_id"],
+					"tableTo": "auth_user",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"core_libraryfile_updated_by_id_auth_user_id_fk": {
+					"name": "core_libraryfile_updated_by_id_auth_user_id_fk",
+					"tableFrom": "core_libraryfile",
+					"columnsFrom": ["updated_by_id"],
+					"tableTo": "auth_user",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"core_libraryfile_deleted_by_id_auth_user_id_fk": {
+					"name": "core_libraryfile_deleted_by_id_auth_user_id_fk",
+					"tableFrom": "core_libraryfile",
+					"columnsFrom": ["deleted_by_id"],
+					"tableTo": "auth_user",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"core_libraryfile_id": {
+					"name": "core_libraryfile_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {},
+			"checkConstraint": {}
+		},
+		"core_libraryfiletag": {
+			"name": "core_libraryfiletag",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"file_id": {
+					"name": "file_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"tag_id": {
+					"name": "tag_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"core_libraryfiletag_file_id_core_libraryfile_id_fk": {
+					"name": "core_libraryfiletag_file_id_core_libraryfile_id_fk",
+					"tableFrom": "core_libraryfiletag",
+					"columnsFrom": ["file_id"],
+					"tableTo": "core_libraryfile",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"core_libraryfiletag_tag_id_core_librarytag_id_fk": {
+					"name": "core_libraryfiletag_tag_id_core_librarytag_id_fk",
+					"tableFrom": "core_libraryfiletag",
+					"columnsFrom": ["tag_id"],
+					"tableTo": "core_librarytag",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"core_libraryfiletag_id": {
+					"name": "core_libraryfiletag_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"library_file_tag_unique": {
+					"name": "library_file_tag_unique",
+					"columns": ["file_id", "tag_id"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"core_libraryfiletext": {
+			"name": "core_libraryfiletext",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"version_id": {
+					"name": "version_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"body": {
+					"name": "body",
+					"type": "mediumtext",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"core_libraryfiletext_version_id_core_libraryfileversion_id_fk": {
+					"name": "core_libraryfiletext_version_id_core_libraryfileversion_id_fk",
+					"tableFrom": "core_libraryfiletext",
+					"columnsFrom": ["version_id"],
+					"tableTo": "core_libraryfileversion",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"core_libraryfiletext_id": {
+					"name": "core_libraryfiletext_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"version_id": {
+					"name": "version_id",
+					"columns": ["version_id"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"core_libraryfileversion": {
+			"name": "core_libraryfileversion",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"file_id": {
+					"name": "file_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"version": {
+					"name": "version",
+					"type": "int unsigned",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"storage_key": {
+					"name": "storage_key",
+					"type": "varchar(100)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"original_filename": {
+					"name": "original_filename",
+					"type": "varchar(255)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"content_type": {
+					"name": "content_type",
+					"type": "varchar(100)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"size": {
+					"name": "size",
+					"type": "int unsigned",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"sha256": {
+					"name": "sha256",
+					"type": "varchar(64)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"uploaded_by_id": {
+					"name": "uploaded_by_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"uploaded_at": {
+					"name": "uploaded_at",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"restored_from_version_id": {
+					"name": "restored_from_version_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				}
+			},
+			"indexes": {
+				"core_libraryfileversion_storage_key_f2d1751d": {
+					"name": "core_libraryfileversion_storage_key_f2d1751d",
+					"columns": ["storage_key"],
+					"isUnique": false
+				}
+			},
+			"foreignKeys": {
+				"core_libraryfileversion_file_id_core_libraryfile_id_fk": {
+					"name": "core_libraryfileversion_file_id_core_libraryfile_id_fk",
+					"tableFrom": "core_libraryfileversion",
+					"columnsFrom": ["file_id"],
+					"tableTo": "core_libraryfile",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"core_libraryfileversion_uploaded_by_id_auth_user_id_fk": {
+					"name": "core_libraryfileversion_uploaded_by_id_auth_user_id_fk",
+					"tableFrom": "core_libraryfileversion",
+					"columnsFrom": ["uploaded_by_id"],
+					"tableTo": "auth_user",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"core_libraryfileversion_restored_from_version_id_core_libraryfileversion_id_fk": {
+					"name": "core_libraryfileversion_restored_from_version_id_core_libraryfileversion_id_fk",
+					"tableFrom": "core_libraryfileversion",
+					"columnsFrom": ["restored_from_version_id"],
+					"tableTo": "core_libraryfileversion",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"core_libraryfileversion_id": {
+					"name": "core_libraryfileversion_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"library_file_version_unique": {
+					"name": "library_file_version_unique",
+					"columns": ["file_id", "version"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"core_libraryfolder": {
+			"name": "core_libraryfolder",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"name": {
+					"name": "name",
+					"type": "varchar(200)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"parent_id": {
+					"name": "parent_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"restricted": {
+					"name": "restricted",
+					"type": "tinyint",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"created_by_id": {
+					"name": "created_by_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"deleted_at": {
+					"name": "deleted_at",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"deleted_by_id": {
+					"name": "deleted_by_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"deleted_batch_id": {
+					"name": "deleted_batch_id",
+					"type": "varchar(36)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				}
+			},
+			"indexes": {
+				"core_libraryfolder_deleted_batch_id_d18dfa18": {
+					"name": "core_libraryfolder_deleted_batch_id_d18dfa18",
+					"columns": ["deleted_batch_id"],
+					"isUnique": false
+				}
+			},
+			"foreignKeys": {
+				"core_libraryfolder_parent_id_core_libraryfolder_id_fk": {
+					"name": "core_libraryfolder_parent_id_core_libraryfolder_id_fk",
+					"tableFrom": "core_libraryfolder",
+					"columnsFrom": ["parent_id"],
+					"tableTo": "core_libraryfolder",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"core_libraryfolder_created_by_id_auth_user_id_fk": {
+					"name": "core_libraryfolder_created_by_id_auth_user_id_fk",
+					"tableFrom": "core_libraryfolder",
+					"columnsFrom": ["created_by_id"],
+					"tableTo": "auth_user",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"core_libraryfolder_deleted_by_id_auth_user_id_fk": {
+					"name": "core_libraryfolder_deleted_by_id_auth_user_id_fk",
+					"tableFrom": "core_libraryfolder",
+					"columnsFrom": ["deleted_by_id"],
+					"tableTo": "auth_user",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"core_libraryfolder_id": {
+					"name": "core_libraryfolder_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {},
+			"checkConstraint": {}
+		},
+		"core_libraryfolderrole": {
+			"name": "core_libraryfolderrole",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"folder_id": {
+					"name": "folder_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"group_id": {
+					"name": "group_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"core_libraryfolderrole_folder_id_core_libraryfolder_id_fk": {
+					"name": "core_libraryfolderrole_folder_id_core_libraryfolder_id_fk",
+					"tableFrom": "core_libraryfolderrole",
+					"columnsFrom": ["folder_id"],
+					"tableTo": "core_libraryfolder",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"core_libraryfolderrole_group_id_auth_group_id_fk": {
+					"name": "core_libraryfolderrole_group_id_auth_group_id_fk",
+					"tableFrom": "core_libraryfolderrole",
+					"columnsFrom": ["group_id"],
+					"tableTo": "auth_group",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"core_libraryfolderrole_id": {
+					"name": "core_libraryfolderrole_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"library_folder_role_unique": {
+					"name": "library_folder_role_unique",
+					"columns": ["folder_id", "group_id"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"core_librarypublication": {
+			"name": "core_librarypublication",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"file_id": {
+					"name": "file_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"event_id": {
+					"name": "event_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"document_type": {
+					"name": "document_type",
+					"type": "varchar(1)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"title": {
+					"name": "title",
+					"type": "varchar(120)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"published_by_id": {
+					"name": "published_by_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"published_at": {
+					"name": "published_at",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"core_librarypublication_file_id_core_libraryfile_id_fk": {
+					"name": "core_librarypublication_file_id_core_libraryfile_id_fk",
+					"tableFrom": "core_librarypublication",
+					"columnsFrom": ["file_id"],
+					"tableTo": "core_libraryfile",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"core_librarypublication_event_id_events_event_id_fk": {
+					"name": "core_librarypublication_event_id_events_event_id_fk",
+					"tableFrom": "core_librarypublication",
+					"columnsFrom": ["event_id"],
+					"tableTo": "events_event",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"core_librarypublication_published_by_id_auth_user_id_fk": {
+					"name": "core_librarypublication_published_by_id_auth_user_id_fk",
+					"tableFrom": "core_librarypublication",
+					"columnsFrom": ["published_by_id"],
+					"tableTo": "auth_user",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"core_librarypublication_id": {
+					"name": "core_librarypublication_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"file_id": {
+					"name": "file_id",
+					"columns": ["file_id"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"core_librarytag": {
+			"name": "core_librarytag",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"name": {
+					"name": "name",
+					"type": "varchar(60)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"created_by_id": {
+					"name": "created_by_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"core_librarytag_created_by_id_auth_user_id_fk": {
+					"name": "core_librarytag_created_by_id_auth_user_id_fk",
+					"tableFrom": "core_librarytag",
+					"columnsFrom": ["created_by_id"],
+					"tableTo": "auth_user",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"core_librarytag_id": {
+					"name": "core_librarytag_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"name": {
+					"name": "name",
+					"columns": ["name"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"core_lowscore": {
+			"name": "core_lowscore",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"season": {
+					"name": "season",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"course_name": {
+					"name": "course_name",
+					"type": "varchar(40)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"score": {
+					"name": "score",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"player_id": {
+					"name": "player_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"is_net": {
+					"name": "is_net",
+					"type": "tinyint",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"core_lowscore_player_id_register_player_id_fk": {
+					"name": "core_lowscore_player_id_register_player_id_fk",
+					"tableFrom": "core_lowscore",
+					"columnsFrom": ["player_id"],
+					"tableTo": "register_player",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"core_lowscore_id_pk": {
+					"name": "core_lowscore_id_pk",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {},
+			"checkConstraint": {}
+		},
+		"core_oauthauthorizationcode": {
+			"name": "core_oauthauthorizationcode",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"code_hash": {
+					"name": "code_hash",
+					"type": "varchar(64)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"client_id": {
+					"name": "client_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"user_id": {
+					"name": "user_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"code_challenge": {
+					"name": "code_challenge",
+					"type": "varchar(128)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"redirect_uri": {
+					"name": "redirect_uri",
+					"type": "varchar(500)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"resource": {
+					"name": "resource",
+					"type": "varchar(500)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"expires_at": {
+					"name": "expires_at",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"used_at": {
+					"name": "used_at",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"core_oauthauthorizationcode_client_id_core_oauthclient_id_fk": {
+					"name": "core_oauthauthorizationcode_client_id_core_oauthclient_id_fk",
+					"tableFrom": "core_oauthauthorizationcode",
+					"columnsFrom": ["client_id"],
+					"tableTo": "core_oauthclient",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"core_oauthauthorizationcode_user_id_auth_user_id_fk": {
+					"name": "core_oauthauthorizationcode_user_id_auth_user_id_fk",
+					"tableFrom": "core_oauthauthorizationcode",
+					"columnsFrom": ["user_id"],
+					"tableTo": "auth_user",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"core_oauthauthorizationcode_id": {
+					"name": "core_oauthauthorizationcode_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"code_hash": {
+					"name": "code_hash",
+					"columns": ["code_hash"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"core_oauthclient": {
+			"name": "core_oauthclient",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"client_id": {
+					"name": "client_id",
+					"type": "varchar(64)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"client_name": {
+					"name": "client_name",
+					"type": "varchar(200)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"redirect_uris": {
+					"name": "redirect_uris",
+					"type": "json",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {
+				"core_oauthclient_id": {
+					"name": "core_oauthclient_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"client_id": {
+					"name": "client_id",
+					"columns": ["client_id"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"core_oauthtoken": {
+			"name": "core_oauthtoken",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"access_token_hash": {
+					"name": "access_token_hash",
+					"type": "varchar(64)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"refresh_token_hash": {
+					"name": "refresh_token_hash",
+					"type": "varchar(64)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"client_id": {
+					"name": "client_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"user_id": {
+					"name": "user_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"family_id": {
+					"name": "family_id",
+					"type": "varchar(36)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"resource": {
+					"name": "resource",
+					"type": "varchar(500)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"access_expires_at": {
+					"name": "access_expires_at",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"refresh_expires_at": {
+					"name": "refresh_expires_at",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"last_used_at": {
+					"name": "last_used_at",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"revoked_at": {
+					"name": "revoked_at",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				}
+			},
+			"indexes": {
+				"core_oauthtoken_family_id_00754683": {
+					"name": "core_oauthtoken_family_id_00754683",
+					"columns": ["family_id"],
+					"isUnique": false
+				}
+			},
+			"foreignKeys": {
+				"core_oauthtoken_client_id_core_oauthclient_id_fk": {
+					"name": "core_oauthtoken_client_id_core_oauthclient_id_fk",
+					"tableFrom": "core_oauthtoken",
+					"columnsFrom": ["client_id"],
+					"tableTo": "core_oauthclient",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"core_oauthtoken_user_id_auth_user_id_fk": {
+					"name": "core_oauthtoken_user_id_auth_user_id_fk",
+					"tableFrom": "core_oauthtoken",
+					"columnsFrom": ["user_id"],
+					"tableTo": "auth_user",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"core_oauthtoken_id": {
+					"name": "core_oauthtoken_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"access_token_hash": {
+					"name": "access_token_hash",
+					"columns": ["access_token_hash"]
+				},
+				"refresh_token_hash": {
+					"name": "refresh_token_hash",
+					"columns": ["refresh_token_hash"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"core_payoutsnooze": {
+			"name": "core_payoutsnooze",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"event_id": {
+					"name": "event_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"payout_type": {
+					"name": "payout_type",
+					"type": "varchar(10)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"remind_on": {
+					"name": "remind_on",
+					"type": "date",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"snoozed_by_id": {
+					"name": "snoozed_by_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"snoozed_at": {
+					"name": "snoozed_at",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"core_payoutsnooze_event_id_events_event_id_fk": {
+					"name": "core_payoutsnooze_event_id_events_event_id_fk",
+					"tableFrom": "core_payoutsnooze",
+					"columnsFrom": ["event_id"],
+					"tableTo": "events_event",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"core_payoutsnooze_snoozed_by_id_auth_user_id_fk": {
+					"name": "core_payoutsnooze_snoozed_by_id_auth_user_id_fk",
+					"tableFrom": "core_payoutsnooze",
+					"columnsFrom": ["snoozed_by_id"],
+					"tableTo": "auth_user",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"core_payoutsnooze_id": {
+					"name": "core_payoutsnooze_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"payout_snooze_unique": {
+					"name": "payout_snooze_unique",
+					"columns": ["event_id", "payout_type"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"core_readinessdismissal": {
+			"name": "core_readinessdismissal",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"event_id": {
+					"name": "event_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"code": {
+					"name": "code",
+					"type": "varchar(40)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"subject": {
+					"name": "subject",
+					"type": "varchar(60)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"dismissed_by_id": {
+					"name": "dismissed_by_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"dismissed_at": {
+					"name": "dismissed_at",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"core_readinessdismissal_event_id_events_event_id_fk": {
+					"name": "core_readinessdismissal_event_id_events_event_id_fk",
+					"tableFrom": "core_readinessdismissal",
+					"columnsFrom": ["event_id"],
+					"tableTo": "events_event",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"core_readinessdismissal_dismissed_by_id_auth_user_id_fk": {
+					"name": "core_readinessdismissal_dismissed_by_id_auth_user_id_fk",
+					"tableFrom": "core_readinessdismissal",
+					"columnsFrom": ["dismissed_by_id"],
+					"tableTo": "auth_user",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"core_readinessdismissal_id": {
+					"name": "core_readinessdismissal_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"readiness_dismissal_unique": {
+					"name": "readiness_dismissal_unique",
+					"columns": ["event_id", "code", "subject"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"courses_course": {
+			"name": "courses_course",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"name": {
+					"name": "name",
+					"type": "varchar(100)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"number_of_holes": {
+					"name": "number_of_holes",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"gg_id": {
+					"name": "gg_id",
+					"type": "varchar(22)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"color": {
+					"name": "color",
+					"type": "varchar(7)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {
+				"courses_course_id": {
+					"name": "courses_course_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"name": {
+					"name": "name",
+					"columns": ["name"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"courses_hole": {
+			"name": "courses_hole",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"hole_number": {
+					"name": "hole_number",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"par": {
+					"name": "par",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"course_id": {
+					"name": "course_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"courses_hole_course_id_courses_course_id_fk": {
+					"name": "courses_hole_course_id_courses_course_id_fk",
+					"tableFrom": "courses_hole",
+					"columnsFrom": ["course_id"],
+					"tableTo": "courses_course",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"courses_hole_id": {
+					"name": "courses_hole_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"unique_course_holenumber": {
+					"name": "unique_course_holenumber",
+					"columns": ["course_id", "hole_number"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"courses_tee": {
+			"name": "courses_tee",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"name": {
+					"name": "name",
+					"type": "varchar(20)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"gg_id": {
+					"name": "gg_id",
+					"type": "varchar(22)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"color": {
+					"name": "color",
+					"type": "varchar(7)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"course_id": {
+					"name": "course_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"courses_tee_course_id_courses_course_id_fk": {
+					"name": "courses_tee_course_id_courses_course_id_fk",
+					"tableFrom": "courses_tee",
+					"columnsFrom": ["course_id"],
+					"tableTo": "courses_course",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"courses_tee_id": {
+					"name": "courses_tee_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"unique_course_tee": {
+					"name": "unique_course_tee",
+					"columns": ["course_id", "name"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"documents_clubdocumentcode": {
+			"name": "documents_clubdocumentcode",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"code": {
+					"name": "code",
+					"type": "varchar(6)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"display_name": {
+					"name": "display_name",
+					"type": "varchar(100)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"location": {
+					"name": "location",
+					"type": "varchar(50)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {
+				"documents_clubdocumentcode_id": {
+					"name": "documents_clubdocumentcode_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"code": {
+					"name": "code",
+					"columns": ["code"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"documents_documenttag": {
+			"name": "documents_documenttag",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"document_id": {
+					"name": "document_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"tag_id": {
+					"name": "tag_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"documents_documenttag_document_id_documents_document_id_fk": {
+					"name": "documents_documenttag_document_id_documents_document_id_fk",
+					"tableFrom": "documents_documenttag",
+					"columnsFrom": ["document_id"],
+					"tableTo": "documents_document",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"documents_documenttag_tag_id_content_tag_id_fk": {
+					"name": "documents_documenttag_tag_id_content_tag_id_fk",
+					"tableFrom": "documents_documenttag",
+					"columnsFrom": ["tag_id"],
+					"tableTo": "content_tag",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"documents_documenttag_id": {
+					"name": "documents_documenttag_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {},
+			"checkConstraint": {}
+		},
+		"documents_photo": {
+			"name": "documents_photo",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"year": {
+					"name": "year",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"caption": {
+					"name": "caption",
+					"type": "varchar(240)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"raw_image": {
+					"name": "raw_image",
+					"type": "varchar(100)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"created_by": {
+					"name": "created_by",
+					"type": "varchar(100)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"last_update": {
+					"name": "last_update",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"player_id": {
+					"name": "player_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {
+				"documents_photo_id": {
+					"name": "documents_photo_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {},
+			"checkConstraint": {}
+		},
+		"documents_phototag": {
+			"name": "documents_phototag",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"document_id": {
+					"name": "document_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"tag_id": {
+					"name": "tag_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"documents_phototag_document_id_documents_photo_id_fk": {
+					"name": "documents_phototag_document_id_documents_photo_id_fk",
+					"tableFrom": "documents_phototag",
+					"columnsFrom": ["document_id"],
+					"tableTo": "documents_photo",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"documents_phototag_tag_id_content_tag_id_fk": {
+					"name": "documents_phototag_tag_id_content_tag_id_fk",
+					"tableFrom": "documents_phototag",
+					"columnsFrom": ["tag_id"],
+					"tableTo": "content_tag",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"documents_phototag_id": {
+					"name": "documents_phototag_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {},
+			"checkConstraint": {}
+		},
+		"documents_staticdocument": {
+			"name": "documents_staticdocument",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"code": {
+					"name": "code",
+					"type": "varchar(6)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"document_id": {
+					"name": "document_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"documents_staticdocument_document_id_documents_document_id_fk": {
+					"name": "documents_staticdocument_document_id_documents_document_id_fk",
+					"tableFrom": "documents_staticdocument",
+					"columnsFrom": ["document_id"],
+					"tableTo": "documents_document",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"documents_staticdocument_id": {
+					"name": "documents_staticdocument_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"code": {
+					"name": "code",
+					"columns": ["code"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"events_event": {
+			"name": "events_event",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"event_type": {
+					"name": "event_type",
+					"type": "varchar(1)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"name": {
+					"name": "name",
+					"type": "varchar(100)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"rounds": {
+					"name": "rounds",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"registration_type": {
+					"name": "registration_type",
+					"type": "varchar(1)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"skins_type": {
+					"name": "skins_type",
+					"type": "varchar(1)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"minimum_signup_group_size": {
+					"name": "minimum_signup_group_size",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"maximum_signup_group_size": {
+					"name": "maximum_signup_group_size",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"group_size": {
+					"name": "group_size",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"total_groups": {
+					"name": "total_groups",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"start_type": {
+					"name": "start_type",
+					"type": "varchar(2)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"can_choose": {
+					"name": "can_choose",
+					"type": "tinyint",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"ghin_required": {
+					"name": "ghin_required",
+					"type": "tinyint",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"season_points": {
+					"name": "season_points",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"notes": {
+					"name": "notes",
+					"type": "longtext",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"start_date": {
+					"name": "start_date",
+					"type": "date",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"start_time": {
+					"name": "start_time",
+					"type": "varchar(40)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"signup_start": {
+					"name": "signup_start",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"signup_end": {
+					"name": "signup_end",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"payments_end": {
+					"name": "payments_end",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"registration_maximum": {
+					"name": "registration_maximum",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"portal_url": {
+					"name": "portal_url",
+					"type": "varchar(240)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"external_url": {
+					"name": "external_url",
+					"type": "varchar(255)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"status": {
+					"name": "status",
+					"type": "varchar(1)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"season": {
+					"name": "season",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"tee_time_splits": {
+					"name": "tee_time_splits",
+					"type": "varchar(10)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"default_tag_id": {
+					"name": "default_tag_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"starter_time_interval": {
+					"name": "starter_time_interval",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"team_size": {
+					"name": "team_size",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"priority_signup_start": {
+					"name": "priority_signup_start",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"signup_waves": {
+					"name": "signup_waves",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"age_restriction": {
+					"name": "age_restriction",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"age_restriction_type": {
+					"name": "age_restriction_type",
+					"type": "varchar(1)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"gg_id": {
+					"name": "gg_id",
+					"type": "varchar(22)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"events_event_default_tag_id_content_tag_id_fk": {
+					"name": "events_event_default_tag_id_content_tag_id_fk",
+					"tableFrom": "events_event",
+					"columnsFrom": ["default_tag_id"],
+					"tableTo": "content_tag",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"events_event_id": {
+					"name": "events_event_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"unique_name_startdate": {
+					"name": "unique_name_startdate",
+					"columns": ["name", "start_date"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"events_event_courses": {
+			"name": "events_event_courses",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"event_id": {
+					"name": "event_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"course_id": {
+					"name": "course_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"events_event_courses_event_id_events_event_id_fk": {
+					"name": "events_event_courses_event_id_events_event_id_fk",
+					"tableFrom": "events_event_courses",
+					"columnsFrom": ["event_id"],
+					"tableTo": "events_event",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"events_event_courses_course_id_courses_course_id_fk": {
+					"name": "events_event_courses_course_id_courses_course_id_fk",
+					"tableFrom": "events_event_courses",
+					"columnsFrom": ["course_id"],
+					"tableTo": "courses_course",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"events_event_courses_id": {
+					"name": "events_event_courses_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"events_event_courses_event_id_course_id_23d4ede3_uniq": {
+					"name": "events_event_courses_event_id_course_id_23d4ede3_uniq",
+					"columns": ["event_id", "course_id"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"events_eventfee": {
+			"name": "events_eventfee",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"amount": {
+					"name": "amount",
+					"type": "decimal(5,2)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"is_required": {
+					"name": "is_required",
+					"type": "tinyint",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"display_order": {
+					"name": "display_order",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"event_id": {
+					"name": "event_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"fee_type_id": {
+					"name": "fee_type_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"override_amount": {
+					"name": "override_amount",
+					"type": "decimal(5,2)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"override_restriction": {
+					"name": "override_restriction",
+					"type": "varchar(20)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"events_eventfee_event_id_events_event_id_fk": {
+					"name": "events_eventfee_event_id_events_event_id_fk",
+					"tableFrom": "events_eventfee",
+					"columnsFrom": ["event_id"],
+					"tableTo": "events_event",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"events_eventfee_fee_type_id_events_feetype_id_fk": {
+					"name": "events_eventfee_fee_type_id_events_feetype_id_fk",
+					"tableFrom": "events_eventfee",
+					"columnsFrom": ["fee_type_id"],
+					"tableTo": "events_feetype",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"events_eventfee_id": {
+					"name": "events_eventfee_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"unique_event_feetype": {
+					"name": "unique_event_feetype",
+					"columns": ["event_id", "fee_type_id"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"events_eventfeeoverride": {
+			"name": "events_eventfeeoverride",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"amount": {
+					"name": "amount",
+					"type": "decimal(5,2)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"restriction": {
+					"name": "restriction",
+					"type": "varchar(20)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {
+				"events_eventfeeoverride_id": {
+					"name": "events_eventfeeoverride_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {},
+			"checkConstraint": {}
+		},
+		"events_eventpairing": {
+			"name": "events_eventpairing",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"event_id": {
+					"name": "event_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"round_id": {
+					"name": "round_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"player_id": {
+					"name": "player_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"course_id": {
+					"name": "course_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"tee_id": {
+					"name": "tee_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"hole_id": {
+					"name": "hole_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"tee_time": {
+					"name": "tee_time",
+					"type": "varchar(20)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"group_ggid": {
+					"name": "group_ggid",
+					"type": "varchar(10)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"pairing_group_id": {
+					"name": "pairing_group_id",
+					"type": "varchar(22)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"events_eventpairing_event_id_events_event_id_fk": {
+					"name": "events_eventpairing_event_id_events_event_id_fk",
+					"tableFrom": "events_eventpairing",
+					"columnsFrom": ["event_id"],
+					"tableTo": "events_event",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"events_eventpairing_round_id_events_round_id_fk": {
+					"name": "events_eventpairing_round_id_events_round_id_fk",
+					"tableFrom": "events_eventpairing",
+					"columnsFrom": ["round_id"],
+					"tableTo": "events_round",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"events_eventpairing_player_id_register_player_id_fk": {
+					"name": "events_eventpairing_player_id_register_player_id_fk",
+					"tableFrom": "events_eventpairing",
+					"columnsFrom": ["player_id"],
+					"tableTo": "register_player",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"events_eventpairing_course_id_courses_course_id_fk": {
+					"name": "events_eventpairing_course_id_courses_course_id_fk",
+					"tableFrom": "events_eventpairing",
+					"columnsFrom": ["course_id"],
+					"tableTo": "courses_course",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"events_eventpairing_tee_id_courses_tee_id_fk": {
+					"name": "events_eventpairing_tee_id_courses_tee_id_fk",
+					"tableFrom": "events_eventpairing",
+					"columnsFrom": ["tee_id"],
+					"tableTo": "courses_tee",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"events_eventpairing_hole_id_courses_hole_id_fk": {
+					"name": "events_eventpairing_hole_id_courses_hole_id_fk",
+					"tableFrom": "events_eventpairing",
+					"columnsFrom": ["hole_id"],
+					"tableTo": "courses_hole",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"events_eventpairing_id": {
+					"name": "events_eventpairing_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"unique_round_player_pairing": {
+					"name": "unique_round_player_pairing",
+					"columns": ["round_id", "player_id"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"events_eventsession": {
+			"name": "events_eventsession",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"event_id": {
+					"name": "event_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"name": {
+					"name": "name",
+					"type": "varchar(60)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"registration_limit": {
+					"name": "registration_limit",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"display_order": {
+					"name": "display_order",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"events_eventsession_event_id_events_event_id_fk": {
+					"name": "events_eventsession_event_id_events_event_id_fk",
+					"tableFrom": "events_eventsession",
+					"columnsFrom": ["event_id"],
+					"tableTo": "events_event",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"events_eventsession_id": {
+					"name": "events_eventsession_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"unique_event_session_name": {
+					"name": "unique_event_session_name",
+					"columns": ["event_id", "name"]
+				},
+				"unique_event_session_order": {
+					"name": "unique_event_session_order",
+					"columns": ["event_id", "display_order"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"events_eventsessionfee": {
+			"name": "events_eventsessionfee",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"session_id": {
+					"name": "session_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"event_fee_id": {
+					"name": "event_fee_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"amount": {
+					"name": "amount",
+					"type": "decimal(5,2)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"events_eventsessionfee_session_id_events_eventsession_id_fk": {
+					"name": "events_eventsessionfee_session_id_events_eventsession_id_fk",
+					"tableFrom": "events_eventsessionfee",
+					"columnsFrom": ["session_id"],
+					"tableTo": "events_eventsession",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"events_eventsessionfee_event_fee_id_events_eventfee_id_fk": {
+					"name": "events_eventsessionfee_event_fee_id_events_eventfee_id_fk",
+					"tableFrom": "events_eventsessionfee",
+					"columnsFrom": ["event_fee_id"],
+					"tableTo": "events_eventfee",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"events_eventsessionfee_id": {
+					"name": "events_eventsessionfee_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"unique_session_eventfee": {
+					"name": "unique_session_eventfee",
+					"columns": ["session_id", "event_fee_id"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"events_feetype": {
+			"name": "events_feetype",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"name": {
+					"name": "name",
+					"type": "varchar(30)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"code": {
+					"name": "code",
+					"type": "varchar(3)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"payout": {
+					"name": "payout",
+					"type": "varchar(12)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"restriction": {
+					"name": "restriction",
+					"type": "varchar(20)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {
+				"events_feetype_id": {
+					"name": "events_feetype_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"name": {
+					"name": "name",
+					"columns": ["name"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"events_round": {
+			"name": "events_round",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"round_number": {
+					"name": "round_number",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"round_date": {
+					"name": "round_date",
+					"type": "date",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"gg_id": {
+					"name": "gg_id",
+					"type": "varchar(22)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"event_id": {
+					"name": "event_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"events_round_event_id_events_event_id_fk": {
+					"name": "events_round_event_id_events_event_id_fk",
+					"tableFrom": "events_round",
+					"columnsFrom": ["event_id"],
+					"tableTo": "events_event",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"events_round_id": {
+					"name": "events_round_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"unique_event_roundnumber": {
+					"name": "unique_event_roundnumber",
+					"columns": ["event_id", "round_number"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"events_tournament": {
+			"name": "events_tournament",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"name": {
+					"name": "name",
+					"type": "varchar(120)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"format": {
+					"name": "format",
+					"type": "varchar(20)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"is_net": {
+					"name": "is_net",
+					"type": "tinyint",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"gg_id": {
+					"name": "gg_id",
+					"type": "varchar(22)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"gg_spec_id": {
+					"name": "gg_spec_id",
+					"type": "varchar(22)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"event_id": {
+					"name": "event_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"round_id": {
+					"name": "round_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"events_tournament_event_id_events_event_id_fk": {
+					"name": "events_tournament_event_id_events_event_id_fk",
+					"tableFrom": "events_tournament",
+					"columnsFrom": ["event_id"],
+					"tableTo": "events_event",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"events_tournament_round_id_events_round_id_fk": {
+					"name": "events_tournament_round_id_events_round_id_fk",
+					"tableFrom": "events_tournament",
+					"columnsFrom": ["round_id"],
+					"tableTo": "events_round",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"events_tournament_id": {
+					"name": "events_tournament_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"unique_event_tournamentname": {
+					"name": "unique_event_tournamentname",
+					"columns": ["event_id", "name"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"events_tournamentpoints": {
+			"name": "events_tournamentpoints",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"position": {
+					"name": "position",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"score": {
+					"name": "score",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"points": {
+					"name": "points",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"create_date": {
+					"name": "create_date",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"details": {
+					"name": "details",
+					"type": "varchar(120)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"tournament_id": {
+					"name": "tournament_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"player_id": {
+					"name": "player_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"events_tournamentpoints_tournament_id_events_tournament_id_fk": {
+					"name": "events_tournamentpoints_tournament_id_events_tournament_id_fk",
+					"tableFrom": "events_tournamentpoints",
+					"columnsFrom": ["tournament_id"],
+					"tableTo": "events_tournament",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"events_tournamentpoints_player_id_register_player_id_fk": {
+					"name": "events_tournamentpoints_player_id_register_player_id_fk",
+					"tableFrom": "events_tournamentpoints",
+					"columnsFrom": ["player_id"],
+					"tableTo": "register_player",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"events_tournamentpoints_id": {
+					"name": "events_tournamentpoints_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"unique_points": {
+					"name": "unique_points",
+					"columns": ["tournament_id", "player_id"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"events_tournamentresult": {
+			"name": "events_tournamentresult",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"flight": {
+					"name": "flight",
+					"type": "varchar(20)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"position": {
+					"name": "position",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"score": {
+					"name": "score",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"amount": {
+					"name": "amount",
+					"type": "decimal(6,2)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"details": {
+					"name": "details",
+					"type": "varchar(120)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"player_id": {
+					"name": "player_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"tournament_id": {
+					"name": "tournament_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"team_id": {
+					"name": "team_id",
+					"type": "varchar(22)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"create_date": {
+					"name": "create_date",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"payout_date": {
+					"name": "payout_date",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"payout_status": {
+					"name": "payout_status",
+					"type": "varchar(10)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"payout_to": {
+					"name": "payout_to",
+					"type": "varchar(10)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"payout_type": {
+					"name": "payout_type",
+					"type": "varchar(10)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"summary": {
+					"name": "summary",
+					"type": "varchar(120)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"events_tournamentresult_player_id_register_player_id_fk": {
+					"name": "events_tournamentresult_player_id_register_player_id_fk",
+					"tableFrom": "events_tournamentresult",
+					"columnsFrom": ["player_id"],
+					"tableTo": "register_player",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"events_tournamentresult_tournament_id_events_tournament_id_fk": {
+					"name": "events_tournamentresult_tournament_id_events_tournament_id_fk",
+					"tableFrom": "events_tournamentresult",
+					"columnsFrom": ["tournament_id"],
+					"tableTo": "events_tournament",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"events_tournamentresult_id": {
+					"name": "events_tournamentresult_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"unique_tournament_player": {
+					"name": "unique_tournament_player",
+					"columns": ["tournament_id", "player_id"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"core_golfgeniusintegrationlog": {
+			"name": "core_golfgeniusintegrationlog",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"action_name": {
+					"name": "action_name",
+					"type": "varchar(20)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"action_date": {
+					"name": "action_date",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"details": {
+					"name": "details",
+					"type": "longtext",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"event_id": {
+					"name": "event_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"is_successful": {
+					"name": "is_successful",
+					"type": "tinyint",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"run_id": {
+					"name": "run_id",
+					"type": "varchar(36)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"status": {
+					"name": "status",
+					"type": "varchar(10)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"progress": {
+					"name": "progress",
+					"type": "json",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"finished_at": {
+					"name": "finished_at",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"core_golfgeniusintegrationlog_event_id_events_event_id_fk": {
+					"name": "core_golfgeniusintegrationlog_event_id_events_event_id_fk",
+					"tableFrom": "core_golfgeniusintegrationlog",
+					"columnsFrom": ["event_id"],
+					"tableTo": "events_event",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"core_golfgeniusintegrationlog_id": {
+					"name": "core_golfgeniusintegrationlog_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"run_id": {
+					"name": "run_id",
+					"columns": ["run_id"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"core_ace": {
+			"name": "core_ace",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"season": {
+					"name": "season",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"hole_name": {
+					"name": "hole_name",
+					"type": "varchar(30)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"player_id": {
+					"name": "player_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"shot_date": {
+					"name": "shot_date",
+					"type": "date",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"core_ace_player_id_register_player_id_fk": {
+					"name": "core_ace_player_id_register_player_id_fk",
+					"tableFrom": "core_ace",
+					"columnsFrom": ["player_id"],
+					"tableTo": "register_player",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"core_ace_id": {
+					"name": "core_ace_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {},
+			"checkConstraint": {}
+		},
+		"core_boardmember": {
+			"name": "core_boardmember",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"role": {
+					"name": "role",
+					"type": "varchar(40)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"term_expires": {
+					"name": "term_expires",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"player_id": {
+					"name": "player_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"core_boardmember_player_id_register_player_id_fk": {
+					"name": "core_boardmember_player_id_register_player_id_fk",
+					"tableFrom": "core_boardmember",
+					"columnsFrom": ["player_id"],
+					"tableTo": "register_player",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"core_boardmember_id": {
+					"name": "core_boardmember_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {},
+			"checkConstraint": {}
+		},
+		"damcup_damcup": {
+			"name": "damcup_damcup",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"season": {
+					"name": "season",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"good_guys": {
+					"name": "good_guys",
+					"type": "decimal(3,1)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"bad_guys": {
+					"name": "bad_guys",
+					"type": "decimal(3,1)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"site": {
+					"name": "site",
+					"type": "varchar(30)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {
+				"damcup_damcup_id": {
+					"name": "damcup_damcup_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"unique_season": {
+					"name": "unique_season",
+					"columns": ["season"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"policies_policy": {
+			"name": "policies_policy",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"policy_type": {
+					"name": "policy_type",
+					"type": "varchar(1)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"title": {
+					"name": "title",
+					"type": "varchar(120)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"description": {
+					"name": "description",
+					"type": "longtext",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {
+				"policies_policy_id": {
+					"name": "policies_policy_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {},
+			"checkConstraint": {}
+		},
+		"payments_directpayment": {
+			"name": "payments_directpayment",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"event_id": {
+					"name": "event_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"method": {
+					"name": "method",
+					"type": "varchar(10)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"amount": {
+					"name": "amount",
+					"type": "decimal(7,2)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"paid_by": {
+					"name": "paid_by",
+					"type": "varchar(100)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"note": {
+					"name": "note",
+					"type": "varchar(500)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"recorded_by_id": {
+					"name": "recorded_by_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"recorded_at": {
+					"name": "recorded_at",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"voided_by_id": {
+					"name": "voided_by_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"voided_at": {
+					"name": "voided_at",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"void_reason": {
+					"name": "void_reason",
+					"type": "varchar(500)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"payments_directpayment_event_id_events_event_id_fk": {
+					"name": "payments_directpayment_event_id_events_event_id_fk",
+					"tableFrom": "payments_directpayment",
+					"columnsFrom": ["event_id"],
+					"tableTo": "events_event",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"payments_directpayment_recorded_by_id_auth_user_id_fk": {
+					"name": "payments_directpayment_recorded_by_id_auth_user_id_fk",
+					"tableFrom": "payments_directpayment",
+					"columnsFrom": ["recorded_by_id"],
+					"tableTo": "auth_user",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"payments_directpayment_voided_by_id_auth_user_id_fk": {
+					"name": "payments_directpayment_voided_by_id_auth_user_id_fk",
+					"tableFrom": "payments_directpayment",
+					"columnsFrom": ["voided_by_id"],
+					"tableTo": "auth_user",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"payments_directpayment_id": {
+					"name": "payments_directpayment_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {},
+			"checkConstraint": {}
+		},
+		"payments_payment": {
+			"name": "payments_payment",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"payment_code": {
+					"name": "payment_code",
+					"type": "varchar(40)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"payment_key": {
+					"name": "payment_key",
+					"type": "varchar(100)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"notification_type": {
+					"name": "notification_type",
+					"type": "varchar(1)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"confirmed": {
+					"name": "confirmed",
+					"type": "tinyint",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"event_id": {
+					"name": "event_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"user_id": {
+					"name": "user_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"payment_amount": {
+					"name": "payment_amount",
+					"type": "decimal(5,2)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"transaction_fee": {
+					"name": "transaction_fee",
+					"type": "decimal(4,2)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"payment_date": {
+					"name": "payment_date",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"confirm_date": {
+					"name": "confirm_date",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"payments_payment_event_id_events_event_id_fk": {
+					"name": "payments_payment_event_id_events_event_id_fk",
+					"tableFrom": "payments_payment",
+					"columnsFrom": ["event_id"],
+					"tableTo": "events_event",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"payments_payment_user_id_auth_user_id_fk": {
+					"name": "payments_payment_user_id_auth_user_id_fk",
+					"tableFrom": "payments_payment",
+					"columnsFrom": ["user_id"],
+					"tableTo": "auth_user",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"payments_payment_id": {
+					"name": "payments_payment_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {},
+			"checkConstraint": {}
+		},
+		"register_player": {
+			"name": "register_player",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"first_name": {
+					"name": "first_name",
+					"type": "varchar(30)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"last_name": {
+					"name": "last_name",
+					"type": "varchar(30)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"email": {
+					"name": "email",
+					"type": "varchar(200)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"phone_number": {
+					"name": "phone_number",
+					"type": "varchar(20)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"ghin": {
+					"name": "ghin",
+					"type": "varchar(8)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"tee": {
+					"name": "tee",
+					"type": "varchar(8)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"birth_date": {
+					"name": "birth_date",
+					"type": "date",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"save_last_card": {
+					"name": "save_last_card",
+					"type": "tinyint",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"stripe_customer_id": {
+					"name": "stripe_customer_id",
+					"type": "varchar(40)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"profile_picture_id": {
+					"name": "profile_picture_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"is_member": {
+					"name": "is_member",
+					"type": "tinyint",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"last_season": {
+					"name": "last_season",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"gg_id": {
+					"name": "gg_id",
+					"type": "varchar(22)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"user_id": {
+					"name": "user_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				}
+			},
+			"indexes": {
+				"register_player_profile_picture_id_9c81c697_fk_documents": {
+					"name": "register_player_profile_picture_id_9c81c697_fk_documents",
+					"columns": ["profile_picture_id"],
+					"isUnique": false
+				}
+			},
+			"foreignKeys": {
+				"register_player_user_id_auth_user_id_fk": {
+					"name": "register_player_user_id_auth_user_id_fk",
+					"tableFrom": "register_player",
+					"columnsFrom": ["user_id"],
+					"tableTo": "auth_user",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"register_player_id": {
+					"name": "register_player_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"email": {
+					"name": "email",
+					"columns": ["email"]
+				},
+				"ghin": {
+					"name": "ghin",
+					"columns": ["ghin"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"register_player_favorites": {
+			"name": "register_player_favorites",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"from_player_id": {
+					"name": "from_player_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"to_player_id": {
+					"name": "to_player_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"register_player_favorites_from_player_id_register_player_id_fk": {
+					"name": "register_player_favorites_from_player_id_register_player_id_fk",
+					"tableFrom": "register_player_favorites",
+					"columnsFrom": ["from_player_id"],
+					"tableTo": "register_player",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"register_player_favorites_to_player_id_register_player_id_fk": {
+					"name": "register_player_favorites_to_player_id_register_player_id_fk",
+					"tableFrom": "register_player_favorites",
+					"columnsFrom": ["to_player_id"],
+					"tableTo": "register_player",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"register_player_favorites_id": {
+					"name": "register_player_favorites_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"register_player_favorite_from_player_id_to_player_ee8a4118_uniq": {
+					"name": "register_player_favorite_from_player_id_to_player_ee8a4118_uniq",
+					"columns": ["from_player_id", "to_player_id"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"payments_refund": {
+			"name": "payments_refund",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"refund_code": {
+					"name": "refund_code",
+					"type": "varchar(40)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"refund_amount": {
+					"name": "refund_amount",
+					"type": "decimal(5,2)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"notes": {
+					"name": "notes",
+					"type": "longtext",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"confirmed": {
+					"name": "confirmed",
+					"type": "tinyint",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"refund_date": {
+					"name": "refund_date",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"issuer_id": {
+					"name": "issuer_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"payment_id": {
+					"name": "payment_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"payments_refund_issuer_id_auth_user_id_fk": {
+					"name": "payments_refund_issuer_id_auth_user_id_fk",
+					"tableFrom": "payments_refund",
+					"columnsFrom": ["issuer_id"],
+					"tableTo": "auth_user",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"payments_refund_payment_id_payments_payment_id_fk": {
+					"name": "payments_refund_payment_id_payments_payment_id_fk",
+					"tableFrom": "payments_refund",
+					"columnsFrom": ["payment_id"],
+					"tableTo": "payments_payment",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"payments_refund_id": {
+					"name": "payments_refund_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"payments_refund_refund_code_6c17c9b1_uniq": {
+					"name": "payments_refund_refund_code_6c17c9b1_uniq",
+					"columns": ["refund_code"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"register_registration": {
+			"name": "register_registration",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"expires": {
+					"name": "expires",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"notes": {
+					"name": "notes",
+					"type": "longtext",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"course_id": {
+					"name": "course_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"event_id": {
+					"name": "event_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"signed_up_by": {
+					"name": "signed_up_by",
+					"type": "varchar(40)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"user_id": {
+					"name": "user_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"created_date": {
+					"name": "created_date",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"gg_id": {
+					"name": "gg_id",
+					"type": "varchar(22)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"register_registration_course_id_courses_course_id_fk": {
+					"name": "register_registration_course_id_courses_course_id_fk",
+					"tableFrom": "register_registration",
+					"columnsFrom": ["course_id"],
+					"tableTo": "courses_course",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"register_registration_event_id_events_event_id_fk": {
+					"name": "register_registration_event_id_events_event_id_fk",
+					"tableFrom": "register_registration",
+					"columnsFrom": ["event_id"],
+					"tableTo": "events_event",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"register_registration_user_id_auth_user_id_fk": {
+					"name": "register_registration_user_id_auth_user_id_fk",
+					"tableFrom": "register_registration",
+					"columnsFrom": ["user_id"],
+					"tableTo": "auth_user",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"register_registration_id": {
+					"name": "register_registration_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {},
+			"checkConstraint": {}
+		},
+		"register_registrationchangelog": {
+			"name": "register_registrationchangelog",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"event_id": {
+					"name": "event_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"registration_id": {
+					"name": "registration_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"action": {
+					"name": "action",
+					"type": "varchar(20)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"actor_id": {
+					"name": "actor_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"is_admin": {
+					"name": "is_admin",
+					"type": "tinyint",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"details": {
+					"name": "details",
+					"type": "json",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"created_date": {
+					"name": "created_date",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"register_registrationchangelog_event_id_events_event_id_fk": {
+					"name": "register_registrationchangelog_event_id_events_event_id_fk",
+					"tableFrom": "register_registrationchangelog",
+					"columnsFrom": ["event_id"],
+					"tableTo": "events_event",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"register_registrationchangelog_registration_id_register_registration_id_fk": {
+					"name": "register_registrationchangelog_registration_id_register_registration_id_fk",
+					"tableFrom": "register_registrationchangelog",
+					"columnsFrom": ["registration_id"],
+					"tableTo": "register_registration",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"register_registrationchangelog_actor_id_auth_user_id_fk": {
+					"name": "register_registrationchangelog_actor_id_auth_user_id_fk",
+					"tableFrom": "register_registrationchangelog",
+					"columnsFrom": ["actor_id"],
+					"tableTo": "auth_user",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"register_registrationchangelog_id": {
+					"name": "register_registrationchangelog_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {},
+			"checkConstraint": {}
+		},
+		"register_registrationfee": {
+			"name": "register_registrationfee",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"is_paid": {
+					"name": "is_paid",
+					"type": "tinyint",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"event_fee_id": {
+					"name": "event_fee_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"payment_id": {
+					"name": "payment_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"registration_slot_id": {
+					"name": "registration_slot_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"amount": {
+					"name": "amount",
+					"type": "decimal(5,2)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"register_registrationfee_event_fee_id_events_eventfee_id_fk": {
+					"name": "register_registrationfee_event_fee_id_events_eventfee_id_fk",
+					"tableFrom": "register_registrationfee",
+					"columnsFrom": ["event_fee_id"],
+					"tableTo": "events_eventfee",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"register_registrationfee_payment_id_payments_payment_id_fk": {
+					"name": "register_registrationfee_payment_id_payments_payment_id_fk",
+					"tableFrom": "register_registrationfee",
+					"columnsFrom": ["payment_id"],
+					"tableTo": "payments_payment",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"register_registrationfee_registration_slot_id_register_registrationslot_id_fk": {
+					"name": "register_registrationfee_registration_slot_id_register_registrationslot_id_fk",
+					"tableFrom": "register_registrationfee",
+					"columnsFrom": ["registration_slot_id"],
+					"tableTo": "register_registrationslot",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"register_registrationfee_id": {
+					"name": "register_registrationfee_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {},
+			"checkConstraint": {}
+		},
+		"register_registrationslot": {
+			"name": "register_registrationslot",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"starting_order": {
+					"name": "starting_order",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"slot": {
+					"name": "slot",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"status": {
+					"name": "status",
+					"type": "varchar(1)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"event_id": {
+					"name": "event_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"hole_id": {
+					"name": "hole_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"player_id": {
+					"name": "player_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"session_id": {
+					"name": "session_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"registration_id": {
+					"name": "registration_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"gg_id": {
+					"name": "gg_id",
+					"type": "varchar(22)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"register_registrationslot_event_id_events_event_id_fk": {
+					"name": "register_registrationslot_event_id_events_event_id_fk",
+					"tableFrom": "register_registrationslot",
+					"columnsFrom": ["event_id"],
+					"tableTo": "events_event",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"register_registrationslot_hole_id_courses_hole_id_fk": {
+					"name": "register_registrationslot_hole_id_courses_hole_id_fk",
+					"tableFrom": "register_registrationslot",
+					"columnsFrom": ["hole_id"],
+					"tableTo": "courses_hole",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"register_registrationslot_player_id_register_player_id_fk": {
+					"name": "register_registrationslot_player_id_register_player_id_fk",
+					"tableFrom": "register_registrationslot",
+					"columnsFrom": ["player_id"],
+					"tableTo": "register_player",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"register_registrationslot_session_id_events_eventsession_id_fk": {
+					"name": "register_registrationslot_session_id_events_eventsession_id_fk",
+					"tableFrom": "register_registrationslot",
+					"columnsFrom": ["session_id"],
+					"tableTo": "events_eventsession",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"register_registrationslot_registration_id_register_registration_id_fk": {
+					"name": "register_registrationslot_registration_id_register_registration_id_fk",
+					"tableFrom": "register_registrationslot",
+					"columnsFrom": ["registration_id"],
+					"tableTo": "register_registration",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"register_registrationslot_id": {
+					"name": "register_registrationslot_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"unique_player_registration": {
+					"name": "unique_player_registration",
+					"columns": ["event_id", "player_id"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"scores_eventscore": {
+			"name": "scores_eventscore",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"score": {
+					"name": "score",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"is_net": {
+					"name": "is_net",
+					"type": "tinyint",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"hole_id": {
+					"name": "hole_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"scorecard_id": {
+					"name": "scorecard_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"scores_eventscore_hole_id_courses_hole_id_fk": {
+					"name": "scores_eventscore_hole_id_courses_hole_id_fk",
+					"tableFrom": "scores_eventscore",
+					"columnsFrom": ["hole_id"],
+					"tableTo": "courses_hole",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"scores_eventscore_scorecard_id_scores_eventscorecard_id_fk": {
+					"name": "scores_eventscore_scorecard_id_scores_eventscorecard_id_fk",
+					"tableFrom": "scores_eventscore",
+					"columnsFrom": ["scorecard_id"],
+					"tableTo": "scores_eventscorecard",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"scores_eventscore_id": {
+					"name": "scores_eventscore_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {},
+			"checkConstraint": {}
+		},
+		"scores_eventscorecard": {
+			"name": "scores_eventscorecard",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": true
+				},
+				"handicap_index": {
+					"name": "handicap_index",
+					"type": "decimal(4,2)",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"course_handicap": {
+					"name": "course_handicap",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"course_id": {
+					"name": "course_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"event_id": {
+					"name": "event_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"player_id": {
+					"name": "player_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"tee_id": {
+					"name": "tee_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"scores_eventscorecard_course_id_courses_course_id_fk": {
+					"name": "scores_eventscorecard_course_id_courses_course_id_fk",
+					"tableFrom": "scores_eventscorecard",
+					"columnsFrom": ["course_id"],
+					"tableTo": "courses_course",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"scores_eventscorecard_event_id_events_event_id_fk": {
+					"name": "scores_eventscorecard_event_id_events_event_id_fk",
+					"tableFrom": "scores_eventscorecard",
+					"columnsFrom": ["event_id"],
+					"tableTo": "events_event",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"scores_eventscorecard_player_id_register_player_id_fk": {
+					"name": "scores_eventscorecard_player_id_register_player_id_fk",
+					"tableFrom": "scores_eventscorecard",
+					"columnsFrom": ["player_id"],
+					"tableTo": "register_player",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				},
+				"scores_eventscorecard_tee_id_courses_tee_id_fk": {
+					"name": "scores_eventscorecard_tee_id_courses_tee_id_fk",
+					"tableFrom": "scores_eventscorecard",
+					"columnsFrom": ["tee_id"],
+					"tableTo": "courses_tee",
+					"columnsTo": ["id"],
+					"onUpdate": "no action",
+					"onDelete": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"scores_eventscorecard_id": {
+					"name": "scores_eventscorecard_id",
+					"columns": ["id"]
+				}
+			},
+			"uniqueConstraints": {
+				"unique_event_scorecard": {
+					"name": "unique_event_scorecard",
+					"columns": ["event_id", "player_id"]
+				}
+			},
+			"checkConstraint": {}
+		}
+	},
+	"views": {},
+	"_meta": {
+		"columns": {},
+		"schemas": {},
+		"tables": {}
+	},
+	"internal": {
+		"tables": {},
+		"indexes": {}
+	}
+}
