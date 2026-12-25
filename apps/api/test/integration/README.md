@@ -5,12 +5,12 @@ Local-only tests that boot the real NestJS `AppModule` against a real MySQL data
 ## Running
 
 ```bash
-docker compose up -d mysql backend          # the stack must be running
-pnpm --filter api test:integration:setup    # once, and after new Django migrations
+docker compose up -d mysql
+pnpm --filter api test:integration:setup    # once
 pnpm test:integration
 ```
 
-`setup-db.sh` creates `bhmc_test` and builds its schema from Django's migrations, so it always matches production. Tests never write to it: each run copies it to one database per Jest worker (`bhmc_1_test`, `bhmc_2_test`, …), so test files run side by side without sharing data. If a run is denied access to `bhmc_1_test`, run the setup again; it grants that access. The suite refuses to run against a database whose name does not end in `_test`. Override the connection with `INTEGRATION_DATABASE_URL`.
+`setup-db.sh` creates `bhmc_test`, empty. Each run applies the API's migrations to it, so it matches production. Run the setup again to start over, for example after switching away from a branch with its own migration. Tests never write to `bhmc_test`: each run copies it to one database per Jest worker (`bhmc_1_test`, `bhmc_2_test`, …), so test files run side by side without sharing data. If a run is denied access to `bhmc_1_test`, run the setup again; it grants that access. The suite refuses to run against a database whose name does not end in `_test`. Override the connection with `INTEGRATION_DATABASE_URL`.
 
 ## Writing a test
 

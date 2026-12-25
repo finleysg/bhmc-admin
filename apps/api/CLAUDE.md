@@ -15,7 +15,7 @@ This project is responsible for three primary functions:
 - **TypeScript**: Strict mode, no `any` in production code
 - **Configuration**: .env files validated with Joi
 - **Admin audit**: every new or touched admin write records an entry with `AuditService.record(tx, context, …)` inside the same transaction as the change (never after it). Read the "before" values inside that transaction with a locking read (`.for("update")`, e.g. `RegistrationRepository.lockPlayer`); a plain read is a stale snapshot under concurrent writes. Controllers get the context with the `@Audit()` parameter decorator. See `src/audit`.
-- **Database**: API uses Drizzle ORM (external schema - no migrations)
+- **Database**: Drizzle ORM. The API owns the schema and its migrations; see `src/database/README.md`
 
 ## Naming Conventions
 

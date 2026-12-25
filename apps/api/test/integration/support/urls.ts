@@ -1,4 +1,4 @@
-/** The database built by setup-db.sh. Tests never write to it; each Jest worker gets a copy. */
+/** The database created by setup-db.sh. Tests never write to it; each Jest worker gets a copy. */
 export const TEMPLATE_URL =
 	process.env.INTEGRATION_DATABASE_URL ?? "mysql://gg:integration@localhost:25060/bhmc_test"
 

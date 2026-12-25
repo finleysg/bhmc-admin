@@ -117,7 +117,7 @@ export async function resetDb(): Promise<void> {
 
 /**
  * Recreates a Jest worker's database as a copy of the template: every table's schema, and the
- * rows Django's migrations put in tables the tests don't write to (such as the role groups).
+ * rows the migrations put in tables the tests don't write to (such as the role groups).
  * Fresh tables also restart ids at 1, so they never climb into the made-up ids that tests use
  * for missing rows.
  */
@@ -130,9 +130,6 @@ export async function createWorkerDb(templateUrl: string, workerUrl: string): Pr
 		await conn.query(`CREATE DATABASE \`${worker}\` CHARACTER SET utf8mb4`)
 		const [tables] = await conn.query<mysql.RowDataPacket[]>("SHOW TABLES")
 		const names = tables.map((row) => Object.values(row)[0] as string)
-		if (names.length === 0) {
-			throw new Error(`"${template}" has no tables. Run pnpm --filter api test:integration:setup`)
-		}
 		const schemas: string[] = []
 		for (const name of names) {
 			const [rows] = await conn.query<mysql.RowDataPacket[]>(`SHOW CREATE TABLE \`${name}\``)
