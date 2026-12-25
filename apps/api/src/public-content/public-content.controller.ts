@@ -1,4 +1,12 @@
-import { Controller, Get, Inject, ParseIntPipe, Query } from "@nestjs/common"
+import {
+	Controller,
+	DefaultValuePipe,
+	Get,
+	Inject,
+	ParseEnumPipe,
+	ParseIntPipe,
+	Query,
+} from "@nestjs/common"
 
 import { Public } from "../auth"
 
@@ -73,5 +81,32 @@ export class PublicContentController {
 	@Get("dam-cup")
 	damCup() {
 		return this.content.damCup()
+	}
+
+	/** The season's points leaders; `category` is gross or net. */
+	@Get("top-points")
+	topPoints(
+		@Query("season", ParseIntPipe) season: number,
+		@Query("category", new ParseEnumPipe({ gross: "gross", net: "net" })) category: "gross" | "net",
+		@Query("top", new DefaultValuePipe(20), ParseIntPipe) top: number,
+	) {
+		return this.content.topPoints({ season, isNet: category === "net", top })
+	}
+
+	/** One page of the gallery. `tags` is a comma-separated list; a photo must match them all. */
+	@Get("photos")
+	photos(
+		@Query("page", new DefaultValuePipe(1), ParseIntPipe) page: number,
+		@Query("tags") tags?: string,
+	) {
+		return this.content.photos({ page, tags: tags?.split(",").filter(Boolean) ?? [] })
+	}
+
+	@Get("photos/random")
+	randomPhotos(
+		@Query("take", new DefaultValuePipe(1), ParseIntPipe) take: number,
+		@Query("tag") tag?: string,
+	) {
+		return this.content.randomPhotos({ take, tags: tag ? [tag] : [] })
 	}
 }

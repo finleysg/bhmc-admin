@@ -7,7 +7,6 @@ export function useTournamentResults(playerId: number | undefined, season: numbe
 		queryKey: ["tournament-results", playerId, season],
 		queryFn: async () => {
 			const params = new URLSearchParams()
-			if (playerId) params.set("player", String(playerId))
 			if (season > 0) params.set("season", String(season))
 			const response = await fetch(`/api/tournament-results?${params.toString()}`)
 			if (!response.ok) throw new Error("Failed to fetch tournament results")
@@ -22,7 +21,6 @@ export function useTournamentPoints(playerId: number | undefined, season: number
 		queryKey: ["tournament-points", playerId, season],
 		queryFn: async () => {
 			const params = new URLSearchParams()
-			if (playerId) params.set("player", String(playerId))
 			if (season > 0) params.set("season", String(season))
 			const response = await fetch(`/api/tournament-points?${params.toString()}`)
 			if (!response.ok) throw new Error("Failed to fetch tournament points")

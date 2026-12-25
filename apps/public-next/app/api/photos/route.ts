@@ -13,10 +13,9 @@ export async function GET(request: NextRequest) {
 	if (tags) params.set("tags", tags)
 
 	const query = params.toString()
-	const backendPath = query ? `/photos/?${query}` : "/photos/"
+	const backendPath = query ? `/public/photos?${query}` : "/public/photos"
 
 	return fetchPublic({
 		backendPath,
-		apiBaseUrl: process.env.DJANGO_API_URL,
 	})
 }

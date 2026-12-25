@@ -6,7 +6,7 @@ export function useMyFriends(playerId: number | undefined) {
 	return useQuery({
 		queryKey: ["friends", playerId],
 		queryFn: async () => {
-			const response = await fetch(`/api/players/${playerId}/friends`)
+			const response = await fetch("/api/member/friends")
 			if (!response.ok) throw new Error("Failed to fetch friends")
 			return response.json() as Promise<PlayerSummary[]>
 		},
@@ -19,7 +19,7 @@ export function useAddFriend() {
 
 	return useMutation({
 		mutationFn: async (friendId: number) => {
-			const response = await fetch(`/api/players/${friendId}/add-friend`, {
+			const response = await fetch(`/api/member/friends/${friendId}`, {
 				method: "POST",
 			})
 			if (!response.ok) throw new Error("Failed to add friend")
@@ -35,7 +35,7 @@ export function useRemoveFriend() {
 
 	return useMutation({
 		mutationFn: async (friendId: number) => {
-			const response = await fetch(`/api/players/${friendId}/remove-friend`, {
+			const response = await fetch(`/api/member/friends/${friendId}`, {
 				method: "DELETE",
 			})
 			if (!response.ok) throw new Error("Failed to remove friend")

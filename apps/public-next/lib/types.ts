@@ -263,11 +263,10 @@ export interface Document {
 	last_update: string
 }
 
-export interface PaginatedResponse<T> {
-	count: number
-	next: string | null
-	previous: string | null
-	results: T[]
+/** A page of the gallery; `next` is the next page's number, or null on the last. */
+export interface PhotoPage {
+	next: number | null
+	results: PhotoData[]
 }
 
 export interface PlayerDetail {
@@ -279,11 +278,13 @@ export interface PlayerDetail {
 	ghin: string | null
 	tee: string | null
 	birth_date: string | null
-	save_last_card: boolean
 	profile_picture: PhotoData | null
 	is_member: boolean
 	last_season: number | null
 }
+
+/** What members see of each other in the directory. */
+export type PlayerProfile = Omit<PlayerDetail, "ghin" | "birth_date" | "last_season">
 
 // Score types
 export interface ScoreCourse {

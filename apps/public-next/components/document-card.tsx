@@ -1,6 +1,5 @@
 import { FileText } from "lucide-react"
 import { format, parseISO } from "date-fns"
-import { resolvePhotoUrl } from "@/lib/photo-utils"
 
 interface DocumentCardProps {
 	title: string
@@ -26,8 +25,7 @@ export function DocumentCard({
 
 	return (
 		<a
-			// This site's own routes (published library documents) need no media host.
-			href={file.startsWith("/api/") ? file : resolvePhotoUrl(file)}
+			href={file}
 			target="_blank"
 			rel="noopener noreferrer"
 			className={`flex items-center gap-2 rounded p-2 text-sm transition-colors ${variantStyles[variant]}`}

@@ -1,5 +1,4 @@
 import Image from "next/image"
-import { resolvePhotoUrl } from "@/lib/photo-utils"
 import type { PhotoData } from "@/lib/types"
 
 interface RandomPhotoProps {
@@ -12,7 +11,7 @@ export function RandomPhoto({ photo }: RandomPhotoProps) {
 	return (
 		<div>
 			<Image
-				src={resolvePhotoUrl(photo.mobile_url)}
+				src={photo.mobile_url}
 				alt={photo.caption ?? "Club photo"}
 				width={900}
 				height={900}

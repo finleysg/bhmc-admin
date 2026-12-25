@@ -1,14 +1,15 @@
-import { and, asc, desc, eq, gte, inArray, lte, type SQL } from "drizzle-orm"
+import { and, asc, desc, eq, gte, inArray, like, lte, ne, sql, type SQL } from "drizzle-orm"
 
 import { Inject, Injectable } from "@nestjs/common"
 
-import { fromMysqlDatetime } from "../common"
+import { containing, fromMysqlDatetime } from "../common"
 import {
 	ace,
 	announcement,
 	announcementDocuments,
 	boardMember,
 	champion,
+	contentTag,
 	damCup,
 	document,
 	type DocumentRow,
@@ -16,12 +17,21 @@ import {
 	event,
 	lowScore,
 	pageContent,
+	photo,
+	photoTag,
 	player,
 	policy,
 	staticDocument,
 	toDbString,
+	tournament,
+	tournamentPoints,
 } from "../database"
 import { MediaStorageService } from "../media"
+import { toPublicPhoto } from "../photos"
+
+const GALLERY_PAGE_SIZE = 15
+const MAX_TOP = 100
+const MAX_RANDOM_PHOTOS = 10
 
 /** All that anyone may see of a player: contact details and birth dates need a sign-in. */
 const playerName = { id: player.id, first_name: player.firstName, last_name: player.lastName }
@@ -216,6 +226,63 @@ export class PublicContentService {
 			.orderBy(desc(damCup.season))
 	}
 
+	topPoints(filter: { season: number; isNet: boolean; top: number }) {
+		const total = sql<number>`SUM(${tournamentPoints.points})`.mapWith(Number)
+		return this.drizzle.db
+			.select({ ...playerName, total_points: total })
+			.from(tournamentPoints)
+			.innerJoin(tournament, eq(tournament.id, tournamentPoints.tournamentId))
+			.innerJoin(event, eq(event.id, tournament.eventId))
+			.innerJoin(player, eq(player.id, tournamentPoints.playerId))
+			.where(and(eq(event.season, filter.season), eq(tournament.isNet, filter.isNet ? 1 : 0)))
+			.groupBy(player.id, player.firstName, player.lastName)
+			.orderBy(desc(total), asc(player.lastName), asc(player.id))
+			.limit(clamp(filter.top, MAX_TOP))
+	}
+
+	/** Club photos, latest year first; `next` is the next page's number, or null on the last. */
+	async photos(filter: { page: number; tags: string[] }) {
+		const page = Math.max(filter.page, 1)
+		const rows = await this.drizzle.db
+			.select()
+			.from(photo)
+			.where(this.clubPhotos(filter.tags))
+			.orderBy(desc(photo.year), asc(photo.caption), asc(photo.id))
+			.limit(GALLERY_PAGE_SIZE + 1)
+			.offset((page - 1) * GALLERY_PAGE_SIZE)
+		return {
+			next: rows.length > GALLERY_PAGE_SIZE ? page + 1 : null,
+			results: rows.slice(0, GALLERY_PAGE_SIZE).map((row) => toPublicPhoto(row, this.media)),
+		}
+	}
+
+	async randomPhotos(filter: { take: number; tags: string[] }) {
+		const rows = await this.drizzle.db
+			.select()
+			.from(photo)
+			.where(this.clubPhotos(filter.tags))
+			.orderBy(sql`RAND()`)
+			.limit(clamp(filter.take, MAX_RANDOM_PHOTOS))
+		return rows.map((row) => toPublicPhoto(row, this.media))
+	}
+
+	/** Photos with a tag containing each name. Profile pictures have year 0 and are left out. */
+	private clubPhotos(tags: string[]): SQL | undefined {
+		return and(
+			ne(photo.year, 0),
+			...tags.map((tag) =>
+				inArray(
+					photo.id,
+					this.drizzle.db
+						.select({ id: photoTag.photoId })
+						.from(photoTag)
+						.innerJoin(contentTag, eq(contentTag.id, photoTag.tagId))
+						.where(like(contentTag.name, containing(tag))),
+				),
+			),
+		)
+	}
+
 	private toDocument(row: DocumentRow, eventType: string | null) {
 		return {
 			id: row.id,
@@ -229,3 +296,5 @@ export class PublicContentService {
 		}
 	}
 }
+
+const clamp = (n: number, max: number) => Math.min(Math.max(n, 1), max)

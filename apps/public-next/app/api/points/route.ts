@@ -15,12 +15,9 @@ export async function GET(request: NextRequest) {
 	if (top) params.set("top", top)
 
 	const query = params.toString()
-	const backendPath = query
-		? `/season-long-points/top_points/?${query}`
-		: "/season-long-points/top_points/"
+	const backendPath = query ? `/public/top-points?${query}` : "/public/top-points"
 
 	return fetchPublic({
 		backendPath,
-		apiBaseUrl: process.env.DJANGO_API_URL,
 	})
 }
