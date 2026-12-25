@@ -1,4 +1,3 @@
-import * as dotenv from "dotenv"
 import { drizzle } from "drizzle-orm/mysql2"
 import { readMigrationFiles } from "drizzle-orm/migrator"
 import { migrate } from "drizzle-orm/mysql2/migrator"
@@ -55,11 +54,15 @@ async function hasRows(conn: mysql.Connection, table: string): Promise<boolean> 
 	return rows.length > 0
 }
 
+// Reads no .env file: a checkout's may point at production, so the caller must name the database.
 if (require.main === module) {
-	const envFile = process.env.NODE_ENV === "development" ? ".env.development" : ".env"
-	dotenv.config({ path: path.resolve(__dirname, "..", "..", envFile) })
-	migrateDatabase(process.env.DATABASE_URL!).then(
-		() => console.log("Database migrations are up to date"),
+	const url = process.env.DATABASE_URL
+	if (!url) {
+		console.error("Set DATABASE_URL to the database to migrate")
+		process.exit(1)
+	}
+	migrateDatabase(url).then(
+		() => console.log(`Database migrations are up to date on ${new URL(url).host}`),
 		(error) => {
 			console.error("Database migration failed", error)
 			process.exit(1)

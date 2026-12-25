@@ -9,7 +9,7 @@ The API owns the MySQL schema ([ADR 0010](../../../../docs/adr/0010-api-owns-sch
 3. Read the SQL, then commit it with `drizzle/meta`. A unit test fails if the schema changed without a migration.
 4. Update `docs/database-schema.drawio` in the same pull request.
 
-`pnpm --filter api db:migrate` applies migrations by hand to the database in `DATABASE_URL`.
+`pnpm --filter api db:migrate` applies migrations by hand to the database in `DATABASE_URL`, which you must set yourself: it reads no `.env` file.
 
 ## Watch for
 

@@ -1,6 +1,11 @@
 import { workerUrl } from "./urls"
 
 // Runs before each test file, before any app module is imported.
+
+// Nest's ConfigModule fills in unset variables from .env in the working directory, and a checkout's
+// apps/api/.env may hold live settings. There is no .env here.
+process.chdir(__dirname)
+
 process.env.DATABASE_URL = workerUrl(process.env.JEST_WORKER_ID!)
 process.env.NODE_ENV = "test"
 process.env.MAIL_FROM = "test@example.com"
