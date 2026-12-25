@@ -1,6 +1,6 @@
 export const dynamic = "force-dynamic"
 
-import { fetchDjango } from "@/lib/fetchers"
+import { fetchApi } from "@/lib/fetchers"
 import {
 	buildCalendar,
 	addEventsToCalendar,
@@ -21,7 +21,7 @@ export default async function CalendarPage({ params }: CalendarPageProps) {
 	const year = parseInt(yearParam, 10)
 	const month = getMonthFromName(monthParam)
 
-	const events = await fetchDjango<ClubEventDetail[]>(`/events/?season=${year}`, {
+	const events = await fetchApi<ClubEventDetail[]>(`/public/events?season=${year}`, {
 		revalidate: 300,
 		tags: ["events"],
 	})

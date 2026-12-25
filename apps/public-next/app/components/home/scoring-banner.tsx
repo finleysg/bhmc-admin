@@ -66,7 +66,7 @@ export function ScoringBanner({ events }: ScoringBannerProps) {
 			await Promise.all(
 				activeEvents.map(async (evt) => {
 					try {
-						const res = await fetch(`/api/events/${evt.id}/pairings?player_id=${player!.id}`)
+						const res = await fetch(`/api/events/${evt.id}/pairings`)
 						if (!res.ok) return
 						const data = (await res.json()) as EventPairing[]
 						const active = data.filter((p) => isActiveRound(p.round_date))

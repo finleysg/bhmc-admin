@@ -51,7 +51,7 @@ export default async function HomePage() {
 	] = await Promise.all([
 		fetchApi<Announcement[]>("/public/news", { revalidate: 3600, tags: ["announcements"] }),
 		fetchDjango<PhotoData[]>("/photos/random/?take=1", { tags: ["photos"] }),
-		fetchDjango<ClubEvent[]>(`/events/?season=${currentSeason}`, {
+		fetchApi<ClubEvent[]>(`/public/events?season=${currentSeason}`, {
 			revalidate: 300,
 			tags: ["events"],
 		}),

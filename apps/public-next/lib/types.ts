@@ -210,19 +210,6 @@ export interface ClubEventDetail {
 	age_restriction_type: string
 }
 
-export interface RegistrationSlotPlayer {
-	id: number
-	first_name: string
-	last_name: string
-	email: string | null
-	phone_number: string | null
-	ghin: string | null
-	tee: string | null
-	birth_date: string | null
-	is_member: boolean
-	last_season: number | null
-}
-
 export interface RegistrationSlot {
 	id: number
 	event: number
@@ -232,7 +219,7 @@ export interface RegistrationSlot {
 	slot: number
 	status: string
 	session: number | null
-	player: RegistrationSlotPlayer | null
+	player: PlayerName | null
 }
 
 export interface MajorChampion {

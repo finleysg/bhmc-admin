@@ -15,7 +15,7 @@ This app uses **Next.js 16**, which renames several conventions from earlier ver
 - `lib/django-auth.ts` — client-side auth functions (login, logout, getCurrentUser) that call the Next.js auth proxy.
 - `app/api/auth/[...path]/route.ts` — Next.js API route that proxies auth requests to the API (server-side, avoids CORS). Supports: login, logout, me, register, reset-password, reset-password-confirm, activation.
 - `lib/auth-context.tsx` — React context provider (`useAuth` hook) for client components.
-- `lib/fetchers.ts` — `fetchApi` (public/cached, the API's `/public` reads: club content), `fetchDjango` (public/cached, what hasn't moved yet: events, photos), and `fetchDjangoAuthenticated` (reads `access_token` cookie via `next/headers`).
+- `lib/fetchers.ts` — `fetchApi` (public/cached, the API's `/public` reads: club content, events), `fetchDjango` (public/cached, what hasn't moved yet: photos, points), and `fetchDjangoAuthenticated` (reads `access_token` cookie via `next/headers`).
 
 ## Environment Variables
 

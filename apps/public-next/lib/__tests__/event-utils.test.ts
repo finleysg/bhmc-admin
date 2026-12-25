@@ -17,7 +17,7 @@ import type {
 	ClubEventDetail,
 	EventSession,
 	RegistrationSlot,
-	RegistrationSlotPlayer,
+	PlayerName,
 } from "../types"
 
 function makeEvent(overrides: Partial<ClubEventDetail> = {}): ClubEventDetail {
@@ -63,18 +63,11 @@ function makeEvent(overrides: Partial<ClubEventDetail> = {}): ClubEventDetail {
 	}
 }
 
-function makePlayer(overrides: Partial<RegistrationSlotPlayer> = {}): RegistrationSlotPlayer {
+function makePlayer(overrides: Partial<PlayerName> = {}): PlayerName {
 	return {
 		id: 1,
 		first_name: "Test",
 		last_name: "Player",
-		email: null,
-		phone_number: null,
-		ghin: null,
-		tee: null,
-		birth_date: null,
-		is_member: true,
-		last_season: null,
 		...overrides,
 	}
 }
