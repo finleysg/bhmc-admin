@@ -1,6 +1,6 @@
 export const dynamic = "force-dynamic"
 
-import { fetchDjango } from "@/lib/fetchers"
+import { fetchApi, fetchDjango } from "@/lib/fetchers"
 import { currentSeason } from "@/lib/constants"
 import { slugify } from "@/lib/slugify"
 import { isoDayFormat } from "@/lib/date-utils"
@@ -10,7 +10,7 @@ import { MembershipContent } from "./membership-content"
 
 export default async function MembershipPage() {
 	const [contentArr, events] = await Promise.all([
-		fetchDjango<PageContent[]>("/page-content/?key=membership", { tags: ["page-content"] }),
+		fetchApi<PageContent[]>("/public/page-content?key=membership", { tags: ["page-content"] }),
 		fetchDjango<ClubEvent[]>(`/events/?season=${currentSeason}`, { tags: ["events"] }),
 	])
 

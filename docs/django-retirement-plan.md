@@ -4,9 +4,9 @@ Goal: turn off `bhmc-backend`. The [admin modernization](admin-modernization-pla
 
 | Stage | What                                          | Depends on    | Status      |
 | ----- | --------------------------------------------- | ------------- | ----------- |
-| 1     | Sign-in and accounts                          |               | In review   |
+| 1     | Sign-in and accounts                          |               | Merged      |
 | 2     | Photo sizes                                   |               | Not started |
-| 3     | The public site's reads, profile, and friends | 2, for photos | Not started |
+| 3     | The public site's reads, profile, and friends | 2, for photos | In progress |
 | 4     | Take Django off the internet                  | 1, 3, 6       | Not started |
 | 5     | Schema migrations                             |               | In review   |
 | 6     | Records only editable in Django admin         |               | Not started |
@@ -36,11 +36,13 @@ The API stores uploads, but Django makes the mobile (900 px) and web (1600 px) s
 
 Add public versions of the reads to the API and switch the site to them, in three releases:
 
-1. **Club content:** news, page content, documents, club documents, policies, aces, board, champions, low scores, Dam Cup, photos.
+1. **Club content:** news, page content, documents, club documents, policies, aces, board, champions, low scores, Dam Cup. Photos follow once stage 2 is released and backfilled.
 2. **Events:** events and calendar, tee sheets, registrations, pairings.
 3. **Members:** results, points, scores, player profiles, saving a profile, friends.
 
-Player details in public responses are names only; contact details and birth dates need a signed-in member. "Top points" reads `damcup_seasonlongpoints`, which nothing fills automatically any more; read `events_tournamentpoints` instead. Three stored procedures go with this stage: `GetFriends`, `TopGrossPoints`, and `TopNetPoints`.
+The API serves these under `/public` (`src/public-content`), with Django's filters and bodies, so each page only changes where it reads from. **Release:** the API first, then the public site.
+
+Player details in public responses are names only; contact details and birth dates need a signed-in member. "Top points" follows the live procedures, which read `events_tournamentpoints` (the copies in `backend/sql` are older and read `damcup_seasonlongpoints`). Three stored procedures go with this stage: `GetFriends`, `TopGrossPoints`, and `TopNetPoints`.
 
 ## 4. Take Django off the internet
 

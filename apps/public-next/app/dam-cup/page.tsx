@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Markdown } from "@/components/markdown"
 import { DocumentCard } from "@/components/document-card"
 import { DocumentList } from "@/components/document-list"
-import { fetchDjango } from "@/lib/fetchers"
+import { fetchApi, fetchDjango } from "@/lib/fetchers"
 import { resolvePhotoUrl } from "@/lib/photo-utils"
 import { currentSeason } from "@/lib/constants"
 import type { DamCupResult, Document, PageContent, PhotoData, StaticDocument } from "@/lib/types"
@@ -14,15 +14,15 @@ import { DamCupResultsTable } from "./components/dam-cup-results-table"
 
 export default async function DamCupPage() {
 	const [pageContentArr, results, cupDocs, historicalDocs, photos] = await Promise.all([
-		fetchDjango<PageContent[]>("/page-content/?key=dam-cup", {
+		fetchApi<PageContent[]>("/public/page-content?key=dam-cup", {
 			revalidate: 3600,
 			tags: ["page-content"],
 		}),
-		fetchDjango<DamCupResult[]>("/dam-cup/", { revalidate: 3600, tags: ["dam-cup"] }),
-		fetchDjango<StaticDocument[]>("/static-documents/?code=CUP", {
+		fetchApi<DamCupResult[]>("/public/dam-cup", { revalidate: 3600, tags: ["dam-cup"] }),
+		fetchApi<StaticDocument[]>("/public/static-documents?code=CUP", {
 			tags: ["static-documents"],
 		}).catch(() => []),
-		fetchDjango<Document[]>("/documents/?type=D", { revalidate: 3600, tags: ["documents"] }),
+		fetchApi<Document[]>("/public/documents?type=D", { revalidate: 3600, tags: ["documents"] }),
 		fetchDjango<PhotoData[]>("/photos/random/?take=2&tag=Dam%20Cup", { tags: ["photos"] }).catch(
 			() => [],
 		),
