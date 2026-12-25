@@ -31,10 +31,13 @@ export interface Policy {
 	description: string
 }
 
-export interface PlayerSummary {
+export interface PlayerName {
 	id: number
 	first_name: string
 	last_name: string
+}
+
+export interface PlayerSummary extends PlayerName {
 	email?: string | null
 	is_member: boolean
 	birth_date?: string | null
@@ -43,22 +46,22 @@ export interface PlayerSummary {
 
 export interface BoardMember {
 	id: number
-	player: PlayerSummary
+	player: PlayerName
 	role: string
 	term_expires: number
 }
 
 export interface Ace {
 	id: number
-	player: PlayerSummary
+	player: PlayerName
 	season: number
 	hole_name: string
-	shot_date: string
+	shot_date: string | null
 }
 
 export interface LowScore {
 	id: number
-	player: PlayerSummary
+	player: PlayerName
 	season: number
 	course_name: string
 	is_net: boolean
@@ -240,7 +243,7 @@ export interface MajorChampion {
 	event_display_name: string | null
 	event_start_date: string | null
 	flight: string
-	player: PlayerSummary
+	player: PlayerName
 	team_id: string | null
 	score: number
 	is_net: boolean
