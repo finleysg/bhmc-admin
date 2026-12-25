@@ -5,7 +5,7 @@ Goal: turn off `bhmc-backend`. The [admin modernization](admin-modernization-pla
 | Stage | What                                          | Depends on    | Status      |
 | ----- | --------------------------------------------- | ------------- | ----------- |
 | 1     | Sign-in and accounts                          |               | Merged      |
-| 2     | Photo sizes                                   |               | Not started |
+| 2     | Photo sizes                                   |               | In review   |
 | 3     | The public site's reads, profile, and friends | 2, for photos | In progress |
 | 4     | Take Django off the internet                  | 1, 3, 6       | Not started |
 | 5     | Schema migrations                             |               | In review   |
@@ -30,7 +30,9 @@ Activation and reset links sent in the three days before the public site is depl
 
 ## 2. Photo sizes
 
-The API stores uploads, but Django makes the mobile (900 px) and web (1600 px) sizes when a photo is first read. Make both at upload in the API, and backfill the existing photos.
+The API makes the mobile (900 px) and web (1600 px) sizes at upload, under `photos/renditions/` in the media bucket. Django keeps making its own copies until the public site stops reading photos from it.
+
+**Release:** no migration and no backend release. Deploy the API, then make the sizes for existing photos by running `node dist/photos/scripts/backfill-renditions.js` in its container (add `--dry-run` to see what it would do). This must be done before stage 3 switches the public site's photos.
 
 ## 3. The public site's reads, profile, and friends
 
