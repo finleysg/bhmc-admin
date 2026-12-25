@@ -3,10 +3,10 @@
 import Link from "next/link"
 
 import { useAuth } from "@/lib/auth-context"
-import type { PlayerSummary } from "@/lib/types"
+import type { PlayerName } from "@/lib/types"
 
 interface PlayerLinkProps {
-	player: PlayerSummary
+	player: PlayerName
 	children?: React.ReactNode
 }
 
