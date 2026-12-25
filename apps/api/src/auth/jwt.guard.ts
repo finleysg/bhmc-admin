@@ -1,5 +1,3 @@
-import { Request } from "express"
-
 import {
 	CanActivate,
 	ExecutionContext,
@@ -17,6 +15,7 @@ import { AdminRole, DjangoUser } from "@repo/domain/types"
 import { IS_PUBLIC_KEY } from "./decorators/public.decorator"
 import { ROLES_KEY, SUPERUSER_KEY } from "./decorators/roles.decorator"
 import { DjangoAuthService } from "./django-auth.service"
+import { requestToken } from "./request-token"
 import { AuthenticatedRequest } from "."
 
 @Injectable()
@@ -41,7 +40,7 @@ export class JwtAuthGuard implements CanActivate {
 		const req = context.switchToHttp().getRequest<AuthenticatedRequest>()
 
 		// Extract token
-		const token = this.extractToken(req)
+		const token = requestToken(req)
 		if (!token) {
 			throw new UnauthorizedException("Missing authorization token")
 		}
@@ -85,24 +84,5 @@ export class JwtAuthGuard implements CanActivate {
 		}
 
 		return true
-	}
-
-	private extractToken(req: Request): string | null {
-		// Try cookie first
-		if (req.cookies?.access_token) {
-			return req.cookies.access_token as string
-		}
-
-		// Fallback to Authorization header
-		const auth = req.headers["authorization"] || req.headers["Authorization"]
-		if (!auth || Array.isArray(auth)) return null
-
-		const parts = auth.split(" ")
-		if (parts.length !== 2) return null
-
-		const [scheme, token] = parts
-		if (!/^(Token|Bearer)$/i.test(scheme)) return null
-
-		return token
 	}
 }

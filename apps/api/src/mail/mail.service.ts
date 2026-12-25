@@ -22,10 +22,12 @@ import mailgunTransport from "nodemailer-mailgun-transport"
 import type { ReactElement } from "react"
 
 import {
+	AccountActivationEmail,
 	AdminRegistrationNotificationEmail,
 	ContactMessageEmail,
 	MatchPlayEmail,
 	OrphanedPaymentAlertEmail,
+	PasswordResetEmail,
 	PayoutNotificationEmail,
 	PlayerMoveNotificationEmail,
 	PlayerReplacementNotificationEmail,
@@ -114,6 +116,26 @@ export class MailService {
 			replyTo: message.email,
 			subject: `BHMC: Contact Us Message from ${message.fullName}`,
 			template: ContactMessageEmail(message),
+		})
+	}
+
+	/** `path` is the public site's activation page with its one-time link, e.g. activate/<uid>/<token>. */
+	async sendAccountActivation(email: string, path: string): Promise<void> {
+		const websiteUrl = this.configService.getOrThrow<string>("WEBSITE_URL")
+		await this.sendEmail({
+			to: email,
+			subject: "BHMC Account Activation",
+			template: AccountActivationEmail({ url: `${websiteUrl}/${path}` }),
+		})
+	}
+
+	/** `path` is the public site's reset page with its one-time link, e.g. reset-password/<uid>/<token>. */
+	async sendPasswordReset(email: string, path: string): Promise<void> {
+		const websiteUrl = this.configService.getOrThrow<string>("WEBSITE_URL")
+		await this.sendEmail({
+			to: email,
+			subject: "BHMC Password Reset Request",
+			template: PasswordResetEmail({ url: `${websiteUrl}/${path}` }),
 		})
 	}
 

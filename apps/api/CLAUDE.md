@@ -2,11 +2,12 @@
 
 ## API (nestjs)
 
-This project is responsible for three primary functions:
+This project is responsible for four primary functions:
 
 1. administrative actions (requires admin user)
 2. user registration flow (requires authenticated user)
 3. Stripe integration (payments and refunds)
+4. sign-in and accounts ([ADR 0009](../../docs/adr/0009-api-owns-sign-in.md))
 
 ### Patterns
 

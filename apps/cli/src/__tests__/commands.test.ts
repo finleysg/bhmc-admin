@@ -50,7 +50,7 @@ import {
 const respond = (status: number, body: unknown) =>
 	Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) } as Response)
 
-/** Django's login response: the token arrives only as the httponly access_token cookie. */
+/** The login response: the token arrives only as the httponly access_token cookie. */
 const loggedIn = (token: string | null) =>
 	Promise.resolve(
 		new Response(JSON.stringify({}), {
@@ -78,7 +78,6 @@ describe("CLI commands", () => {
 		dir = await mkdtemp(join(tmpdir(), "bhmc-cli-"))
 		const config: CliConfig = {
 			apiUrl: "http://api.test",
-			djangoUrl: "http://django.test",
 			credentialsPath: join(dir, "credentials.json"),
 		}
 		const credentials = new CredentialStore(config.credentialsPath)
@@ -99,14 +98,14 @@ describe("CLI commands", () => {
 	})
 
 	describe("login", () => {
-		it("logs in with Django, stores the token, and confirms it against the API", async () => {
+		it("logs in with the API, stores the token, and confirms it against the API", async () => {
 			fetchMock.mockReturnValueOnce(loggedIn("tok-1")).mockReturnValueOnce(respond(200, me))
 
 			const result = await login(ctx, {})
 
 			expect(fetchMock).toHaveBeenNthCalledWith(
 				1,
-				"http://django.test/auth/token/login/",
+				"http://api.test/auth/token/login",
 				expect.objectContaining({
 					method: "POST",
 					body: JSON.stringify({ email: "ops@example.com", password: "s3cret" }),
@@ -129,14 +128,14 @@ describe("CLI commands", () => {
 			expect(fetchMock.mock.calls[0]![1].body).toContain("given@example.com")
 		})
 
-		it("stores nothing when Django sends no token", async () => {
+		it("stores nothing when the API sends no token", async () => {
 			fetchMock.mockReturnValueOnce(loggedIn(null))
 
 			await expect(login(ctx, {})).rejects.toThrow("no access_token cookie")
 			expect(await ctx.credentials.get("http://api.test")).toBeUndefined()
 		})
 
-		it("reports Django's message for bad credentials and stores nothing", async () => {
+		it("reports the API's message for bad credentials and stores nothing", async () => {
 			fetchMock.mockReturnValueOnce(
 				respond(400, { non_field_errors: ["Unable to log in with provided credentials."] }),
 			)
@@ -180,13 +179,13 @@ describe("CLI commands", () => {
 	})
 
 	describe("logout", () => {
-		it("revokes the token with Django and forgets it", async () => {
+		it("revokes the token with the API and forgets it", async () => {
 			await ctx.credentials.set("http://api.test", { token: "tok-1", email: "ops@example.com" })
 			fetchMock.mockReturnValueOnce(respond(204, null))
 
 			expect(await logout(ctx)).toEqual({ loggedOut: true, apiUrl: "http://api.test" })
 			expect(fetchMock).toHaveBeenCalledWith(
-				"http://django.test/auth/token/logout/",
+				"http://api.test/auth/token/logout",
 				expect.objectContaining({ headers: { Authorization: "Token tok-1" } }),
 			)
 			expect(await ctx.credentials.get("http://api.test")).toBeUndefined()

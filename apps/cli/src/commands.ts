@@ -16,9 +16,9 @@ import type {
 } from "@repo/domain/types"
 
 import type { ApiClient } from "./api-client"
+import { apiLogin, apiLogout } from "./auth"
 import type { CliConfig } from "./config"
 import type { CredentialStore } from "./credentials"
-import { djangoLogin, djangoLogout } from "./django-auth"
 import { CliError } from "./errors"
 import { listQuery, type ListOptions } from "./paging"
 
@@ -44,7 +44,7 @@ export async function login(ctx: CommandContext, options: { email?: string }) {
 	const password = await ctx.ask("Password: ", { hidden: true })
 	if (!email || !password) throw new CliError("Email and password are required")
 
-	const token = await djangoLogin(ctx.config.djangoUrl, email, password)
+	const token = await apiLogin(ctx.config.apiUrl, email, password)
 	await ctx.credentials.set(ctx.config.apiUrl, { token, email })
 	const me = await ctx.api.get<WhoAmI>("/me")
 	return { loggedIn: true, apiUrl: ctx.config.apiUrl, user: me }
@@ -53,7 +53,7 @@ export async function login(ctx: CommandContext, options: { email?: string }) {
 export async function logout(ctx: CommandContext) {
 	const credential = await ctx.credentials.get(ctx.config.apiUrl)
 	if (credential) {
-		await djangoLogout(ctx.config.djangoUrl, credential.token)
+		await apiLogout(ctx.config.apiUrl, credential.token)
 		await ctx.credentials.delete(ctx.config.apiUrl)
 	}
 	return { loggedOut: true, apiUrl: ctx.config.apiUrl }

@@ -90,6 +90,7 @@ const RESET_TABLES = [
 	"core_oauthtoken",
 	"core_oauthauthorizationcode",
 	"core_oauthclient",
+	"authtoken_token",
 	"auth_user_groups",
 	"auth_user",
 ]

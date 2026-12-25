@@ -1,6 +1,6 @@
 # Django keeps schema ownership and auth during the admin modernization
 
-Status: accepted. The schema moved to the API in [ADR 0010](0010-api-owns-schema-migrations.md).
+Status: superseded. Auth moved to the API in [ADR 0009](0009-api-owns-sign-in.md), and the schema in [ADR 0010](0010-api-owns-schema-migrations.md).
 
 We are replacing Django admin with the NestJS API, the Next.js admin, and a CLI. Retiring Django is a separate, later project. Until then Django still owns the MySQL schema and authentication. New tables the modernization needs (the admin audit record, settings, readiness dismissals, checklist confirmations) are added through Django migrations, and NestJS keeps reading them through Drizzle without migrations of its own. Roles use Django's built-in auth groups. NestJS reads those groups and enforces them; it does not create a role store of its own.
 

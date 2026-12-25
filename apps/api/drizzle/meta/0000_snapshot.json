@@ -1,7 +1,7 @@
 {
 	"version": "5",
 	"dialect": "mysql",
-	"id": "628c0a15-3120-49fa-9c32-1a6f30bd9a70",
+	"id": "935a9329-7b29-4372-8dde-6e314cf2044e",
 	"prevId": "00000000-0000-0000-0000-000000000000",
 	"tables": {
 		"messaging_announcement": {
@@ -451,6 +451,57 @@
 				"auth_user_groups_user_id_group_id_94350c0c_uniq": {
 					"name": "auth_user_groups_user_id_group_id_94350c0c_uniq",
 					"columns": ["user_id", "group_id"]
+				}
+			},
+			"checkConstraint": {}
+		},
+		"authtoken_token": {
+			"name": "authtoken_token",
+			"columns": {
+				"key": {
+					"name": "key",
+					"type": "varchar(40)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"created": {
+					"name": "created",
+					"type": "datetime(6)",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"user_id": {
+					"name": "user_id",
+					"type": "int",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"authtoken_token_user_id_auth_user_id_fk": {
+					"name": "authtoken_token_user_id_auth_user_id_fk",
+					"tableFrom": "authtoken_token",
+					"tableTo": "auth_user",
+					"columnsFrom": ["user_id"],
+					"columnsTo": ["id"],
+					"onDelete": "no action",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"authtoken_token_key": {
+					"name": "authtoken_token_key",
+					"columns": ["key"]
+				}
+			},
+			"uniqueConstraints": {
+				"user_id": {
+					"name": "user_id",
+					"columns": ["user_id"]
 				}
 			},
 			"checkConstraint": {}

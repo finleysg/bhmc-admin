@@ -1,6 +1,17 @@
 import type { Response } from "express"
 
-import { Body, Controller, Get, Header, HttpCode, Inject, Post, Query, Res } from "@nestjs/common"
+import {
+	Body,
+	Controller,
+	Get,
+	Header,
+	HttpCode,
+	Inject,
+	Ip,
+	Post,
+	Query,
+	Res,
+} from "@nestjs/common"
 
 import { Public } from "../auth"
 
@@ -74,12 +85,13 @@ export class OAuthController {
 	@Post("authorize")
 	async signIn(
 		@Body() body: { request?: unknown; email?: unknown; password?: unknown },
+		@Ip() ip: string | undefined,
 		@Res() res: Response,
 	): Promise<void> {
 		let request: AuthorizationRequest
 		try {
 			request = this.service.readSignedRequest(body.request)
-			res.redirect(302, await this.service.signIn(request, body.email, body.password))
+			res.redirect(302, await this.service.signIn(request, body.email, body.password, ip))
 		} catch (error) {
 			if (error instanceof AuthorizePageError) return sendPage(res, 400, errorPage(error.message))
 			if (error instanceof SignInError) {
