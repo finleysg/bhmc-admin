@@ -13,7 +13,8 @@ The API owns the MySQL schema ([ADR 0010](../../../../docs/adr/0010-api-owns-sch
 
 ## Watch for
 
-- **Names of existing constraints.** Django named the baseline's foreign keys and some indexes. SQL that drops one uses Drizzle's name for it, so replace it with the name in `0000_baseline.sql`.
+- **Names of existing constraints.** Django named the baseline's foreign keys and some indexes. SQL that drops one uses Drizzle's name for it, so replace it with the name in `0000_baseline.sql`. [ADR 0010](../../../../docs/adr/0010-api-owns-schema-migrations.md) lists where production's names differ.
+- **Quotes.** Production runs in ANSI mode, where double quotes mean a name. Put text in single quotes.
 - **Long names.** MySQL allows 64 characters. Name a foreign key yourself with `foreignKey({ name })` when Drizzle's is longer.
 - **Another migration merged first.** Migrations older than the last one applied are skipped. Delete yours, merge `main`, and generate it again.
 - **Failures.** MySQL can't roll back schema changes. Keep each migration to one change, so a failure leaves little to repair.

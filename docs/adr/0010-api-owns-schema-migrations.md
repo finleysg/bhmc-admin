@@ -9,6 +9,17 @@ Django owned the MySQL schema through its migrations, so every new table needed 
 - **Databases that already exist** (production, local copies) never run the baseline. `migrate.ts` sees Django's migration history, checks that its last migration was applied, and records the baseline as done.
 - **When they run:** the API container applies new migrations before it starts the server, as Django's container does. If one fails, the API doesn't start.
 
+## How production differs from the baseline
+
+Compared on 2026-12-25 with a structure-only copy of production. Every baseline table is there, with the same columns, types, and unique keys. The differences are older than these migrations, and nothing has been changed to remove them:
+
+- **Text encoding.** 39 tables are `latin1` and 13 are `utf8mb3`; the baseline is all `utf8mb4`. Production refuses text that these can't hold, such as an emoji in a contact message, and the integration tests don't show it.
+- **`register_player.profile_picture_id`** has an index but no foreign key.
+- **`scores_eventscore.is_net`** has a default of 0.
+- **Names:** the `tag_id` indexes on `documents_documenttag` and `documents_phototag` end in `documents_tag_id`, not `content_tag_id`. `django_admin_log` lacks a check constraint.
+- **Extra tables:** nine `django_celery_*` tables and `points_playerpoints`.
+- **Stored procedures:** twelve, which no migration creates. There are no triggers or scheduled events.
+
 ## Consequences
 
 - No table is added or changed through Django from here on. Its container still runs `migrate`, which has nothing to do.

@@ -10,7 +10,7 @@ pnpm --filter api test:integration:setup    # once
 pnpm test:integration
 ```
 
-`setup-db.sh` creates `bhmc_test`, empty. Each run applies the API's migrations to it, so it matches production. Run the setup again to start over, for example after switching away from a branch with its own migration. Tests never write to `bhmc_test`: each run copies it to one database per Jest worker (`bhmc_1_test`, `bhmc_2_test`, …), so test files run side by side without sharing data. If a run is denied access to `bhmc_1_test`, run the setup again; it grants that access. The suite refuses to run against a database whose name does not end in `_test`. Override the connection with `INTEGRATION_DATABASE_URL`.
+`setup-db.sh` creates `bhmc_test`, empty. Each run applies the API's migrations to it, so it matches production except for the differences [ADR 0010](../../../../docs/adr/0010-api-owns-schema-migrations.md) lists. Run the setup again to start over, for example after switching away from a branch with its own migration. Tests never write to `bhmc_test`: each run copies it to one database per Jest worker (`bhmc_1_test`, `bhmc_2_test`, …), so test files run side by side without sharing data. If a run is denied access to `bhmc_1_test`, run the setup again; it grants that access. The suite refuses to run against a database whose name does not end in `_test`. Override the connection with `INTEGRATION_DATABASE_URL`.
 
 ## Writing a test
 
