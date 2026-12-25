@@ -8,7 +8,7 @@ Goal: turn off `bhmc-backend`. The [admin modernization](admin-modernization-pla
 | 2     | Photo sizes                                   |               | In review   |
 | 3     | The public site's reads, profile, and friends | 2, for photos | Not started |
 | 4     | Take Django off the internet                  | 1, 3, 6       | Not started |
-| 5     | Schema migrations                             |               | Not started |
+| 5     | Schema migrations                             |               | In review   |
 | 6     | Records only editable in Django admin         |               | Not started |
 | 7     | Shut down                                     | 4, 5          | Not started |
 
@@ -46,11 +46,13 @@ Player details in public responses are names only; contact details and birth dat
 
 ## 4. Take Django off the internet
 
-Once no site calls it, stop serving `backend.bhmc.org` publicly. It then runs only for migrations. This closes every remaining Django endpoint at once. Check its access log for other callers first.
+Once no site calls it, stop serving `backend.bhmc.org` publicly. With stage 5 released, it then has nothing left to do. This closes every remaining Django endpoint at once. Check its access log for other callers first.
 
 ## 5. Schema migrations
 
-Give the API its own migrations (Drizzle Kit), starting from a baseline of the live schema, applied by the release. Compare the baseline with production before trusting it. The integration tests then build their database from it. From here no table is added through Django.
+The API has its own migrations (Drizzle Kit), starting from a baseline of Django's schema, and its container applies them when it starts ([ADR 0010](adr/0010-api-owns-schema-migrations.md)). The baseline was compared with production. The integration tests build their database from it. No table is added through Django any more.
+
+**Release:** API only. The first start creates `__drizzle_migrations` and records the baseline as applied; it changes no other table.
 
 ## 6. Records only editable in Django admin
 

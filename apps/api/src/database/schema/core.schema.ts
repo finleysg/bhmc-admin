@@ -219,7 +219,7 @@ export const oauthToken = mysqlTable(
 		primaryKey({ columns: [table.id], name: "core_oauthtoken_id" }),
 		unique("access_token_hash").on(table.accessTokenHash),
 		unique("refresh_token_hash").on(table.refreshTokenHash),
-		index("core_oauthtoken_family_id").on(table.familyId),
+		index("core_oauthtoken_family_id_00754683").on(table.familyId),
 	],
 )
 
@@ -400,6 +400,6 @@ export const libraryPublication = mysqlTable(
 	},
 	(table) => [
 		primaryKey({ columns: [table.id], name: "core_librarypublication_id" }),
-		unique("core_librarypublication_file_id_key").on(table.fileId),
+		unique("file_id").on(table.fileId),
 	],
 )

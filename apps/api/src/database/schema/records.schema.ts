@@ -44,7 +44,7 @@ export const damCup = mysqlTable(
 	"damcup_damcup",
 	{
 		id: int().autoincrement().notNull(),
-		season: int().notNull().unique(),
+		season: int().notNull().unique("unique_season"),
 		goodGuys: decimal("good_guys", { precision: 3, scale: 1 }).notNull(),
 		badGuys: decimal("bad_guys", { precision: 3, scale: 1 }).notNull(),
 		site: varchar({ length: 30 }).notNull(),

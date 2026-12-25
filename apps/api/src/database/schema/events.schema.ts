@@ -185,7 +185,7 @@ export const tournament = mysqlTable(
 	{
 		id: int().autoincrement().notNull(),
 		name: varchar({ length: 120 }).notNull(),
-		format: varchar({ length: 20 }),
+		format: varchar({ length: 20 }).notNull(),
 		isNet: tinyint("is_net").notNull(),
 		ggId: varchar("gg_id", { length: 22 }).notNull(),
 		ggSpecId: varchar("gg_spec_id", { length: 22 }),

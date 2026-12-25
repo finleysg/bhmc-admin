@@ -50,6 +50,7 @@ RUN pnpm install --frozen-lockfile --prod
 
 # Copy built artifacts
 COPY --from=builder /app/apps/api/dist ./apps/api/dist
+COPY apps/api/drizzle ./apps/api/drizzle
 COPY --from=builder /app/packages/domain/dist ./packages/domain/dist
 
 WORKDIR /app/apps/api
@@ -60,4 +61,4 @@ ENV PORT=3000
 
 EXPOSE 3000
 
-CMD ["node", "dist/main.js"]
+CMD ["sh", "-c", "node dist/database/migrate.js && exec node dist/main.js"]

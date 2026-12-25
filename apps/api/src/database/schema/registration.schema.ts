@@ -55,7 +55,10 @@ export const refund = mysqlTable(
 			.notNull()
 			.references(() => payment.id),
 	},
-	(table) => [primaryKey({ columns: [table.id], name: "payments_refund_id" })],
+	(table) => [
+		primaryKey({ columns: [table.id], name: "payments_refund_id" }),
+		unique("payments_refund_refund_code_6c17c9b1_uniq").on(table.refundCode),
+	],
 )
 
 /** Money paid directly to the club for an event, outside registration (payments.DirectPayment). */

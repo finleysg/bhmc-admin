@@ -2,7 +2,7 @@
 
 ## Backend (django)
 
-The backend is a RESTful layer over the MySQL database. This project owns the schema and migrations.
+The backend is a RESTful layer over the MySQL database. The API owns the schema (ADR 0010): don't add migrations here.
 
 ### Commands
 
