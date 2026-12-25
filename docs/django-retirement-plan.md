@@ -1,0 +1,65 @@
+# Django Retirement Plan
+
+Goal: turn off `bhmc-backend`. The [admin modernization](admin-modernization-plan.md) replaced Django admin; this plan moves what still runs in Django. Each stage is released on its own and leaves the sites working.
+
+| Stage | What                                          | Depends on    | Status      |
+| ----- | --------------------------------------------- | ------------- | ----------- |
+| 1     | Sign-in and accounts                          |               | In review   |
+| 2     | Photo sizes                                   |               | Not started |
+| 3     | The public site's reads, profile, and friends | 2, for photos | Not started |
+| 4     | Take Django off the internet                  | 1, 3, 6       | Not started |
+| 5     | Schema migrations                             |               | Not started |
+| 6     | Records only editable in Django admin         |               | Not started |
+| 7     | Shut down                                     | 4, 5          | Not started |
+
+Stages 2, 5, and 6 don't depend on stage 1 and can be done alongside it.
+
+## 1. Sign-in and accounts
+
+The API validates tokens itself and serves login, logout, sign-up, activation, password reset, and password change, on Django's tables ([ADR 0009](adr/0009-api-owns-sign-in.md)). The admin site, public site, and CLI use it.
+
+**Release:** no migration and no backend release. Deploy the API first, then the public and admin sites. Before deploying:
+
+- `OAUTH_SECRET` and `WEBSITE_URL` must be set on the production API.
+- Check for passwords the API can't verify: `SELECT SUBSTRING_INDEX(password, '$', 1) AS format, COUNT(*) FROM auth_user GROUP BY format`. Anyone not on `pbkdf2_sha256` will need a password reset.
+
+Activation and reset links sent in the three days before the public site is deployed stop working. Someone who can't activate has no way to get a new link, so check for sign-ups from those days: `SELECT email, date_joined FROM auth_user WHERE is_active = 0 AND last_login IS NULL ORDER BY date_joined DESC`.
+
+**Rolling back:** redeploy the previous admin and public sites, then the API. Tokens and passwords work in both.
+
+## 2. Photo sizes
+
+The API stores uploads, but Django makes the mobile (900 px) and web (1600 px) sizes when a photo is first read. Make both at upload in the API, and backfill the existing photos.
+
+## 3. The public site's reads, profile, and friends
+
+Add public versions of the reads to the API and switch the site to them, in three releases:
+
+1. **Club content:** news, page content, documents, club documents, policies, aces, board, champions, low scores, Dam Cup, photos.
+2. **Events:** events and calendar, tee sheets, registrations, pairings.
+3. **Members:** results, points, scores, player profiles, saving a profile, friends.
+
+Player details in public responses are names only; contact details and birth dates need a signed-in member. "Top points" reads `damcup_seasonlongpoints`, which nothing fills automatically any more; read `events_tournamentpoints` instead. Three stored procedures go with this stage: `GetFriends`, `TopGrossPoints`, and `TopNetPoints`.
+
+## 4. Take Django off the internet
+
+Once no site calls it, stop serving `backend.bhmc.org` publicly. It then runs only for migrations. This closes every remaining Django endpoint at once. Check its access log for other callers first.
+
+## 5. Schema migrations
+
+Give the API its own migrations (Drizzle Kit), starting from a baseline of the live schema, applied by the release. Compare the baseline with production before trusting it. The integration tests then build their database from it. From here no table is added through Django.
+
+## 6. Records only editable in Django admin
+
+Decide for each whether it needs an admin screen, a script, or nothing: courses, holes, and tees; year-end handicaps; season long points; rounds, tournaments, pairings, and scorecards (imported from Golf Genius).
+
+## 7. Shut down
+
+- Remove the CapRover app, the `backend-v` pipeline, `NEXT_PUBLIC_DJANGO_URL` and `DJANGO_API_URL`, the hostname, and `backend/`.
+- Drop unused tables (Django's own, `historical*`, retired features) after a backup, and update the schema diagram.
+- Rename what is still called Django (`DjangoUser`, `DjangoAuthService`, `lib/django-auth.ts`).
+- Keep the `bhmc` bucket: it holds the documents and photos.
+
+## Not checked
+
+Scheduled jobs on the live server, stored procedures that differ from `backend/sql`, and whether the older `bhmc` and `bhmc-api` repositories still call Django.

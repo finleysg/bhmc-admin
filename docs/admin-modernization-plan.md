@@ -328,13 +328,7 @@ Delivered in four phases, all built to [ADR 0008](adr/0008-admin-lists-paged-rec
 
 ## Follow-on: Django Retirement
 
-Not part of this plan. Before retiring Django, verify that:
-
-- Authentication no longer depends on Django tokens or its `/auth/users/me/` endpoint.
-- The public site's reads have moved off Django. Slice 9 moved the admin's writes to NestJS, but the public site still reads documents, static documents, photos, tags, page content, policies, aces, board members, and Dam Cup results from Django, and posts contact messages there.
-- Public-site behavior, jobs, integrations, and operational scripts no longer depend on Django.
-- Schema migrations have a defined successor.
-- Rare troubleshooting needs (imported tournament data, courses, tees, scorecards) have a supported inspection path.
+Under way as its own project: see the [Django Retirement Plan](django-retirement-plan.md).
 
 ## Remaining Inputs
 

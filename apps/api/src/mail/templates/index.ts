@@ -1,3 +1,4 @@
+export * from "./account-link-email"
 export * from "./admin-registration-notification-email"
 export * from "./contact-message-email"
 export * from "./has-notes-notification-email"

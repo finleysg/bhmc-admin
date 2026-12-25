@@ -58,13 +58,15 @@ export interface TestApp {
 }
 
 /**
- * Boots the real AppModule against the test database. Only the Django token
+ * Boots the real AppModule against the test database. Only the token
  * check, mail, Stripe, and the S3 storage (library and media) are replaced.
  */
 export async function createTestApp(
 	options: {
 		/** Extra providers to replace, e.g. [[ALERT_SOURCES, [fakeSource]]]. */
 		overrides?: [token: unknown, value: unknown][]
+		/** Check sign-in tokens against the database, for tests of sign-in itself. */
+		realTokens?: boolean
 	} = {},
 ): Promise<TestApp> {
 	const users = new Map<string, DjangoUser>()
@@ -85,8 +87,16 @@ export async function createTestApp(
 	media.url.mockImplementation((key: string) => `https://media.test/${key}`)
 
 	const builder = Test.createTestingModule({ imports: [AppModule] })
-		.overrideProvider(DjangoAuthService)
-		.useValue({
+		.overrideProvider(MailService)
+		.useValue(mail)
+		.overrideProvider(StripeService)
+		.useValue(stripe)
+		.overrideProvider(LibraryStorageService)
+		.useValue(storage)
+		.overrideProvider(MediaStorageService)
+		.useValue(media)
+	if (!options.realTokens) {
+		builder.overrideProvider(DjangoAuthService).useValue({
 			validateToken: (token: string) => Promise.resolve(users.get(token) ?? null),
 			// The registering user an admin registration emails.
 			findById: async (id: number) => {
@@ -96,14 +106,7 @@ export async function createTestApp(
 					: null
 			},
 		})
-		.overrideProvider(MailService)
-		.useValue(mail)
-		.overrideProvider(StripeService)
-		.useValue(stripe)
-		.overrideProvider(LibraryStorageService)
-		.useValue(storage)
-		.overrideProvider(MediaStorageService)
-		.useValue(media)
+	}
 	for (const [token, value] of options.overrides ?? []) {
 		builder.overrideProvider(token).useValue(value)
 	}

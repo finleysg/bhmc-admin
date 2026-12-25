@@ -8,7 +8,7 @@ export class CliError extends Error {
 	}
 }
 
-/** The error message from an API or Django error response body. */
+/** The error message from an API error response body. */
 export async function responseMessage(res: Response): Promise<string> {
 	const body = (await res.json().catch(() => null)) as {
 		message?: string | string[]

@@ -7,16 +7,14 @@ export async function POST(request: NextRequest) {
 			return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 		}
 
-		const djangoUrl = process.env.DJANGO_API_URL
-		if (!djangoUrl) {
+		const apiUrl = process.env.API_URL
+		if (!apiUrl) {
 			return NextResponse.json({ error: "API URL not configured" }, { status: 500 })
 		}
 
 		const body: unknown = await request.json()
 
-		// Djoser's set_password endpoint is under /auth, not /api
-		const baseUrl = djangoUrl.replace(/\/api$/, "")
-		const response = await fetch(`${baseUrl}/auth/users/set_password/`, {
+		const response = await fetch(`${apiUrl}/auth/users/set_password`, {
 			method: "POST",
 			headers: {
 				Authorization: `Token ${token}`,

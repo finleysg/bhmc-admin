@@ -1,7 +1,7 @@
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises"
 import { dirname } from "node:path"
 
-/** A stored login: the operator's Django token, per API URL. */
+/** A stored login: the operator's token, per API URL. */
 export interface Credential {
 	token: string
 	email: string

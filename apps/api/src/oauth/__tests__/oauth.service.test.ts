@@ -2,6 +2,8 @@ import { pbkdf2Sync } from "crypto"
 
 import type { DjangoUser } from "@repo/domain/types"
 
+import type { AuthUserRepository } from "../../auth/auth-user.repository"
+import { SignInAttempts } from "../../auth/sign-in-attempts"
 import { pkceChallenge } from "../crypto"
 import type {
 	NewToken,
@@ -26,7 +28,7 @@ function djangoHash(password: string): string {
 const dbNow = (offsetMs = 0) =>
 	new Date(Date.now() + offsetMs).toISOString().slice(0, 19).replace("T", " ")
 
-/** An in-memory OAuthRepository with one admin user (id 1). */
+/** An in-memory OAuthRepository and AuthUserRepository with one admin user (id 1). */
 function fakeRepository() {
 	const clients: OAuthClientRow[] = []
 	const codes: OAuthCodeRow[] = []
@@ -123,7 +125,13 @@ function fakeRepository() {
 			),
 		findUser: (id: number) => Promise.resolve(users.get(id)?.user ?? null),
 	}
-	return { repo: repo as unknown as OAuthRepository, tokens, users, addUser }
+	return {
+		repo: repo as unknown as OAuthRepository,
+		userRepo: repo as unknown as AuthUserRepository,
+		tokens,
+		users,
+		addUser,
+	}
 }
 
 async function connect(service: OAuthService, email = "u1@example.com") {
@@ -148,7 +156,7 @@ describe("OAuthService", () => {
 
 	beforeEach(() => {
 		fake = fakeRepository()
-		service = new OAuthService(fake.repo)
+		service = new OAuthService(fake.repo, fake.userRepo, new SignInAttempts())
 	})
 
 	it("refuses to register a client whose redirect URI isn't allowed", async () => {
