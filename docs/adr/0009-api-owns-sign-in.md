@@ -8,9 +8,11 @@ The API now does all of it (`AccountsService`, `src/auth`), on Django's existing
 
 - **Same users and passwords.** Passwords stay in `auth_user.password` in Django's `pbkdf2_sha256` format, so nobody resets theirs. A hash with fewer iterations than Django 5.2's default is replaced at the next sign-in, as Django did. Another hash format never matches; that user has to reset their password.
 - **Same tokens.** The `access_token` cookie still holds the user's row in `authtoken_token`. Signed-in browsers stay signed in, and Django accepts tokens the API issues, which the public site needs until its reads leave Django. As before, a user has one token: signing out signs out every device.
+- **A new password signs out every other device.** Django left them signed in. After a reset the user signs in again; after a change, the browser that made it gets a new token.
 - **Same paths and bodies** as Django's `/auth/…`, so the sites changed only which server their `/api/auth` routes call, and moving back means redeploying them.
 - **Emailed links** (activation, password reset) carry an HMAC keyed with `OAUTH_SECRET` over the user, password hash, and last sign-in. Nothing is stored. They last three days, and end when the user signs in or changes the password. A link works only for its own purpose.
-- **Guessing is limited**: five failed sign-ins per email in 15 minutes, counted together with the MCP sign-in page (ADR 0006). Django had no limit.
+- **Guessing is limited**: five failed sign-ins per email and visitor IP in 15 minutes, counted together with the MCP sign-in page (ADR 0006). Counting by email alone would let anyone keep a member from signing in. Django had no limit.
+- **Sign-up and password reset requests are limited** to five an hour each per IP, like the contact form, because they send email. The sites' `/api/auth` routes forward the visitor's IP for both limits.
 
 ## Considered
 

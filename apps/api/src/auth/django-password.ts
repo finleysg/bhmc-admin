@@ -23,6 +23,9 @@ export async function verifyDjangoPassword(password: string, encoded: string): P
 	return safeEqual(actual.toString("base64"), hash)
 }
 
+/** Matches no password, and takes as long to check as a real hash. */
+export const UNMATCHABLE_HASH = `pbkdf2_sha256$${ITERATIONS}$none$${Buffer.alloc(32).toString("base64")}`
+
 /** Hashes a password in Django's default format, so Django can still check it. */
 export async function hashDjangoPassword(password: string): Promise<string> {
 	const salt = randomBytes(16).toString("hex")

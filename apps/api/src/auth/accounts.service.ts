@@ -1,13 +1,14 @@
 import { eq } from "drizzle-orm"
 import { z } from "zod"
 
-import { HttpException, Inject, Injectable, Logger } from "@nestjs/common"
+import { Inject, Injectable, Logger } from "@nestjs/common"
 import type { DjangoUser } from "@repo/domain/types"
 
 import { type AuthUserRow, DrizzleService, player, toDbString } from "../database"
 import { isDuplicateEntryError } from "../database/database-exception.filter"
 import { MailService } from "../mail/mail.service"
 
+import { AccountError } from "./account-error"
 import {
 	accountLinkToken,
 	type AccountLinkPurpose,
@@ -16,19 +17,18 @@ import {
 	isValidAccountLinkToken,
 } from "./account-link"
 import { AuthUserRepository } from "./auth-user.repository"
-import { hashDjangoPassword, isOutdatedHash, verifyDjangoPassword } from "./django-password"
+import {
+	hashDjangoPassword,
+	isOutdatedHash,
+	UNMATCHABLE_HASH,
+	verifyDjangoPassword,
+} from "./django-password"
 import { SignInAttempts } from "./sign-in-attempts"
-
-/** Messages by field, the shape Django answered with and the sign-in pages read. */
-export class AccountError extends HttpException {
-	constructor(errors: Record<string, string[]>, status = 400) {
-		super(errors, status)
-	}
-}
 
 // Passwords are trimmed everywhere, as Django did, so a pasted trailing space never matters.
 const newPassword = z.string().trim().min(8, "Use at least 8 characters.").max(128)
-const loginSchema = z.object({ email: z.string().trim(), password: z.string().trim() })
+// 254 is the longest email auth_user can hold.
+const loginSchema = z.object({ email: z.string().trim().max(254), password: z.string().trim() })
 const registerSchema = z.object({
 	email: z.string().trim().max(150).pipe(z.email("Enter a valid email address.")),
 	first_name: z.string().trim().min(1).max(30),
@@ -58,19 +58,21 @@ export class AccountsService {
 	) {}
 
 	/** Checks the email and password and returns the user's token. */
-	async login(body: unknown): Promise<string> {
+	async login(body: unknown, ip: string | undefined): Promise<string> {
 		const { email, password } = parse(loginSchema, body)
-		if (!this.attempts.reserve(email)) {
+		if (!this.attempts.reserve(email, ip)) {
 			throw new AccountError(
 				{ non_field_errors: ["Too many failed sign-ins. Try again in 15 minutes."] },
 				429,
 			)
 		}
 		const user = await this.findByEmail(email)
-		if (!user?.isActive || !(await verifyDjangoPassword(password, user.password))) {
+		// Checked even with no user, so the response time doesn't tell whether the email has an account.
+		const matches = await verifyDjangoPassword(password, user?.password ?? UNMATCHABLE_HASH)
+		if (!user?.isActive || !matches) {
 			throw new AccountError({ non_field_errors: ["Unable to log in with provided credentials."] })
 		}
-		this.attempts.clear(email)
+		this.attempts.clear(email, ip)
 
 		await this.users.update(user.id, {
 			lastLogin: toDbString(new Date()),
@@ -147,20 +149,24 @@ export class AccountsService {
 			.catch((error: unknown) => this.logger.error("Password reset email failed", error))
 	}
 
-	async resetPassword(body: unknown): Promise<void> {
+	async resetPassword(body: unknown, ip: string | undefined): Promise<void> {
 		const input = parse(resetSchema, body)
 		const user = await this.userOfLink("reset-password", input.uid, input.token)
 		await this.users.update(user.id, { password: await hashDjangoPassword(input.new_password) })
-		this.attempts.clear(user.email)
+		await this.users.deleteUserToken(user.id)
+		this.attempts.clear(user.email, ip)
 	}
 
-	async changePassword(current: DjangoUser, body: unknown): Promise<void> {
+	/** Returns a new token for the caller: the old one, and every other device, is signed out. */
+	async changePassword(current: DjangoUser, body: unknown): Promise<string> {
 		const input = parse(changeSchema, body)
 		const user = await this.users.findById(current.id)
 		if (!user || !(await verifyDjangoPassword(input.current_password, user.password))) {
 			throw new AccountError({ current_password: ["Invalid password."] })
 		}
 		await this.users.update(user.id, { password: await hashDjangoPassword(input.new_password) })
+		await this.users.deleteUserToken(user.id)
+		return this.users.getOrCreateToken(user.id)
 	}
 
 	/** The one user with this email; none if several share it, since we can't tell which is meant. */

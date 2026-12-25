@@ -21,6 +21,7 @@ The API validates tokens itself and serves login, logout, sign-up, activation, p
 **Release:** no migration and no backend release. Deploy the API first, then the public and admin sites. Before deploying:
 
 - `OAUTH_SECRET` and `WEBSITE_URL` must be set on the production API.
+- `API_URL` on the production public and admin sites must be the API's internal CapRover address (`http://srv-captain--…`), not its public hostname. Through the public hostname the API would see the site's IP instead of the visitor's, and everyone would share one limit of five sign-ups an hour.
 - Check for passwords the API can't verify: `SELECT SUBSTRING_INDEX(password, '$', 1) AS format, COUNT(*) FROM auth_user GROUP BY format`. Anyone not on `pbkdf2_sha256` will need a password reset.
 
 Activation and reset links sent in the three days before the public site is deployed stop working. Someone who can't activate has no way to get a new link, so check for sign-ups from those days: `SELECT email, date_joined FROM auth_user WHERE is_active = 0 AND last_login IS NULL ORDER BY date_joined DESC`.

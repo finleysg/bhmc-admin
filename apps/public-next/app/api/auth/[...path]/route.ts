@@ -46,6 +46,12 @@ async function proxyToApi(request: NextRequest): Promise<NextResponse> {
 		headers["Content-Type"] = contentType
 	}
 
+	// The API's sign-in and sign-up limits need the visitor's IP rather than this server's.
+	const forwardedFor = request.headers.get("x-forwarded-for")
+	if (forwardedFor) {
+		headers["X-Forwarded-For"] = forwardedFor
+	}
+
 	let body: string | undefined
 	if (request.method === "POST") {
 		body = await request.text()

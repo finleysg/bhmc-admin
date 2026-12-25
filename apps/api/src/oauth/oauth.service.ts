@@ -6,7 +6,7 @@ import { hasAdminRole } from "@repo/domain/functions"
 import type { DjangoUser } from "@repo/domain/types"
 
 import { AuthUserRepository } from "../auth/auth-user.repository"
-import { verifyDjangoPassword } from "../auth/django-password"
+import { UNMATCHABLE_HASH, verifyDjangoPassword } from "../auth/django-password"
 import { SignInAttempts } from "../auth/sign-in-attempts"
 
 import { pkceChallenge, randomToken, safeEqual, sha256, sign, verifySigned } from "./crypto"
@@ -227,21 +227,30 @@ export class OAuthService {
 	 * Signs the operator in with their club email and password and returns the redirect
 	 * carrying a single-use authorization code. Only admins (any role) may connect agents.
 	 */
-	async signIn(request: AuthorizationRequest, email: unknown, password: unknown): Promise<string> {
+	async signIn(
+		request: AuthorizationRequest,
+		email: unknown,
+		password: unknown,
+		ip: string | undefined,
+	): Promise<string> {
 		if (typeof email !== "string" || typeof password !== "string" || !email || !password) {
 			throw new SignInError("Enter your email and password.")
 		}
+		// The longest email auth_user can hold; anything longer isn't worth counting.
+		if (email.length > 254) throw new SignInError("That email and password don't match.")
 		// Counted before the first await, so parallel attempts can't all pass the check.
-		if (!this.attempts.reserve(email)) {
+		if (!this.attempts.reserve(email, ip)) {
 			throw new SignInError("Too many failed sign-ins. Try again in 15 minutes.")
 		}
 
 		const logins = await this.users.findLoginsByEmail(email.trim())
 		const login = logins.length === 1 ? logins[0] : undefined
-		if (!login || !(await verifyDjangoPassword(password, login.password))) {
+		// Checked even with no user, so the response time doesn't tell whether the email has an account.
+		const matches = await verifyDjangoPassword(password, login?.password ?? UNMATCHABLE_HASH)
+		if (!login || !matches) {
 			throw new SignInError("That email and password don't match.")
 		}
-		this.attempts.clear(email)
+		this.attempts.clear(email, ip)
 
 		const user = await this.users.findUser(login.id)
 		if (!canUseAgents(user)) {

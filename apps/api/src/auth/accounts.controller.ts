@@ -1,9 +1,21 @@
 import type { CookieOptions, Request, Response } from "express"
 
-import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res } from "@nestjs/common"
+import {
+	Body,
+	Controller,
+	Get,
+	HttpCode,
+	Inject,
+	Ip,
+	Post,
+	Req,
+	Res,
+	UseGuards,
+} from "@nestjs/common"
 import type { DjangoUserResponse } from "@repo/domain/types"
 
 import type { AuthenticatedRequest } from "."
+import { AccountThrottlerGuard } from "./account-throttler.guard"
 import { AccountsService } from "./accounts.service"
 import { Public } from "./decorators/public.decorator"
 import { requestToken } from "./request-token"
@@ -23,6 +35,10 @@ function cookieOptions(): CookieOptions {
 	}
 }
 
+function setTokenCookie(res: Response, token: string): void {
+	res.cookie(COOKIE, token, { ...cookieOptions(), maxAge: COOKIE_MAX_AGE_MS })
+}
+
 /** Sign-in and accounts, at the paths and with the bodies Django (Djoser) used. */
 @Controller("auth")
 export class AccountsController {
@@ -32,9 +48,12 @@ export class AccountsController {
 	@Post("token/login")
 	@Public()
 	@HttpCode(200)
-	async login(@Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<void> {
-		const token = await this.accounts.login(body)
-		res.cookie(COOKIE, token, { ...cookieOptions(), maxAge: COOKIE_MAX_AGE_MS })
+	async login(
+		@Body() body: unknown,
+		@Ip() ip: string | undefined,
+		@Res({ passthrough: true }) res: Response,
+	): Promise<void> {
+		setTokenCookie(res, await this.accounts.login(body, ip))
 	}
 
 	/** Public, so a browser holding a dead token still gets its cookie cleared. */
@@ -66,6 +85,7 @@ export class AccountsController {
 
 	@Post("users")
 	@Public()
+	@UseGuards(AccountThrottlerGuard)
 	register(@Body() body: unknown): Promise<void> {
 		return this.accounts.register(body)
 	}
@@ -79,6 +99,7 @@ export class AccountsController {
 
 	@Post("users/reset_password")
 	@Public()
+	@UseGuards(AccountThrottlerGuard)
 	@HttpCode(204)
 	requestPasswordReset(@Body() body: unknown): Promise<void> {
 		return this.accounts.requestPasswordReset(body)
@@ -87,13 +108,17 @@ export class AccountsController {
 	@Post("users/reset_password_confirm")
 	@Public()
 	@HttpCode(204)
-	resetPassword(@Body() body: unknown): Promise<void> {
-		return this.accounts.resetPassword(body)
+	resetPassword(@Body() body: unknown, @Ip() ip: string | undefined): Promise<void> {
+		return this.accounts.resetPassword(body, ip)
 	}
 
 	@Post("users/set_password")
 	@HttpCode(204)
-	changePassword(@Req() req: AuthenticatedRequest, @Body() body: unknown): Promise<void> {
-		return this.accounts.changePassword(req.user, body)
+	async changePassword(
+		@Req() req: AuthenticatedRequest,
+		@Body() body: unknown,
+		@Res({ passthrough: true }) res: Response,
+	): Promise<void> {
+		setTokenCookie(res, await this.accounts.changePassword(req.user, body))
 	}
 }

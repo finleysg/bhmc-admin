@@ -34,7 +34,12 @@ export async function POST(request: NextRequest) {
 			return NextResponse.json(errorBody, { status: response.status })
 		}
 
-		return new NextResponse(null, { status: 204 })
+		// The old token stops working, so pass on the cookie holding the new one.
+		const res = new NextResponse(null, { status: 204 })
+		for (const c of response.headers.getSetCookie()) {
+			res.headers.append("Set-Cookie", c)
+		}
+		return res
 	} catch (error) {
 		console.error("Error changing password:", error)
 		return NextResponse.json({ error: "Internal server error" }, { status: 500 })

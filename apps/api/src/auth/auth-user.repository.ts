@@ -127,4 +127,9 @@ export class AuthUserRepository {
 	async deleteToken(key: string): Promise<void> {
 		await this.drizzle.db.delete(authtoken).where(eq(authtoken.key, key))
 	}
+
+	/** Signs the user out on every device. */
+	async deleteUserToken(userId: number): Promise<void> {
+		await this.drizzle.db.delete(authtoken).where(eq(authtoken.userId, userId))
+	}
 }

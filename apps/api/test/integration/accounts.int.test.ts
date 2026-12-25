@@ -1,4 +1,6 @@
+import { ThrottlerStorage, ThrottlerStorageService } from "@nestjs/throttler"
 import { eq } from "drizzle-orm"
+import type { Application } from "express"
 import request from "supertest"
 import type { App } from "supertest/types"
 
@@ -21,19 +23,33 @@ const signUp = {
 describe("sign-in and accounts", () => {
 	let t: TestApp
 	let server: ReturnType<typeof request>
+	// The per-IP request counts, fresh for each test.
+	let throttled = new ThrottlerStorageService()
+	const throttlerStorage = {
+		increment: (...args: Parameters<ThrottlerStorageService["increment"]>) =>
+			throttled.increment(...args),
+	}
 
 	beforeAll(async () => {
-		t = await createTestApp({ realTokens: true })
+		t = await createTestApp({
+			realTokens: true,
+			overrides: [[ThrottlerStorage, throttlerStorage]],
+		})
+		// As in main.ts, so a test can choose the visitor's IP.
+		;(t.app.getHttpAdapter().getInstance() as Application).set("trust proxy", 1)
 		server = request(t.app.getHttpServer() as App)
 	})
 
 	beforeEach(async () => {
 		await resetDb()
+		throttled.onApplicationShutdown()
+		throttled = new ThrottlerStorageService()
 		t.mail.sendAccountActivation.mockReset().mockResolvedValue(undefined)
 		t.mail.sendPasswordReset.mockReset().mockResolvedValue(undefined)
 	})
 
 	afterAll(async () => {
+		throttled.onApplicationShutdown()
 		await t.close()
 		await closeTestDb()
 	})
@@ -107,11 +123,17 @@ describe("sign-in and accounts", () => {
 			}
 		})
 
-		it("stops guessing after five failures", async () => {
-			await createUser()
-			const user = { email: "guessed@example.com" }
-			for (let i = 0; i < 5; i++) expect((await login(user.email, "wrong")).status).toBe(400)
-			expect((await login(user.email)).status).toBe(429)
+		it("stops guessing after five failures, without locking the member out elsewhere", async () => {
+			const user = await createUser({ password: PASSWORD })
+			const from = (ip: string, password?: string) =>
+				login(user.email, password).set("X-Forwarded-For", ip)
+			for (let i = 0; i < 5; i++) expect((await from("192.0.2.1", "wrong")).status).toBe(400)
+			expect((await from("192.0.2.1")).status).toBe(429)
+			expect((await from("192.0.2.2")).status).toBe(200)
+		})
+
+		it("refuses an email too long to be anyone's", async () => {
+			expect((await login(`${"a".repeat(250)}@example.com`)).body).toHaveProperty("email")
 		})
 
 		it("ends access when the user is deactivated", async () => {
@@ -189,9 +211,23 @@ describe("sign-in and accounts", () => {
 		})
 	})
 
+	it("limits sign-ups and password reset requests per IP", async () => {
+		for (const path of ["/auth/users/", "/auth/users/reset_password/"]) {
+			const post = (ip: string) => server.post(path).set("X-Forwarded-For", ip).send({})
+			for (let i = 0; i < 5; i++) expect((await post("192.0.2.1")).status).toBe(400)
+			const refused = await post("192.0.2.1")
+			expect(refused.status).toBe(429)
+			expect(refused.body).toEqual({
+				non_field_errors: ["Too many tries. Try again in an hour."],
+			})
+			expect((await post("192.0.2.2")).status).toBe(400)
+		}
+	})
+
 	describe("passwords", () => {
 		it("resets a password with the emailed link, once", async () => {
 			const user = await createUser({ password: PASSWORD })
+			const oldToken = tokenOf(await login(user.email))
 			await server.post("/auth/users/reset_password/").send({ email: user.email })
 			const link = emailedLink(t.mail.sendPasswordReset)
 			const confirm = () =>
@@ -201,6 +237,7 @@ describe("sign-in and accounts", () => {
 
 			expect((await server.post("/auth/users/activation/").send(link)).status).toBe(400)
 			expect((await confirm()).status).toBe(204)
+			expect((await me(oldToken)).status).toBe(401)
 			expect((await login(user.email)).status).toBe(400)
 			expect((await login(user.email, "back-nine-2027")).status).toBe(200)
 			expect((await confirm()).body).toEqual({ token: ["This link is invalid or has expired."] })
@@ -226,8 +263,11 @@ describe("sign-in and accounts", () => {
 					.send({ current_password, new_password: "back-nine-2027" })
 
 			expect((await change("wrong")).body).toEqual({ current_password: ["Invalid password."] })
-			expect((await change(PASSWORD)).status).toBe(204)
 			expect((await me(token)).status).toBe(200)
+			const changed = await change(PASSWORD)
+			expect(changed.status).toBe(204)
+			expect((await me(token)).status).toBe(401)
+			expect((await me(tokenOf(changed))).status).toBe(200)
 			expect((await login(user.email, "back-nine-2027")).status).toBe(200)
 			expect((await server.post("/auth/users/set_password/").send({})).status).toBe(401)
 		})

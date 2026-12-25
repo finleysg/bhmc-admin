@@ -146,7 +146,7 @@ async function connect(service: OAuthService, email = "u1@example.com") {
 	})
 	if ("redirect" in result) throw new Error(result.redirect)
 	const request = service.readSignedRequest(result.signed)
-	const redirect = new URL(await service.signIn(request, email, "pw"))
+	const redirect = new URL(await service.signIn(request, email, "pw", "192.0.2.1"))
 	return { client_id, code: redirect.searchParams.get("code")!, redirect }
 }
 
@@ -280,11 +280,13 @@ describe("OAuthService", () => {
 		})
 		if ("redirect" in result) throw new Error(result.redirect)
 		for (let i = 0; i < 5; i++) {
-			await expect(service.signIn(result.request, "u1@example.com", "nope")).rejects.toThrow(
-				"don't match",
-			)
+			await expect(
+				service.signIn(result.request, "u1@example.com", "nope", "192.0.2.1"),
+			).rejects.toThrow("don't match")
 		}
-		await expect(service.signIn(result.request, "u1@example.com", "pw")).rejects.toThrow("Too many")
+		await expect(
+			service.signIn(result.request, "u1@example.com", "pw", "192.0.2.1"),
+		).rejects.toThrow("Too many")
 	})
 
 	it("counts concurrent sign-ins toward the limit before checking any password", async () => {
@@ -298,7 +300,9 @@ describe("OAuthService", () => {
 		})
 		if ("redirect" in result) throw new Error(result.redirect)
 		const outcomes = await Promise.allSettled(
-			Array.from({ length: 20 }, () => service.signIn(result.request, "u1@example.com", "nope")),
+			Array.from({ length: 20 }, () =>
+				service.signIn(result.request, "u1@example.com", "nope", "192.0.2.1"),
+			),
 		)
 		const messages = outcomes.map((o) => (o.status === "rejected" ? String(o.reason) : "signed in"))
 		expect(messages.filter((m) => m.includes("don't match"))).toHaveLength(5)
