@@ -1,4 +1,4 @@
-import { decimal, int, mysqlTable, primaryKey, unique } from "drizzle-orm/mysql-core"
+import { decimal, int, mysqlTable, primaryKey, tinyint, unique } from "drizzle-orm/mysql-core"
 
 import { course, hole, tee } from "./courses.schema"
 import { event } from "./events.schema"
@@ -8,7 +8,7 @@ export const eventScorecard = mysqlTable(
 	"scores_eventscorecard",
 	{
 		id: int().autoincrement().notNull(),
-		handicapIndex: decimal("handicap_index", { precision: 3, scale: 1 }),
+		handicapIndex: decimal("handicap_index", { precision: 4, scale: 2 }),
 		courseHandicap: int("course_handicap").notNull(),
 		courseId: int("course_id").references(() => course.id),
 		eventId: int("event_id")
@@ -30,7 +30,7 @@ export const eventScore = mysqlTable(
 	{
 		id: int().autoincrement().notNull(),
 		score: int("score").notNull(),
-		isNet: int("is_net").notNull().default(0),
+		isNet: tinyint("is_net").notNull(),
 		holeId: int("hole_id")
 			.notNull()
 			.references(() => hole.id),
@@ -38,8 +38,5 @@ export const eventScore = mysqlTable(
 			.notNull()
 			.references(() => eventScorecard.id),
 	},
-	(table) => [
-		primaryKey({ columns: [table.id], name: "scores_eventscore_id" }),
-		unique("unique_event_score").on(table.scorecardId, table.holeId, table.isNet),
-	],
+	(table) => [primaryKey({ columns: [table.id], name: "scores_eventscore_id" })],
 )

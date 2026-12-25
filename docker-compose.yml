@@ -52,6 +52,7 @@ services:
       dockerfile: apps/api/Dockerfile.dev
     volumes:
       - ./apps/api/src:/app/apps/api/src
+      - ./apps/api/drizzle:/app/apps/api/drizzle
     ports:
       - "3333:3333"
       - "9229:9229"

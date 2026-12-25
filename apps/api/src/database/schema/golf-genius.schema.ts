@@ -6,6 +6,7 @@ import {
 	mysqlTable,
 	primaryKey,
 	tinyint,
+	unique,
 	varchar,
 } from "drizzle-orm/mysql-core"
 
@@ -28,5 +29,8 @@ export const integrationLog = mysqlTable(
 		progress: json(),
 		finishedAt: datetime("finished_at", { mode: "date", fsp: 6 }),
 	},
-	(table) => [primaryKey({ columns: [table.id], name: "core_golfgeniusintegrationlog_id" })],
+	(table) => [
+		primaryKey({ columns: [table.id], name: "core_golfgeniusintegrationlog_id" }),
+		unique("run_id").on(table.runId),
+	],
 )

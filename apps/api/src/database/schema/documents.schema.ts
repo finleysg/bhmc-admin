@@ -37,7 +37,7 @@ export const clubDocumentCode = mysqlTable(
 	"documents_clubdocumentcode",
 	{
 		id: int().autoincrement().notNull(),
-		code: varchar({ length: 6 }).notNull().unique(),
+		code: varchar({ length: 6 }).notNull().unique("code"),
 		displayName: varchar("display_name", { length: 100 }).notNull(),
 		location: varchar({ length: 50 }).notNull(),
 	},
@@ -49,7 +49,7 @@ export const staticDocument = mysqlTable(
 	"documents_staticdocument",
 	{
 		id: int().autoincrement().notNull(),
-		code: varchar({ length: 6 }).notNull().unique(),
+		code: varchar({ length: 6 }).notNull().unique("code"),
 		documentId: int("document_id")
 			.notNull()
 			.references(() => document.id),
