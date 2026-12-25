@@ -1,4 +1,12 @@
-import { datetime, int, longtext, mysqlTable, primaryKey, varchar } from "drizzle-orm/mysql-core"
+import {
+	datetime,
+	int,
+	longtext,
+	mysqlTable,
+	primaryKey,
+	unique,
+	varchar,
+} from "drizzle-orm/mysql-core"
 
 import { event } from "./events.schema"
 
@@ -40,7 +48,13 @@ export const announcementDocuments = mysqlTable(
 			.notNull()
 			.references(() => document.id),
 	},
-	(table) => [primaryKey({ columns: [table.id], name: "messaging_announcement_documents_id" })],
+	(table) => [
+		primaryKey({ columns: [table.id], name: "messaging_announcement_documents_id" }),
+		unique("messaging_announcement_d_announcement_id_document_4bf0f623_uniq").on(
+			table.announcementId,
+			table.documentId,
+		),
+	],
 )
 
 export const document = mysqlTable(

@@ -38,8 +38,5 @@ export const eventScore = mysqlTable(
 			.notNull()
 			.references(() => eventScorecard.id),
 	},
-	(table) => [
-		primaryKey({ columns: [table.id], name: "scores_eventscore_id" }),
-		unique("unique_event_score").on(table.scorecardId, table.holeId, table.isNet),
-	],
+	(table) => [primaryKey({ columns: [table.id], name: "scores_eventscore_id" })],
 )

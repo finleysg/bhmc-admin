@@ -1,7 +1,7 @@
 {
 	"version": "5",
 	"dialect": "mysql",
-	"id": "935a9329-7b29-4372-8dde-6e314cf2044e",
+	"id": "06b9d327-a302-4aa7-9729-76ab9d7741d4",
 	"prevId": "00000000-0000-0000-0000-000000000000",
 	"tables": {
 		"messaging_announcement": {
@@ -130,7 +130,12 @@
 					"columns": ["id"]
 				}
 			},
-			"uniqueConstraints": {},
+			"uniqueConstraints": {
+				"messaging_announcement_d_announcement_id_document_4bf0f623_uniq": {
+					"name": "messaging_announcement_d_announcement_id_document_4bf0f623_uniq",
+					"columns": ["announcement_id", "document_id"]
+				}
+			},
 			"checkConstraint": {}
 		},
 		"messaging_contactmessage": {
@@ -1554,8 +1559,8 @@
 				}
 			},
 			"uniqueConstraints": {
-				"core_librarypublication_file_id_key": {
-					"name": "core_librarypublication_file_id_key",
+				"file_id": {
+					"name": "file_id",
 					"columns": ["file_id"]
 				}
 			},
@@ -1932,8 +1937,8 @@
 				}
 			},
 			"indexes": {
-				"core_oauthtoken_family_id": {
-					"name": "core_oauthtoken_family_id",
+				"core_oauthtoken_family_id_00754683": {
+					"name": "core_oauthtoken_family_id_00754683",
 					"columns": ["family_id"],
 					"isUnique": false
 				}
@@ -2357,8 +2362,8 @@
 				}
 			},
 			"uniqueConstraints": {
-				"documents_clubdocumentcode_code_unique": {
-					"name": "documents_clubdocumentcode_code_unique",
+				"code": {
+					"name": "code",
 					"columns": ["code"]
 				}
 			},
@@ -2582,8 +2587,8 @@
 				}
 			},
 			"uniqueConstraints": {
-				"documents_staticdocument_code_unique": {
-					"name": "documents_staticdocument_code_unique",
+				"code": {
+					"name": "code",
 					"columns": ["code"]
 				}
 			},
@@ -3875,7 +3880,12 @@
 					"columns": ["id"]
 				}
 			},
-			"uniqueConstraints": {},
+			"uniqueConstraints": {
+				"run_id": {
+					"name": "run_id",
+					"columns": ["run_id"]
+				}
+			},
 			"checkConstraint": {}
 		},
 		"core_ace": {
@@ -4039,8 +4049,8 @@
 				}
 			},
 			"uniqueConstraints": {
-				"damcup_damcup_season_unique": {
-					"name": "damcup_damcup_season_unique",
+				"unique_season": {
+					"name": "unique_season",
 					"columns": ["season"]
 				}
 			},
@@ -4612,7 +4622,12 @@
 					"columns": ["id"]
 				}
 			},
-			"uniqueConstraints": {},
+			"uniqueConstraints": {
+				"payments_refund_refund_code_6c17c9b1_uniq": {
+					"name": "payments_refund_refund_code_6c17c9b1_uniq",
+					"columns": ["refund_code"]
+				}
+			},
 			"checkConstraint": {}
 		},
 		"register_registration": {
@@ -5107,12 +5122,7 @@
 					"columns": ["id"]
 				}
 			},
-			"uniqueConstraints": {
-				"unique_event_score": {
-					"name": "unique_event_score",
-					"columns": ["scorecard_id", "hole_id", "is_net"]
-				}
-			},
+			"uniqueConstraints": {},
 			"checkConstraint": {}
 		},
 		"scores_eventscorecard": {
