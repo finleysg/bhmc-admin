@@ -20,7 +20,6 @@ describe("event player commands", () => {
 		dir = await mkdtemp(join(tmpdir(), "bhmc-cli-"))
 		const config: CliConfig = {
 			apiUrl: "http://api.test",
-			djangoUrl: "http://django.test",
 			credentialsPath: join(dir, "credentials.json"),
 		}
 		const credentials = new CredentialStore(config.credentialsPath)

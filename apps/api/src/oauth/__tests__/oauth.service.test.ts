@@ -2,6 +2,8 @@ import { pbkdf2Sync } from "crypto"
 
 import type { DjangoUser } from "@repo/domain/types"
 
+import type { AuthUserRepository } from "../../auth/auth-user.repository"
+import { SignInAttempts } from "../../auth/sign-in-attempts"
 import { pkceChallenge } from "../crypto"
 import type {
 	NewToken,
@@ -26,7 +28,7 @@ function djangoHash(password: string): string {
 const dbNow = (offsetMs = 0) =>
 	new Date(Date.now() + offsetMs).toISOString().slice(0, 19).replace("T", " ")
 
-/** An in-memory OAuthRepository with one admin user (id 1). */
+/** An in-memory OAuthRepository and AuthUserRepository with one admin user (id 1). */
 function fakeRepository() {
 	const clients: OAuthClientRow[] = []
 	const codes: OAuthCodeRow[] = []
@@ -123,7 +125,13 @@ function fakeRepository() {
 			),
 		findUser: (id: number) => Promise.resolve(users.get(id)?.user ?? null),
 	}
-	return { repo: repo as unknown as OAuthRepository, tokens, users, addUser }
+	return {
+		repo: repo as unknown as OAuthRepository,
+		userRepo: repo as unknown as AuthUserRepository,
+		tokens,
+		users,
+		addUser,
+	}
 }
 
 async function connect(service: OAuthService, email = "u1@example.com") {
@@ -138,7 +146,7 @@ async function connect(service: OAuthService, email = "u1@example.com") {
 	})
 	if ("redirect" in result) throw new Error(result.redirect)
 	const request = service.readSignedRequest(result.signed)
-	const redirect = new URL(await service.signIn(request, email, "pw"))
+	const redirect = new URL(await service.signIn(request, email, "pw", "192.0.2.1"))
 	return { client_id, code: redirect.searchParams.get("code")!, redirect }
 }
 
@@ -148,7 +156,7 @@ describe("OAuthService", () => {
 
 	beforeEach(() => {
 		fake = fakeRepository()
-		service = new OAuthService(fake.repo)
+		service = new OAuthService(fake.repo, fake.userRepo, new SignInAttempts())
 	})
 
 	it("refuses to register a client whose redirect URI isn't allowed", async () => {
@@ -272,11 +280,13 @@ describe("OAuthService", () => {
 		})
 		if ("redirect" in result) throw new Error(result.redirect)
 		for (let i = 0; i < 5; i++) {
-			await expect(service.signIn(result.request, "u1@example.com", "nope")).rejects.toThrow(
-				"don't match",
-			)
+			await expect(
+				service.signIn(result.request, "u1@example.com", "nope", "192.0.2.1"),
+			).rejects.toThrow("don't match")
 		}
-		await expect(service.signIn(result.request, "u1@example.com", "pw")).rejects.toThrow("Too many")
+		await expect(
+			service.signIn(result.request, "u1@example.com", "pw", "192.0.2.1"),
+		).rejects.toThrow("Too many")
 	})
 
 	it("counts concurrent sign-ins toward the limit before checking any password", async () => {
@@ -290,7 +300,9 @@ describe("OAuthService", () => {
 		})
 		if ("redirect" in result) throw new Error(result.redirect)
 		const outcomes = await Promise.allSettled(
-			Array.from({ length: 20 }, () => service.signIn(result.request, "u1@example.com", "nope")),
+			Array.from({ length: 20 }, () =>
+				service.signIn(result.request, "u1@example.com", "nope", "192.0.2.1"),
+			),
 		)
 		const messages = outcomes.map((o) => (o.status === "rejected" ? String(o.reason) : "signed in"))
 		expect(messages.filter((m) => m.includes("don't match"))).toHaveLength(5)

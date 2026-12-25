@@ -5,8 +5,11 @@ import { HttpException, Inject, Injectable } from "@nestjs/common"
 import { hasAdminRole } from "@repo/domain/functions"
 import type { DjangoUser } from "@repo/domain/types"
 
+import { AuthUserRepository } from "../auth/auth-user.repository"
+import { UNMATCHABLE_HASH, verifyDjangoPassword } from "../auth/django-password"
+import { SignInAttempts } from "../auth/sign-in-attempts"
+
 import { pkceChallenge, randomToken, safeEqual, sha256, sign, verifySigned } from "./crypto"
-import { verifyDjangoPassword } from "./django-password"
 import { oauthConfig } from "./oauth.config"
 import { type NewToken, OAuthRepository, type OAuthTokenRow } from "./oauth.repository"
 import { isAllowedRedirectUri } from "./redirect-uris"
@@ -16,8 +19,6 @@ const ACCESS_TTL_S = 3600
 const REFRESH_TTL_MS = 30 * 24 * 3600_000
 /** How long a sign-in page may sit open before it must be reloaded from the client. */
 const SIGN_IN_TTL_MS = 15 * 60_000
-const MAX_FAILED_SIGN_INS = 5
-const FAILED_SIGN_IN_WINDOW_MS = 15 * 60_000
 
 /** An OAuth error response: `{ error, error_description }` (RFC 6749 §5.2, RFC 7591 §3.2.2). */
 export class OAuthError extends HttpException {
@@ -99,9 +100,11 @@ export function canUseAgents(user: DjangoUser | null): user is DjangoUser {
  */
 @Injectable()
 export class OAuthService {
-	private readonly attempts = new Map<string, { count: number; resetAt: number }>()
-
-	constructor(@Inject(OAuthRepository) private readonly repository: OAuthRepository) {}
+	constructor(
+		@Inject(OAuthRepository) private readonly repository: OAuthRepository,
+		@Inject(AuthUserRepository) private readonly users: AuthUserRepository,
+		@Inject(SignInAttempts) private readonly attempts: SignInAttempts,
+	) {}
 
 	/** RFC 8414 authorization server metadata. */
 	authorizationServerMetadata() {
@@ -224,22 +227,32 @@ export class OAuthService {
 	 * Signs the operator in with their club email and password and returns the redirect
 	 * carrying a single-use authorization code. Only admins (any role) may connect agents.
 	 */
-	async signIn(request: AuthorizationRequest, email: unknown, password: unknown): Promise<string> {
+	async signIn(
+		request: AuthorizationRequest,
+		email: unknown,
+		password: unknown,
+		ip: string | undefined,
+	): Promise<string> {
 		if (typeof email !== "string" || typeof password !== "string" || !email || !password) {
 			throw new SignInError("Enter your email and password.")
 		}
+		// The longest email auth_user can hold; anything longer isn't worth counting.
+		if (email.length > 254) throw new SignInError("That email and password don't match.")
 		// Counted before the first await, so parallel attempts can't all pass the check.
-		const key = email.trim().toLowerCase()
-		this.reserveAttempt(key)
+		if (!this.attempts.reserve(email, ip)) {
+			throw new SignInError("Too many failed sign-ins. Try again in 15 minutes.")
+		}
 
-		const logins = await this.repository.findLoginsByEmail(email.trim())
+		const logins = await this.users.findLoginsByEmail(email.trim())
 		const login = logins.length === 1 ? logins[0] : undefined
-		if (!login || !(await verifyDjangoPassword(password, login.password))) {
+		// Checked even with no user, so the response time doesn't tell whether the email has an account.
+		const matches = await verifyDjangoPassword(password, login?.password ?? UNMATCHABLE_HASH)
+		if (!login || !matches) {
 			throw new SignInError("That email and password don't match.")
 		}
-		this.attempts.delete(key)
+		this.attempts.clear(email, ip)
 
-		const user = await this.repository.findUser(login.id)
+		const user = await this.users.findUser(login.id)
 		if (!canUseAgents(user)) {
 			throw new SignInError(
 				"Only Event Admins, Club Admins, and Board members can connect an assistant.",
@@ -328,7 +341,7 @@ export class OAuthService {
 	async verifyAccessToken(token: string): Promise<DjangoUser | null> {
 		const row = await this.repository.useAccessToken(sha256(token))
 		if (!row) return null
-		const user = await this.repository.findUser(row.userId)
+		const user = await this.users.findUser(row.userId)
 		return canUseAgents(user) ? user : null
 	}
 
@@ -367,27 +380,9 @@ export class OAuthService {
 	}
 
 	private async requireAgentUser(userId: number): Promise<void> {
-		if (!canUseAgents(await this.repository.findUser(userId))) {
+		if (!canUseAgents(await this.users.findUser(userId))) {
 			throw new OAuthError("invalid_grant", "This user can no longer connect an assistant")
 		}
-	}
-
-	/**
-	 * Counts a sign-in attempt for the email, refusing it once MAX_FAILED_SIGN_INS attempts
-	 * are recorded in the window. A correct password clears the count, so only failed (and
-	 * still in-flight) attempts accumulate. Synchronous, so concurrent attempts are counted.
-	 */
-	private reserveAttempt(key: string): void {
-		const now = Date.now()
-		const entry = this.attempts.get(key)
-		if (!entry || entry.resetAt <= now) {
-			this.attempts.set(key, { count: 1, resetAt: now + FAILED_SIGN_IN_WINDOW_MS })
-			return
-		}
-		if (entry.count >= MAX_FAILED_SIGN_INS) {
-			throw new SignInError("Too many failed sign-ins. Try again in 15 minutes.")
-		}
-		entry.count++
 	}
 }
 
