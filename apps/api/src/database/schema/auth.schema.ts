@@ -57,3 +57,22 @@ export const authUserGroups = mysqlTable(
 		unique("auth_user_groups_user_id_group_id_94350c0c_uniq").on(table.userId, table.groupId),
 	],
 )
+
+/**
+ * The sign-in token behind the `access_token` cookie: one per user, shared by all their devices
+ * (Django REST Framework's token table, which Django still reads for the public site).
+ */
+export const authtoken = mysqlTable(
+	"authtoken_token",
+	{
+		key: varchar({ length: 40 }).notNull(),
+		created: datetime({ mode: "string", fsp: 6 }).notNull(),
+		userId: int("user_id")
+			.notNull()
+			.references(() => authUser.id),
+	},
+	(table) => [
+		primaryKey({ columns: [table.key], name: "authtoken_token_key" }),
+		unique("user_id").on(table.userId),
+	],
+)

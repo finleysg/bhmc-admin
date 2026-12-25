@@ -1,9 +1,6 @@
 /**
- * Django Authentication Service
- *
- * Handles authentication with the Django backend API.
- * Django sets httponly cookies for the auth token, so the browser
- * automatically includes them in subsequent requests.
+ * Sign-in through the API, by way of this site's /api/auth route. The API sets an httponly
+ * cookie with the auth token, which the browser includes in later requests.
  */
 
 import { transformDjangoUser } from "@repo/domain/functions"
@@ -15,18 +12,16 @@ interface LoginError {
 	password?: string[]
 }
 
-const DJANGO_URL = process.env.NEXT_PUBLIC_DJANGO_URL || "http://localhost:8000"
-
 /**
  * Login with email and password.
- * Django will set an httponly cookie with the auth token.
+ * The API sets an httponly cookie with the auth token.
  */
 export async function login(
 	email: string,
 	password: string,
 ): Promise<{ success: true; user: DjangoUser } | { success: false; error: string }> {
 	try {
-		const response = await fetch(`${DJANGO_URL}/auth/token/login/`, {
+		const response = await fetch("/api/auth/login", {
 			method: "POST",
 			headers: {
 				"Content-Type": "application/json",
@@ -45,7 +40,7 @@ export async function login(
 			return { success: false, error: errorMessage }
 		}
 
-		// Login successful - Django has set the httponly cookie
+		// Login successful - the API has set the httponly cookie
 		// Now fetch the current user to return their info
 		const user = await getCurrentUser()
 		if (!user) {
@@ -65,7 +60,7 @@ export async function login(
  */
 export async function logout(): Promise<{ success: boolean }> {
 	try {
-		const response = await fetch(`${DJANGO_URL}/auth/token/logout/`, {
+		const response = await fetch("/api/auth/logout", {
 			method: "POST",
 			credentials: "include",
 		})
@@ -84,7 +79,7 @@ export async function logout(): Promise<{ success: boolean }> {
  */
 export async function getCurrentUser(): Promise<DjangoUser | null> {
 	try {
-		const response = await fetch(`${DJANGO_URL}/auth/users/me/`, {
+		const response = await fetch("/api/auth/me", {
 			method: "GET",
 			credentials: "include",
 		})

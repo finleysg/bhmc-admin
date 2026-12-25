@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 
-// Public routes that don't require authentication
-const PUBLIC_ROUTES = ["/sign-in"]
+// Public routes that don't require authentication (/api/auth signs in)
+const PUBLIC_ROUTES = ["/sign-in", "/api/auth"]
 
 export function proxy(request: NextRequest): NextResponse {
 	const { pathname } = request.nextUrl

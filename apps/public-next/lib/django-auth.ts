@@ -142,13 +142,17 @@ export async function register(data: RegisterData): Promise<RegisterResult> {
 
 export async function requestPasswordReset(email: string): Promise<AuthResult> {
 	try {
-		await fetch("/api/auth/reset-password", {
+		const response = await fetch("/api/auth/reset-password", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ email }),
 		})
 
-		// Always return success — Django returns 204 regardless of whether the email exists
+		if (response.status === 429) {
+			return { success: false, error: "Too many tries. Try again in an hour." }
+		}
+
+		// Otherwise always return success: the API returns 204 whether or not the email exists
 		return { success: true }
 	} catch (error) {
 		console.error("Password reset request error:", error)

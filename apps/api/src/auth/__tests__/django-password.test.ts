@@ -1,4 +1,4 @@
-import { verifyDjangoPassword } from "../django-password"
+import { hashDjangoPassword, isOutdatedHash, verifyDjangoPassword } from "../django-password"
 
 // Made by Django: make_password("correct horse", salt="Rl3nT8xq0bYp")
 const DJANGO_HASH =
@@ -19,5 +19,19 @@ describe("verifyDjangoPassword", () => {
 		await expect(
 			verifyDjangoPassword("x", "argon2$argon2id$v=19$m=102400,t=2,p=8$abc$def"),
 		).resolves.toBe(false)
+	})
+})
+
+describe("hashDjangoPassword", () => {
+	it("makes a salted hash that verifies and isn't outdated", async () => {
+		const hash = await hashDjangoPassword("correct horse")
+		expect(hash).toMatch(/^pbkdf2_sha256\$1000000\$/)
+		expect(hash).not.toBe(await hashDjangoPassword("correct horse"))
+		await expect(verifyDjangoPassword("correct horse", hash)).resolves.toBe(true)
+		expect(isOutdatedHash(hash)).toBe(false)
+	})
+
+	it("calls a hash with fewer iterations outdated", () => {
+		expect(isOutdatedHash("pbkdf2_sha256$216000$salt$hash")).toBe(true)
 	})
 })

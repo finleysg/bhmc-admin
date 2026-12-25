@@ -7,7 +7,7 @@ A command-line client for the BHMC admin API, for agents acting on an operator's
 ```bash
 pnpm -s bhmc login            # prompts for email and password; stores the token
 pnpm -s bhmc whoami           # the logged-in user and their admin roles
-pnpm -s bhmc logout           # revokes the token with Django and forgets it
+pnpm -s bhmc logout           # revokes the token with the API and forgets it
 
 pnpm -s bhmc readiness --event 742          # Ready to Open Registration findings for one event
 pnpm -s bhmc readiness --season 2027        # red/yellow/green summary of every event in a season
@@ -117,7 +117,6 @@ Use `-s` (silent) so pnpm's own banner doesn't mix with the JSON output.
 | Variable           | Default                           | Purpose                             |
 | ------------------ | --------------------------------- | ----------------------------------- |
 | `BHMC_API_URL`     | `http://localhost:3333`           | NestJS admin API                    |
-| `BHMC_DJANGO_URL`  | `http://localhost:8000`           | Django, for login and logout        |
 | `BHMC_CREDENTIALS` | `~/.config/bhmc/credentials.json` | Token file (owner-only permissions) |
 
 Tokens are stored per API URL, so a local login and a production login don't interfere.

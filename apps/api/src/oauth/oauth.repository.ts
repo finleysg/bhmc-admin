@@ -2,18 +2,8 @@ import { and, eq, gt, isNull } from "drizzle-orm"
 import type { MySql2Database } from "drizzle-orm/mysql2"
 
 import { Inject, Injectable } from "@nestjs/common"
-import type { DjangoUser } from "@repo/domain/types"
 
-import {
-	authGroup,
-	authUser,
-	authUserGroups,
-	DrizzleService,
-	oauthAuthorizationCode,
-	oauthClient,
-	oauthToken,
-	player,
-} from "../database"
+import { DrizzleService, oauthAuthorizationCode, oauthClient, oauthToken } from "../database"
 import { toDbString } from "../database/utils"
 
 export type OAuthClientRow = typeof oauthClient.$inferSelect
@@ -182,48 +172,5 @@ export class OAuthRepository {
 			.update(oauthToken)
 			.set({ revokedAt: toDbString(new Date()) })
 			.where(and(eq(oauthToken.familyId, familyId), isNull(oauthToken.revokedAt)))
-	}
-
-	/** Users whose email matches (MySQL's collation ignores case), with their password hash. */
-	async findLoginsByEmail(email: string): Promise<{ id: number; password: string }[]> {
-		return this.db
-			.select({ id: authUser.id, password: authUser.password })
-			.from(authUser)
-			.where(eq(authUser.email, email))
-			.limit(2)
-	}
-
-	/** The user with their groups, in the shape the Django token check returns. */
-	async findUser(userId: number): Promise<DjangoUser | null> {
-		const [row] = await this.db
-			.select({
-				user: authUser,
-				playerId: player.id,
-				ghin: player.ghin,
-				birthDate: player.birthDate,
-			})
-			.from(authUser)
-			.leftJoin(player, eq(player.userId, authUser.id))
-			.where(eq(authUser.id, userId))
-			.limit(1)
-		if (!row) return null
-		const groups = await this.db
-			.select({ name: authGroup.name })
-			.from(authUserGroups)
-			.innerJoin(authGroup, eq(authGroup.id, authUserGroups.groupId))
-			.where(eq(authUserGroups.userId, userId))
-		return {
-			id: row.user.id,
-			email: row.user.email,
-			firstName: row.user.firstName,
-			lastName: row.user.lastName,
-			isActive: Boolean(row.user.isActive),
-			isStaff: Boolean(row.user.isStaff),
-			isSuperuser: Boolean(row.user.isSuperuser),
-			ghin: row.ghin ?? null,
-			birthDate: row.birthDate ?? null,
-			playerId: row.playerId ?? 0,
-			groups: groups.map((g) => g.name),
-		}
 	}
 }

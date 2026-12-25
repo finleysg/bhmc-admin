@@ -1,40 +1,39 @@
 import { NextRequest, NextResponse } from "next/server"
 
-const DJANGO_URL = process.env.DJANGO_API_URL || "http://backend:8000/api"
+const API_URL = process.env.API_URL || "http://api:3333"
 
-async function proxyToDjango(request: NextRequest): Promise<NextResponse> {
+async function proxyToApi(request: NextRequest): Promise<NextResponse> {
 	const url = new URL(request.url)
 	const segments = url.pathname.replace("/api/auth/", "")
 
-	let djangoPath: string
+	let apiPath: string
 	switch (segments) {
 		case "login":
-			djangoPath = "/auth/token/login/"
+			apiPath = "/auth/token/login"
 			break
 		case "logout":
-			djangoPath = "/auth/token/logout/"
+			apiPath = "/auth/token/logout"
 			break
 		case "me":
-			djangoPath = "/auth/users/me/"
+			apiPath = "/auth/users/me"
 			break
 		case "register":
-			djangoPath = "/auth/users/"
+			apiPath = "/auth/users"
 			break
 		case "reset-password":
-			djangoPath = "/auth/users/reset_password/"
+			apiPath = "/auth/users/reset_password"
 			break
 		case "reset-password-confirm":
-			djangoPath = "/auth/users/reset_password_confirm/"
+			apiPath = "/auth/users/reset_password_confirm"
 			break
 		case "activation":
-			djangoPath = "/auth/users/activation/"
+			apiPath = "/auth/users/activation"
 			break
 		default:
 			return NextResponse.json({ error: "Not found" }, { status: 404 })
 	}
 
-	const djangoBaseUrl = DJANGO_URL.replace(/\/api$/, "")
-	const backendUrl = `${djangoBaseUrl}${djangoPath}`
+	const backendUrl = `${API_URL}${apiPath}`
 
 	const headers: HeadersInit = {}
 	const cookie = request.cookies.get("access_token")
@@ -45,6 +44,12 @@ async function proxyToDjango(request: NextRequest): Promise<NextResponse> {
 	const contentType = request.headers.get("content-type")
 	if (contentType) {
 		headers["Content-Type"] = contentType
+	}
+
+	// The API's sign-in and sign-up limits need the visitor's IP rather than this server's.
+	const forwardedFor = request.headers.get("x-forwarded-for")
+	if (forwardedFor) {
+		headers["X-Forwarded-For"] = forwardedFor
 	}
 
 	let body: string | undefined
@@ -60,7 +65,7 @@ async function proxyToDjango(request: NextRequest): Promise<NextResponse> {
 
 	if (response.status === 204) {
 		const res = new NextResponse(null, { status: 204 })
-		// Forward set-cookie headers from Django (token clear on logout)
+		// Forward set-cookie headers from the API (token clear on logout)
 		const setCookie = response.headers.getSetCookie()
 		for (const c of setCookie) {
 			res.headers.append("Set-Cookie", c)
@@ -74,7 +79,7 @@ async function proxyToDjango(request: NextRequest): Promise<NextResponse> {
 		headers: { "Content-Type": response.headers.get("Content-Type") || "application/json" },
 	})
 
-	// Forward set-cookie headers from Django (token on login)
+	// Forward set-cookie headers from the API (token on login)
 	const setCookie = response.headers.getSetCookie()
 	for (const c of setCookie) {
 		res.headers.append("Set-Cookie", c)
@@ -84,9 +89,9 @@ async function proxyToDjango(request: NextRequest): Promise<NextResponse> {
 }
 
 export async function GET(request: NextRequest) {
-	return proxyToDjango(request)
+	return proxyToApi(request)
 }
 
 export async function POST(request: NextRequest) {
-	return proxyToDjango(request)
+	return proxyToApi(request)
 }

@@ -178,7 +178,6 @@ jobs:
           target: sourcemaps
           outputs: type=local,dest=./sourcemaps
           build-args: |
-            NEXT_PUBLIC_DJANGO_URL=${{ vars.NEXT_PUBLIC_DJANGO_URL }}
             NEXT_PUBLIC_POSTHOG_KEY=${{ secrets.NEXT_PUBLIC_POSTHOG_KEY }}
             NEXT_PUBLIC_POSTHOG_HOST=${{ vars.POSTHOG_HOST }}
 
@@ -190,7 +189,6 @@ jobs:
           file: apps/admin/Dockerfile
           push: true
           build-args: |
-            NEXT_PUBLIC_DJANGO_URL=${{ vars.NEXT_PUBLIC_DJANGO_URL }}
             NEXT_PUBLIC_POSTHOG_KEY=${{ secrets.NEXT_PUBLIC_POSTHOG_KEY }}
             NEXT_PUBLIC_POSTHOG_HOST=${{ vars.POSTHOG_HOST }}
           tags: |
