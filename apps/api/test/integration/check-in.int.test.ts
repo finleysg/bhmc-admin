@@ -272,7 +272,40 @@ describe("check-in", () => {
 		})
 	})
 
+	it("leaves the online payment alone when it refuses the cash", async () => {
+		t.stripe.retrievePaymentIntent.mockResolvedValue({ status: "requires_action" })
+		await openPayment("pi_open", [annSlot])
+		await record(annSlot, [entryFeeId], 10).expect(409)
+		await hold("2030-01-01 00:00:00")
+		await record(annSlot, [skinsId], 10).expect(409)
+		expect(t.stripe.cancelPaymentIntent).not.toHaveBeenCalled()
+		expect(await testDb().select().from(registrationFee)).toHaveLength(2)
+	})
+
 	describe("with a payment request", () => {
+		it("refuses cash that leaves a required fee owed", async () => {
+			await openPayment("Requested", [annSlot])
+			await hold("2030-01-01 00:00:00")
+			const res = await record(annSlot, [skinsId], 10).expect(409)
+			expect((res.body as { message: string }).message).toContain("($15.00)")
+			expect(await statusOf(annSlot)).toBe("P")
+			expect(await states(ann)).toEqual(["owed", "owed"])
+
+			await record(annSlot, [entryFeeId, skinsId], 25).expect(204)
+			expect(await statusOf(annSlot)).toBe("R")
+			expect((await playerOf(ann)).cash).toEqual([
+				expect.objectContaining({ amount: 25, requiredAmount: 15 }),
+			])
+		})
+
+		it("takes skins alone when the required fee is $0", async () => {
+			await testDb().update(eventFee).set({ amount: "0.00" }).where(eq(eventFee.id, entryFeeId))
+			await openPayment("Requested", [annSlot])
+			await hold("2030-01-01 00:00:00")
+			await record(annSlot, [skinsId], 10).expect(204)
+			expect(await statusOf(annSlot)).toBe("R")
+		})
+
 		it("reserves the player who pays, and keeps their cash when the others' hold expires", async () => {
 			await openPayment("Requested", [annSlot, bobSlot])
 			await hold("2020-01-01 00:00:00")
@@ -324,6 +357,13 @@ describe("check-in", () => {
 				displayOrder: 3,
 			})
 			greensId = greens.insertId
+		})
+
+		it("don't stop a held player from paying the rest in cash when required", async () => {
+			await testDb().update(eventFee).set({ isRequired: 1 }).where(eq(eventFee.id, greensId))
+			await hold("2030-01-01 00:00:00")
+			await record(annSlot, [entryFeeId], 15).expect(204)
+			expect(await statusOf(annSlot)).toBe("R")
 		})
 
 		it("show only once paid, and can't be paid here", async () => {
@@ -389,6 +429,17 @@ describe("check-in", () => {
 			expect(both.map((r) => r.status).sort()).toEqual([204, 409])
 		})
 
+		it("aren't owed by a held player when required and a teammate paid", async () => {
+			await testDb().update(eventFee).set({ isRequired: 1 }).where(eq(eventFee.id, skinsId))
+			await record(annSlot, [skinsId], 10).expect(204)
+			await testDb()
+				.update(registrationSlot)
+				.set({ status: "P" })
+				.where(eq(registrationSlot.id, bobSlot))
+			await record(bobSlot, [entryFeeId], 15).expect(204)
+			expect(await statusOf(bobSlot)).toBe("R")
+		})
+
 		it("replace a teammate's unfinished online payment of them, and only that", async () => {
 			t.stripe.retrievePaymentIntent.mockResolvedValue({ status: "requires_payment_method" })
 			const open = await openPayment("pi_open", [bobSlot])
@@ -424,5 +475,27 @@ describe("check-in", () => {
 		await undo(online.paymentId).expect(404)
 		const inspector = await payFee(eventId, ann, annSlot, { code: "Cash" })
 		await undo(inspector.paymentId).expect(404)
+	})
+
+	it("undo waits for the registration, as recording does, so the two can't deadlock", async () => {
+		await record(annSlot, [entryFeeId], 15).expect(204)
+		const { cash } = await playerOf(ann)
+		const undo = jest.fn()
+		let undone: Promise<unknown> = Promise.resolve()
+		await testDb().transaction(async (tx) => {
+			const own = eq(registration.id, registrationId)
+			await tx.select().from(registration).where(own).for("update")
+			undone = t
+				.http(starter)
+				.delete(`/check-in/${eventId}/cash/${cash[0].paymentId}`)
+				.expect(204)
+				.then(undo)
+			await new Promise((resolve) => setTimeout(resolve, 300))
+			// The undo holds no fee yet, so this doesn't wait for it.
+			await tx.select().from(registrationFee).for("update", { noWait: true })
+			expect(undo).not.toHaveBeenCalled()
+		})
+		await undone
+		expect(await testDb().select().from(payment)).toEqual([])
 	})
 })

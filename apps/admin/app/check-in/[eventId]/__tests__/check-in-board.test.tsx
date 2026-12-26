@@ -94,12 +94,14 @@ describe("CheckInBoard", () => {
 	})
 
 	it("undoes cash only after a second tap", async () => {
-		const paid = player("Cy Cash", { cash: [{ paymentId: 9, amount: 10, fees: ["Skins"] }] })
+		const cash = { paymentId: 9, amount: 15, requiredAmount: 5, fees: ["Event Fee", "Skins"] }
+		const paid = player("Cy Cash", { cash: [cash] })
 		render(<CheckInBoard eventId={7} groups={[group("8:00 AM", [paid])]} />)
 
 		await userEvent.click(screen.getByRole("button", { name: "Undo" }))
 		expect(undoCash).not.toHaveBeenCalled()
-		await userEvent.click(screen.getByRole("button", { name: "Undo $10.00" }))
+		expect(screen.getByText(/They stay registered and still owe \$5\.00\./)).toBeInTheDocument()
+		await userEvent.click(screen.getByRole("button", { name: "Undo $15.00" }))
 		expect(undoCash).toHaveBeenCalledWith(7, 9)
 	})
 
