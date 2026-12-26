@@ -9,7 +9,7 @@ Goal: turn off `bhmc-backend`. The [admin modernization](admin-modernization-pla
 | 3     | The public site's reads, profile, and friends | 2, for photos | In progress |
 | 4     | Take Django off the internet                  | 1, 3, 6       | Not started |
 | 5     | Schema migrations                             |               | Released    |
-| 6     | Records only editable in Django admin         |               | Not started |
+| 6     | Records only editable in Django admin         |               | In progress |
 | 7     | Shut down                                     | 4, 5          | Not started |
 
 Stages 2, 5, and 6 don't depend on stage 1 and can be done alongside it.
@@ -58,7 +58,11 @@ The API has its own migrations (Drizzle Kit), starting from a baseline of Django
 
 ## 6. Records only editable in Django admin
 
-Decide for each whether it needs an admin screen, a script, or nothing: courses, holes, and tees; year-end handicaps; season long points; rounds, tournaments, pairings, and scorecards (imported from Golf Genius).
+Courses get a screen on the admin site (Events, then Courses): add or rename a course, and set its color and its tees' colors.
+
+Nothing else needs one. Holes, pars, tees, rounds, tournaments, pairings, and scorecards come from Golf Genius, and no current page uses year-end handicaps or season long points.
+
+**Release:** the API first, then the admin site.
 
 ## 7. Shut down
 

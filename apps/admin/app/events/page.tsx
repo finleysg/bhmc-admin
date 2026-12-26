@@ -78,6 +78,9 @@ export default async function EventsPage({
 					<Button asChild variant="outline">
 						<Link href="/events/fee-types">Fee types</Link>
 					</Button>
+					<Button asChild variant="outline">
+						<Link href="/events/courses">Courses</Link>
+					</Button>
 					<Button asChild>
 						<Link href={`/events/new?season=${season}`}>New event</Link>
 					</Button>
