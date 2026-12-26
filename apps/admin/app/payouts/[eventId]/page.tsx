@@ -1,3 +1,4 @@
+import { ChevronRightIcon } from "lucide-react"
 import { notFound } from "next/navigation"
 
 import { formatCurrency, parseLocalDate } from "@repo/domain/functions"
@@ -78,17 +79,23 @@ export default async function EventPayoutsPage({
 						</div>
 					</CardHeader>
 					<CardContent>
-						<ul className="divide-y text-sm">
-							{group.players.map((p) => (
-								<li key={p.playerId} className="flex items-center gap-3 py-2">
-									<span className="flex-1">{p.playerName}</span>
-									<span className="tabular-nums">{formatCurrency(p.amount)}</span>
-									<span className="w-24 text-right">
-										<PayoutStatus status={p.status} />
-									</span>
-								</li>
-							))}
-						</ul>
+						<details className="group text-sm">
+							<summary className="flex cursor-pointer items-center gap-2 py-1">
+								<ChevronRightIcon className="size-4 shrink-0 transition-transform group-open:rotate-90" />
+								{group.players.length} player{group.players.length === 1 ? "" : "s"}
+							</summary>
+							<ul className="divide-y">
+								{group.players.map((p) => (
+									<li key={p.playerId} className="flex items-center gap-3 py-2">
+										<span className="flex-1">{p.playerName}</span>
+										<span className="tabular-nums">{formatCurrency(p.amount)}</span>
+										<span className="w-24 text-right">
+											<PayoutStatus status={p.status} />
+										</span>
+									</li>
+								))}
+							</ul>
+						</details>
 					</CardContent>
 				</Card>
 			))}
