@@ -39,9 +39,8 @@ export default function EditRegistrationPage() {
 
 	const registrationId = registrationData?.registration?.id
 
-	// Initialize edit mode: fetch full registration (with fees) from NestJS API,
-	// then load into context. The usePlayerRegistration hook fetches from Django
-	// which does not include fees per slot. Skip if context already has the
+	// Initialize edit mode: fetch the registration as it is now (usePlayerRegistration may answer
+	// from its cache, with fees paid since missing), then load into context. Skip if context already has the
 	// registration loaded (e.g. navigating back from the review page).
 	useEffect(() => {
 		if (!clubEvent || !registrationId || initiated.current || contextRegistration) return

@@ -6,16 +6,22 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Markdown } from "@/components/markdown"
 import { PlayerLink } from "@/components/player-link"
-import { fetchDjango } from "@/lib/fetchers"
+import { fetchApi } from "@/lib/fetchers"
 import type { BoardMember, PageContent } from "@/lib/types"
 
 export default async function ContactPage() {
 	const [officersArr, directorsArr, committeesArr, staffArr, boardMembers] = await Promise.all([
-		fetchDjango<PageContent[]>("/page-content/?key=contact-officers", { tags: ["page-content"] }),
-		fetchDjango<PageContent[]>("/page-content/?key=contact-directors", { tags: ["page-content"] }),
-		fetchDjango<PageContent[]>("/page-content/?key=contact-committees", { tags: ["page-content"] }),
-		fetchDjango<PageContent[]>("/page-content/?key=contact-staff", { tags: ["page-content"] }),
-		fetchDjango<BoardMember[]>("/board/", { tags: ["board"] }),
+		fetchApi<PageContent[]>("/public/page-content?key=contact-officers", {
+			tags: ["page-content"],
+		}),
+		fetchApi<PageContent[]>("/public/page-content?key=contact-directors", {
+			tags: ["page-content"],
+		}),
+		fetchApi<PageContent[]>("/public/page-content?key=contact-committees", {
+			tags: ["page-content"],
+		}),
+		fetchApi<PageContent[]>("/public/page-content?key=contact-staff", { tags: ["page-content"] }),
+		fetchApi<BoardMember[]>("/public/board", { tags: ["board"] }),
 	])
 
 	const officers = officersArr[0]

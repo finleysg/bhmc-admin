@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/table"
 import { PlayerLink } from "@/components/player-link"
 import { dayAndDateFormat, parseApiDate } from "@/lib/date-utils"
-import type { MajorChampion, PlayerSummary } from "@/lib/types"
+import type { MajorChampion, PlayerName } from "@/lib/types"
 
 interface ChampionRow {
 	rowKey: string
@@ -21,7 +21,7 @@ interface ChampionRow {
 	flight: string
 	score: number
 	isNet: boolean
-	players: PlayerSummary[]
+	players: PlayerName[]
 }
 
 interface ChampionGroupProps {

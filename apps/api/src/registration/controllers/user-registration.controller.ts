@@ -78,6 +78,20 @@ export class UserRegistrationController {
 	}
 
 	/**
+	 * The caller's own registration for an event, or null.
+	 * GET /registration?event_id=1
+	 */
+	@Get()
+	async getOwnRegistration(
+		@Req() req: AuthenticatedRequest,
+		@Query("event_id", ParseIntPipe) eventId: number,
+	): Promise<{ registration: RegistrationWithSlots | null }> {
+		return {
+			registration: await this.flowService.findPlayerRegistration(eventId, req.user.playerId),
+		}
+	}
+
+	/**
 	 * Get a registration by ID.
 	 * GET /registration/:id
 	 */

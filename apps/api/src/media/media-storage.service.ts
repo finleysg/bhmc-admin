@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto"
 import { extname } from "node:path"
 
-import { HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3"
+import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3"
 
 import { Inject, Injectable, ServiceUnavailableException } from "@nestjs/common"
 import { ConfigService } from "@nestjs/config"
@@ -87,11 +87,17 @@ export class MediaStorageService {
 		body: Buffer,
 		contentType: string,
 	): Promise<string> {
-		const { client, bucket } = this.configured()
 		let key = mediaKey(folder, year, filename)
-		if (await this.exists(client, bucket, key)) {
+		if (await this.exists(key)) {
 			key = mediaKey(folder, year, filename, `_${randomBytes(4).toString("hex")}`)
 		}
+		await this.putAt(key, body, contentType)
+		return key
+	}
+
+	/** Stores a file at a key, replacing any file already there. */
+	async putAt(key: string, body: Buffer, contentType: string): Promise<void> {
+		const { client, bucket } = this.configured()
 		await client.send(
 			new PutObjectCommand({
 				Bucket: bucket,
@@ -101,10 +107,20 @@ export class MediaStorageService {
 				CacheControl: "max-age=94608000",
 			}),
 		)
-		return key
 	}
 
-	private async exists(client: S3Client, bucket: string, key: string): Promise<boolean> {
+	/** Reads a stored file. */
+	async read(key: string): Promise<Buffer> {
+		const { client, bucket } = this.configured()
+		const { Body } = await client.send(
+			new GetObjectCommand({ Bucket: bucket, Key: MEDIA_PREFIX + key }),
+		)
+		if (!Body) throw new Error(`${key} has no contents`)
+		return Buffer.from(await Body.transformToByteArray())
+	}
+
+	async exists(key: string): Promise<boolean> {
+		const { client, bucket } = this.configured()
 		try {
 			await client.send(new HeadObjectCommand({ Bucket: bucket, Key: MEDIA_PREFIX + key }))
 			return true

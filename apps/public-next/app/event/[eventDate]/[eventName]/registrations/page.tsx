@@ -1,7 +1,7 @@
 import Link from "next/link"
 import { ArrowLeft, Home } from "lucide-react"
 
-import { fetchDjango } from "@/lib/fetchers"
+import { fetchApi } from "@/lib/fetchers"
 import { resolveEventFromParams } from "@/lib/event-utils"
 import type { RegistrationSlot } from "@/lib/types"
 import { loadReserveTables } from "@/lib/registration/reserve-utils"
@@ -9,38 +9,11 @@ import { RegistrationStatus } from "@/lib/registration/types"
 import { RegisteredGrid } from "./registered-grid"
 import { RegisteredList } from "./registered-list"
 
-interface DjangoRegistrationSlot {
+interface EventRegistration {
 	id: number
-	event: number
-	registration: number | null
-	hole: number | null
-	starting_order: number
-	slot: number
-	status: string
-	session: number | null
-	player: {
-		id: number
-		first_name: string
-		last_name: string
-		email: string | null
-		phone_number: string | null
-		ghin: string | null
-		tee: string | null
-		birth_date: string | null
-		is_member: boolean
-		last_season: number | null
-	} | null
-}
-
-interface DjangoRegistration {
-	id: number
-	event: number
-	course: number | null
 	signed_up_by: string
-	expires: string
-	notes: string | null
 	created_date: string
-	slots: DjangoRegistrationSlot[]
+	slots: RegistrationSlot[]
 }
 
 export interface Reservation {
@@ -55,7 +28,7 @@ export interface Reservation {
 }
 
 function convertRegistrationsToReservations(
-	registrations: DjangoRegistration[],
+	registrations: EventRegistration[],
 	sessionMap: Map<number, string>,
 ): Reservation[] {
 	const reservations: Reservation[] = []
@@ -94,15 +67,15 @@ export default async function RegistrationsPage({ params }: RegistrationsPagePro
 
 	let content: React.ReactNode
 	if (event.can_choose) {
-		const slots = await fetchDjango<RegistrationSlot[]>(
-			`/registration-slots/?event_id=${event.id}`,
+		const slots = await fetchApi<RegistrationSlot[]>(
+			`/public/registration-slots?event_id=${event.id}`,
 			{ revalidate: 0 },
 		)
 		const tables = loadReserveTables(event, slots)
 		content = <RegisteredGrid tables={tables} />
 	} else {
-		const registrations = await fetchDjango<DjangoRegistration[]>(
-			`/registration/?event_id=${event.id}`,
+		const registrations = await fetchApi<EventRegistration[]>(
+			`/public/registrations?event_id=${event.id}`,
 			{ revalidate: 0 },
 		)
 		const reservations = convertRegistrationsToReservations(registrations, sessionMap)

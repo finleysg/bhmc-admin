@@ -1,5 +1,5 @@
 import { SeasonSelector } from "@/components/season-selector"
-import { fetchDjango } from "@/lib/fetchers"
+import { fetchApi } from "@/lib/fetchers"
 import { CHAMPIONS_START_YEAR } from "@/lib/constants"
 import type { MajorChampion } from "@/lib/types"
 import { ChampionsList } from "./components/champions-list"
@@ -19,7 +19,7 @@ export default async function ChampionsPage({ params }: ChampionsPageProps) {
 	const { season: seasonParam } = await params
 	const season = parseInt(seasonParam, 10)
 
-	const champions = await fetchDjango<MajorChampion[]>(`/champions/?season=${season}`, {
+	const champions = await fetchApi<MajorChampion[]>(`/public/champions?season=${season}`, {
 		revalidate: 3600,
 	})
 
