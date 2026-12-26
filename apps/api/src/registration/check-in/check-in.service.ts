@@ -23,6 +23,7 @@ import {
 	SkinTypeChoices,
 	StartTypeChoices,
 } from "@repo/domain/types"
+import type { MySql2Database } from "drizzle-orm/mysql2"
 import { z } from "zod"
 
 import { AuditService, type AuditContext } from "../../audit"
@@ -89,6 +90,11 @@ export function teeTimeMinutes(teeTime: string): number {
 }
 
 type FeeWithPayment = { fee: RegistrationFeeRow; payment: PaymentRow }
+type EventFeeRow = Awaited<ReturnType<InspectorRepository["findEventFees"]>>[number]
+
+/** A required fee check-in collects: course fees are paid in the pro shop. */
+const isRequiredHere = ({ fee, feeTypeName }: EventFeeRow) =>
+	Boolean(fee.isRequired) && !COURSE_FEES.includes(feeTypeName)
 
 /** Where a player stands on one fee, from the rows on their slot for it. */
 export function feeState(
@@ -148,6 +154,7 @@ export class CheckInService {
 		const shown =
 			rounds.find((r) => r.id === roundId) ?? rounds.find((r) => r.roundDate === today) ?? rounds[0]
 		const feeName = new Map(eventFees.map((f) => [f.fee.id, f.feeTypeName]))
+		const requiredIds = new Set(eventFees.filter(isRequiredHere).map((f) => f.fee.id))
 		const teams = await this.teams(event, slots, rounds)
 
 		const bySlot = new Map<number, FeeWithPayment[]>()
@@ -201,8 +208,10 @@ export class CheckInService {
 				const entry = cash.get(payment.id) ?? {
 					paymentId: payment.id,
 					amount: Number(payment.paymentAmount),
+					requiredAmount: 0,
 					fees: [],
 				}
+				if (requiredIds.has(fee.eventFeeId)) entry.requiredAmount += Number(fee.amount)
 				entry.fees.push(feeName.get(fee.eventFeeId) ?? "Fee")
 				cash.set(payment.id, entry)
 			}
@@ -333,7 +342,7 @@ export class CheckInService {
 	 * Records cash taken from a player for the fees given: a confirmed Cash payment. An unfinished
 	 * online payment for the same player is closed first (its PaymentIntent canceled at Stripe), so
 	 * the fees can't be paid twice; anyone else on that payment can still pay theirs. A player held
-	 * for payment becomes Reserved.
+	 * for payment becomes Reserved, so their cash must cover the required fees they still owe.
 	 */
 	async recordCash(
 		eventId: number,
@@ -353,9 +362,8 @@ export class CheckInService {
 		const registrationId = found.registrationId
 		const event = await this.events.getEventById(eventId)
 
-		const names = new Map(
-			(await this.fees.findEventFees(eventId)).map((f) => [f.fee.id, f.feeTypeName]),
-		)
+		const eventFees = await this.fees.findEventFees(eventId)
+		const names = new Map(eventFees.map((f) => [f.fee.id, f.feeTypeName]))
 		for (const id of eventFeeIds) {
 			const name = names.get(id)
 			if (name === undefined) {
@@ -366,7 +374,12 @@ export class CheckInService {
 			}
 		}
 		const teamFeeIds = eventFeeIds.filter((id) => isTeamFee(event, names.get(id)!))
-		const teammates = teamFeeIds.length
+		// A required team fee matters even when it isn't in this cash: a teammate may have paid it.
+		const needsTeam = eventFees.some(
+			(f) =>
+				(eventFeeIds.includes(f.fee.id) || isRequiredHere(f)) && isTeamFee(event, f.feeTypeName),
+		)
+		const teammates = needsTeam
 			? (
 					(
 						await this.teams(
@@ -386,10 +399,17 @@ export class CheckInService {
 				? !COURSE_FEES.includes(names.get(fee.eventFeeId) ?? "")
 				: teamFeeIds.includes(fee.eventFeeId))
 
-		// Stripe is called before the transaction, so no locks are held while it answers.
+		const cash = { event, eventFees, eventFeeIds, amount: input.amount }
+
+		// Stripe is called before the transaction, so no locks are held while it answers. The cash is
+		// checked first, so that a refusal leaves the online payment alone.
+		const current = (await this.repository.fees(eventId)).filter((r) =>
+			slotIds.includes(r.fee.registrationSlotId!),
+		)
+		await this.checkCash(this.drizzle.db, found, current, cash)
 		const closed = new Set<string>()
-		for (const { fee, payment: p } of await this.repository.fees(eventId)) {
-			if (!slotIds.includes(fee.registrationSlotId!) || !isReplaced(fee, p)) continue
+		for (const { fee, payment: p } of current) {
+			if (!isReplaced(fee, p)) continue
 			if (!isPaymentIntentId(p.paymentCode) || closed.has(p.paymentCode)) continue
 			await this.closeOnlinePayment(p.paymentCode)
 			closed.add(p.paymentCode)
@@ -399,8 +419,7 @@ export class CheckInService {
 			const registrationIds = [
 				...new Set([registrationId, ...teammates.map((m) => m.slot.registrationId!)]),
 			].sort((a, b) => a - b)
-			const groups = await this.registrations.lockRegistrations(tx, registrationIds)
-			const group = groups.find((g) => g.id === registrationId)
+			await this.registrations.lockRegistrations(tx, registrationIds)
 			const allSlots: RegistrationSlotRow[] = []
 			for (const id of registrationIds) {
 				allSlots.push(...(await this.registrations.lockSlotsOfRegistration(tx, id)))
@@ -410,12 +429,8 @@ export class CheckInService {
 			const teamChanged = teammates.some(
 				(m) => allSlots.find((s) => s.id === m.slot.id)?.playerId !== m.player.id,
 			)
-			if (!group || !slot || slot.playerId !== found.playerId || teamChanged) {
+			if (!slot || slot.playerId !== found.playerId || teamChanged) {
 				throw new ConflictException("The player's registration changed. Reload the page.")
-			}
-			const held = HELD.includes(slot.status)
-			if (!held && slot.status !== RegistrationStatusChoices.RESERVED) {
-				throw new ConflictException("That player is no longer registered. Reload the page.")
 			}
 
 			const feeRows = await this.registrations.lockFeesOfSlots(tx, slotIds)
@@ -426,45 +441,7 @@ export class CheckInService {
 			const teamRows = feeRows.map((fee) => ({ fee, payment: payments.get(fee.paymentId)! }))
 			const rows = teamRows.filter((r) => r.fee.registrationSlotId === slotId)
 
-			const playerRow = await this.fees.findPlayer(tx, found.playerId!)
-			const charges: { eventFeeId: number; amount: number }[] = []
-			for (const eventFeeId of eventFeeIds) {
-				const fee = await this.fees.findEventFee(tx, eventFeeId)
-				if (!fee || fee.eventId !== eventId) {
-					throw new BadRequestException(`Event fee ${eventFeeId} is not a fee of this event`)
-				}
-				const state = feeState(
-					rows.filter((r) => r.fee.eventFeeId === eventFeeId),
-					Boolean(fee.isRequired),
-					held,
-				)
-				const teammate =
-					teamFeeIds.includes(eventFeeId) &&
-					teamRows.find((r) => r.fee.eventFeeId === eventFeeId && r.fee.isPaid)
-				if (teammate && state !== "paid") {
-					throw new ConflictException(
-						"A teammate already paid that for the team, so nothing was recorded. Reload the page.",
-					)
-				}
-				if (state === "paid" || state === "waived") {
-					throw new ConflictException(
-						`A fee is already ${state}, so nothing was recorded. Reload the page.`,
-					)
-				}
-				const sessionFee = slot.sessionId
-					? await this.fees.findSessionFee(tx, slot.sessionId, eventFeeId)
-					: null
-				charges.push({
-					eventFeeId,
-					amount: feeAmountFor(fee, playerRow, sessionFee, event.startDate),
-				})
-			}
-			const total = charges.reduce((sum, c) => sum + cents(c.amount), 0)
-			if (total !== cents(input.amount)) {
-				throw new ConflictException(
-					`Those fees come to $${(total / 100).toFixed(2)}, not $${input.amount.toFixed(2)}. Nothing was recorded. Reload the page.`,
-				)
-			}
+			const { charges, total, userId, held } = await this.checkCash(tx, slot, teamRows, cash)
 
 			// Take the fees off their unfinished online payments. Anything else on those stays payable.
 			for (const p of payments.values()) {
@@ -504,12 +481,6 @@ export class CheckInService {
 					.map((r) => r.fee.id),
 			)
 
-			const userId = group.userId ?? playerRow.userId
-			if (userId === null) {
-				throw new BadRequestException(
-					"Neither the registration nor the player has an account to record a payment under. Use the event's cash form.",
-				)
-			}
 			const now = toDbString(new Date())
 			const amount = (total / 100).toFixed(2)
 			const paymentId = await this.registrations.insertPayment(tx, {
@@ -557,9 +528,90 @@ export class CheckInService {
 		this.broadcast.notifyChange(eventId)
 	}
 
-	/** Undoes cash recorded at check-in by mistake: the payment and its fees are removed. */
+	/**
+	 * Refuses cash that can't be recorded, and says what to record. `rows` are the fees on the
+	 * player's slot and, for a team fee, their teammates' slots.
+	 */
+	private async checkCash(
+		db: MySql2Database,
+		slot: RegistrationSlotRow,
+		rows: FeeWithPayment[],
+		cash: { event: ClubEvent; eventFees: EventFeeRow[]; eventFeeIds: number[]; amount: number },
+	) {
+		const { event, eventFees, eventFeeIds, amount } = cash
+		const held = HELD.includes(slot.status)
+		if (!held && slot.status !== RegistrationStatusChoices.RESERVED) {
+			throw new ConflictException("That player is no longer registered. Reload the page.")
+		}
+		const playerRow = await this.fees.findPlayer(db, slot.playerId!)
+		const charges: { eventFeeId: number; amount: number }[] = []
+		const owed: string[] = []
+		for (const eventFee of eventFees) {
+			const { fee, feeTypeName } = eventFee
+			const chosen = eventFeeIds.includes(fee.id)
+			if (!chosen && !(held && isRequiredHere(eventFee))) continue
+
+			const state = feeState(
+				rows.filter((r) => r.fee.eventFeeId === fee.id && r.fee.registrationSlotId === slot.id),
+				Boolean(fee.isRequired),
+				held,
+			)
+			const settled = state === "paid" || state === "waived"
+			const teammatePaid =
+				isTeamFee(event, feeTypeName) &&
+				rows.some((r) => r.fee.eventFeeId === fee.id && r.fee.isPaid)
+			if (chosen && teammatePaid && state !== "paid") {
+				throw new ConflictException(
+					"A teammate already paid that for the team, so nothing was recorded. Reload the page.",
+				)
+			}
+			if (chosen && settled) {
+				throw new ConflictException(
+					`A fee is already ${state}, so nothing was recorded. Reload the page.`,
+				)
+			}
+			if (settled || teammatePaid) continue
+
+			const sessionFee = slot.sessionId
+				? await this.fees.findSessionFee(db, slot.sessionId, fee.id)
+				: null
+			const due = feeAmountFor(fee, playerRow, sessionFee, event.startDate)
+			if (chosen) charges.push({ eventFeeId: fee.id, amount: due })
+			else if (due > 0) owed.push(`${feeTypeName} ($${due.toFixed(2)})`)
+		}
+		if (owed.length > 0) {
+			throw new ConflictException(
+				`They still owe the ${owed.join(" and ")}, which must be paid too. Nothing was recorded.`,
+			)
+		}
+		const total = charges.reduce((sum, c) => sum + cents(c.amount), 0)
+		if (total !== cents(amount)) {
+			throw new ConflictException(
+				`Those fees come to $${(total / 100).toFixed(2)}, not $${amount.toFixed(2)}. Nothing was recorded. Reload the page.`,
+			)
+		}
+		const userId =
+			(await this.fees.findRegistrationUserId(db, slot.registrationId!)) ?? playerRow.userId
+		if (userId === null) {
+			throw new BadRequestException(
+				"Neither the registration nor the player has an account to record a payment under. Use the event's cash form.",
+			)
+		}
+		return { charges, total, userId, held }
+	}
+
+	/**
+	 * Undoes cash recorded at check-in by mistake: the payment and its fees are removed. A player
+	 * the cash took off hold stays Reserved, since the online payment it replaced is gone.
+	 */
 	async undoCash(eventId: number, paymentId: number, context: AuditContext): Promise<void> {
+		const slot = await this.repository.slotOfPayment(paymentId)
 		await this.drizzle.db.transaction(async (tx) => {
+			// Locked in the same order as recordCash, so the two can't deadlock.
+			if (slot?.registrationId) {
+				await this.registrations.lockRegistrations(tx, [slot.registrationId])
+				await this.registrations.lockSlotsOfRegistration(tx, slot.registrationId)
+			}
 			const feeRows = await this.repository.feesOfPayment(tx, paymentId)
 			const row = await this.repository.lockPayment(tx, paymentId)
 			if (!row || row.eventId !== eventId || row.paymentKey !== CHECK_IN_KEY) {

@@ -75,7 +75,12 @@ export class DatabaseExceptionFilter implements ExceptionFilter {
 			} else if (dbError.errno === 1452 || dbError.code === "ER_NO_REFERENCED_ROW_2") {
 				status = HttpStatus.BAD_REQUEST
 				message = "Missing referenced record"
-			} else if (dbError.errno === 1205 || dbError.code === "ER_LOCK_WAIT_TIMEOUT") {
+			} else if (
+				dbError.errno === 1205 ||
+				dbError.code === "ER_LOCK_WAIT_TIMEOUT" ||
+				dbError.errno === 1213 ||
+				dbError.code === "ER_LOCK_DEADLOCK"
+			) {
 				status = HttpStatus.SERVICE_UNAVAILABLE
 				message = "The server is busy, please try again in a moment"
 			} else {

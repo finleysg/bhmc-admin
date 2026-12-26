@@ -34,6 +34,8 @@ export interface CheckInFee {
 export interface CheckInCash {
 	paymentId: number
 	amount: number
+	/** How much of it is for required fees, which the player owes again once it is undone. */
+	requiredAmount: number
 	fees: string[]
 }
 

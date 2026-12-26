@@ -138,6 +138,17 @@ export class CheckInRepository {
 		return row ?? null
 	}
 
+	/** The slot of the player a check-in cash payment is for. */
+	async slotOfPayment(paymentId: number) {
+		const [row] = await this.db
+			.select({ slot: registrationSlot })
+			.from(registrationFee)
+			.innerJoin(registrationSlot, eq(registrationFee.registrationSlotId, registrationSlot.id))
+			.where(eq(registrationFee.paymentId, paymentId))
+			.limit(1)
+		return row?.slot ?? null
+	}
+
 	async deleteFees(tx: MySql2Database, feeIds: number[]): Promise<void> {
 		if (feeIds.length === 0) return
 		await tx.delete(registrationFee).where(inArray(registrationFee.id, feeIds))

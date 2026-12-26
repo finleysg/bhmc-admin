@@ -37,6 +37,11 @@ function Cash({ eventId, cash }: { eventId: number; cash: CheckInCash }) {
 			</span>
 			{confirming ? (
 				<>
+					<p className="w-full">
+						They stay registered
+						{cash.requiredAmount > 0 && ` and still owe ${formatCurrency(cash.requiredAmount)}`}.
+						Ask an Event Admin to drop them if they aren&apos;t playing.
+					</p>
 					<Button
 						size="sm"
 						variant="destructive"
