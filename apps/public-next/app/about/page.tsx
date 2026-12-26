@@ -3,14 +3,13 @@ export const dynamic = "force-dynamic"
 import Image from "next/image"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Markdown } from "@/components/markdown"
-import { fetchApi, fetchDjango } from "@/lib/fetchers"
-import { resolvePhotoUrl } from "@/lib/photo-utils"
+import { fetchApi } from "@/lib/fetchers"
 import type { PageContent, PhotoData } from "@/lib/types"
 
 export default async function AboutPage() {
 	const [contentArr, photos] = await Promise.all([
 		fetchApi<PageContent[]>("/public/page-content?key=about-us", { tags: ["page-content"] }),
-		fetchDjango<PhotoData[]>("/photos/random/?take=3", { tags: ["photos"] }),
+		fetchApi<PhotoData[]>("/public/photos/random?take=3", { tags: ["photos"] }),
 	])
 
 	const content = contentArr[0]
@@ -35,7 +34,7 @@ export default async function AboutPage() {
 					{photos.map((photo) => (
 						<div key={photo.id}>
 							<Image
-								src={resolvePhotoUrl(photo.mobile_url)}
+								src={photo.mobile_url}
 								alt={photo.caption ?? "Club photo"}
 								width={900}
 								height={900}

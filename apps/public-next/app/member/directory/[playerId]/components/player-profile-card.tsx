@@ -1,13 +1,12 @@
 import Image from "next/image"
 import { Mail, Phone, Target } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
-import { resolvePhotoUrl } from "@/lib/photo-utils"
-import type { Ace, BoardMember, MajorChampion, PlayerDetail } from "@/lib/types"
+import type { Ace, BoardMember, MajorChampion, PlayerProfile } from "@/lib/types"
 import { PlayerBadges } from "./player-badges"
 import { PlayerTrophies } from "./player-trophies"
 
 interface PlayerProfileCardProps {
-	player: PlayerDetail
+	player: PlayerProfile
 	boardMember?: BoardMember
 	championships: MajorChampion[]
 	aces: Ace[]
@@ -20,9 +19,7 @@ export function PlayerProfileCard({
 	aces,
 }: PlayerProfileCardProps) {
 	const initials = `${player.first_name.charAt(0)}${player.last_name.charAt(0)}`
-	const profileImageUrl = player.profile_picture
-		? resolvePhotoUrl(player.profile_picture.mobile_url)
-		: undefined
+	const profileImageUrl = player.profile_picture ? player.profile_picture.mobile_url : undefined
 
 	return (
 		<Card>

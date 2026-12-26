@@ -6,8 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Markdown } from "@/components/markdown"
 import { DocumentCard } from "@/components/document-card"
 import { DocumentList } from "@/components/document-list"
-import { fetchApi, fetchDjango } from "@/lib/fetchers"
-import { resolvePhotoUrl } from "@/lib/photo-utils"
+import { fetchApi } from "@/lib/fetchers"
 import { currentSeason } from "@/lib/constants"
 import type { DamCupResult, Document, PageContent, PhotoData, StaticDocument } from "@/lib/types"
 import { DamCupResultsTable } from "./components/dam-cup-results-table"
@@ -23,7 +22,7 @@ export default async function DamCupPage() {
 			tags: ["static-documents"],
 		}).catch(() => []),
 		fetchApi<Document[]>("/public/documents?type=D", { revalidate: 3600, tags: ["documents"] }),
-		fetchDjango<PhotoData[]>("/photos/random/?take=2&tag=Dam%20Cup", { tags: ["photos"] }).catch(
+		fetchApi<PhotoData[]>("/public/photos/random?take=2&tag=Dam%20Cup", { tags: ["photos"] }).catch(
 			() => [],
 		),
 	])
@@ -87,7 +86,7 @@ export default async function DamCupPage() {
 									<div key={photo.id}>
 										{/* eslint-disable-next-line @next/no-img-element */}
 										<img
-											src={resolvePhotoUrl(photo.mobile_url)}
+											src={photo.mobile_url}
 											alt={photo.caption ?? "Dam Cup photo"}
 											className="w-full rounded-md"
 										/>

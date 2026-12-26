@@ -20,6 +20,7 @@ import { MailModule } from "./mail/mail.module"
 import { McpModule } from "./mcp/mcp.module"
 import { OAuthModule } from "./oauth"
 import { PayoutsModule } from "./payouts"
+import { MembersModule } from "./members"
 import { PhotosModule } from "./photos"
 import { PostHogModule } from "./posthog"
 import { PublicContentModule } from "./public-content"
@@ -56,6 +57,7 @@ import { StripeModule } from "./stripe/stripe.module"
 		McpModule,
 		OAuthModule,
 		PayoutsModule,
+		MembersModule,
 		PhotosModule,
 		PublicContentModule,
 		PublicEventsModule,

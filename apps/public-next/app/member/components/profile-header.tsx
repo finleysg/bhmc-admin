@@ -4,7 +4,6 @@ import { useState } from "react"
 import { Camera, Loader2 } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
-import { resolvePhotoUrl } from "@/lib/photo-utils"
 import { useUploadPhoto } from "@/lib/hooks/use-upload-photo"
 import type { PlayerDetail } from "@/lib/types"
 import { ProfilePhotoPicker } from "../account/components/profile-photo-picker"
@@ -19,8 +18,6 @@ export function ProfileHeader({ player }: ProfileHeaderProps) {
 
 	const initials = (player.first_name[0] ?? "") + (player.last_name[0] ?? "")
 	const photoUrl = player.profile_picture?.image_url
-		? resolvePhotoUrl(player.profile_picture.image_url)
-		: undefined
 
 	const handleSelectedFile = (file: File) => {
 		const form = new FormData()

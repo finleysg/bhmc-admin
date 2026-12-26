@@ -8,7 +8,6 @@ export function usePlayerScores(season: number, playerId: number | undefined) {
 		queryFn: async () => {
 			const params = new URLSearchParams()
 			if (season > 0) params.set("season", String(season))
-			if (playerId) params.set("player", String(playerId))
 			const response = await fetch(`/api/scores?${params.toString()}`)
 			if (!response.ok) throw new Error("Failed to fetch scores")
 			return response.json() as Promise<PlayerRoundData[]>

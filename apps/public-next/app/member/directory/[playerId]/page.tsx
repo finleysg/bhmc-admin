@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation"
-import { fetchApi, fetchDjangoAuthenticated } from "@/lib/fetchers"
-import type { Ace, BoardMember, MajorChampion, PlayerDetail } from "@/lib/types"
+import { fetchApi, fetchApiAuthenticated } from "@/lib/fetchers"
+import type { Ace, BoardMember, MajorChampion, PlayerProfile } from "@/lib/types"
 import { PlayerProfileCard } from "./components/player-profile-card"
 
 interface PlayerProfilePageProps {
@@ -10,9 +10,9 @@ interface PlayerProfilePageProps {
 export default async function PlayerProfilePage({ params }: PlayerProfilePageProps) {
 	const { playerId } = await params
 
-	let player: PlayerDetail
+	let player: PlayerProfile
 	try {
-		player = await fetchDjangoAuthenticated<PlayerDetail>(`/players/${playerId}/`)
+		player = await fetchApiAuthenticated<PlayerProfile>(`/member/players/${playerId}`)
 	} catch {
 		notFound()
 	}

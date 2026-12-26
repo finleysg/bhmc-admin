@@ -61,12 +61,7 @@ export function PlayerInfo({ player }: PlayerInfoProps) {
 	})
 
 	const onSubmit = (data: PlayerUpdateData) => {
-		updatePlayer(
-			{ id: player.id, data },
-			{
-				onSuccess: () => setMode("view"),
-			},
-		)
+		updatePlayer(data, { onSuccess: () => setMode("view") })
 	}
 
 	const handleCancel = () => {

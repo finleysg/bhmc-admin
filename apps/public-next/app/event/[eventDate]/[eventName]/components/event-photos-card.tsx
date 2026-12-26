@@ -1,7 +1,6 @@
 import Link from "next/link"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { fetchDjango } from "@/lib/fetchers"
-import { resolvePhotoUrl } from "@/lib/photo-utils"
+import { fetchApi } from "@/lib/fetchers"
 import type { PhotoData } from "@/lib/types"
 
 interface EventPhotosCardProps {
@@ -11,8 +10,8 @@ interface EventPhotosCardProps {
 export async function EventPhotosCard({ tag }: EventPhotosCardProps) {
 	let photos: PhotoData[] = []
 	try {
-		photos = await fetchDjango<PhotoData[]>(
-			`/photos/random/?take=1&tag=${encodeURIComponent(tag)}`,
+		photos = await fetchApi<PhotoData[]>(
+			`/public/photos/random?take=1&tag=${encodeURIComponent(tag)}`,
 			{
 				tags: ["photos"],
 			},
@@ -35,7 +34,7 @@ export async function EventPhotosCard({ tag }: EventPhotosCardProps) {
 				<Link href={`/gallery?tag=${encodeURIComponent(tag)}`}>
 					{/* eslint-disable-next-line @next/no-img-element */}
 					<img
-						src={resolvePhotoUrl(photo.mobile_url)}
+						src={photo.mobile_url}
 						alt={photo.caption ?? "Event photo"}
 						className="w-full rounded-md"
 					/>

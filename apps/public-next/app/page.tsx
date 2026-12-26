@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic"
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { fetchApi, fetchDjango } from "@/lib/fetchers"
+import { fetchApi } from "@/lib/fetchers"
 import { currentSeason } from "@/lib/constants"
 import type {
 	Ace,
@@ -50,7 +50,7 @@ export default async function HomePage() {
 		nmpDoc,
 	] = await Promise.all([
 		fetchApi<Announcement[]>("/public/news", { revalidate: 3600, tags: ["announcements"] }),
-		fetchDjango<PhotoData[]>("/photos/random/?take=1", { tags: ["photos"] }),
+		fetchApi<PhotoData[]>("/public/photos/random?take=1", { tags: ["photos"] }),
 		fetchApi<ClubEvent[]>(`/public/events?season=${currentSeason}`, {
 			revalidate: 300,
 			tags: ["events"],

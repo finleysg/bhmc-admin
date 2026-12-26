@@ -5,15 +5,14 @@ import { useQuery } from "@tanstack/react-query"
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { resolvePhotoUrl } from "@/lib/photo-utils"
-import type { PaginatedResponse, PhotoData } from "@/lib/types"
+import type { PhotoData, PhotoPage } from "@/lib/types"
 
-async function fetchPhotos(page: number, tag?: string): Promise<PaginatedResponse<PhotoData>> {
+async function fetchPhotos(page: number, tag?: string): Promise<PhotoPage> {
 	const params = new URLSearchParams({ page: String(page) })
 	if (tag) params.set("tags", tag)
 	const response = await fetch(`/api/photos?${params.toString()}`)
 	if (!response.ok) throw new Error("Failed to fetch photos")
-	return response.json() as Promise<PaginatedResponse<PhotoData>>
+	return response.json() as Promise<PhotoPage>
 }
 
 interface PhotoGridProps {
@@ -55,7 +54,7 @@ export function PhotoGrid({ tag }: PhotoGridProps) {
 					>
 						{/* eslint-disable-next-line @next/no-img-element */}
 						<img
-							src={resolvePhotoUrl(photo.mobile_url)}
+							src={photo.mobile_url}
 							alt={photo.caption ?? "Photo"}
 							className="aspect-square w-full object-cover transition-transform group-hover:scale-105"
 						/>
@@ -91,7 +90,7 @@ export function PhotoGrid({ tag }: PhotoGridProps) {
 						<div>
 							{/* eslint-disable-next-line @next/no-img-element */}
 							<img
-								src={resolvePhotoUrl(selectedPhoto.web_url)}
+								src={selectedPhoto.web_url}
 								alt={selectedPhoto.caption ?? "Photo"}
 								className="w-full rounded-md"
 							/>

@@ -5,7 +5,7 @@ Goal: turn off `bhmc-backend`. The [admin modernization](admin-modernization-pla
 | Stage | What                                          | Depends on    | Status      |
 | ----- | --------------------------------------------- | ------------- | ----------- |
 | 1     | Sign-in and accounts                          |               | Released    |
-| 2     | Photo sizes                                   |               | Merged      |
+| 2     | Photo sizes                                   |               | Released    |
 | 3     | The public site's reads, profile, and friends | 2, for photos | In progress |
 | 4     | Take Django off the internet                  | 1, 3, 6       | Not started |
 | 5     | Schema migrations                             |               | Released    |
@@ -32,17 +32,17 @@ Activation and reset links sent in the three days before the public site is depl
 
 The API makes the mobile (900 px) and web (1600 px) sizes at upload, under `photos/renditions/` in the media bucket. Django keeps making its own copies until the public site stops reading photos from it.
 
-**Release:** no migration and no backend release. Deploy the API, then make the sizes for existing photos by running `node dist/photos/scripts/backfill-renditions.js` in its container (add `--dry-run` to see what it would do). This must be done before stage 3 switches the public site's photos.
+**Release:** no migration and no backend release. Deploy the API, then make the sizes for existing photos by running `node dist/photos/scripts/backfill-renditions.js` in its container (add `--dry-run` to see what it would do). Done on 2026-12-25 for all 279 photos.
 
 ## 3. The public site's reads, profile, and friends
 
 Add public versions of the reads to the API and switch the site to them, in three releases:
 
-1. **Club content:** news, page content, documents, club documents, policies, aces, board, champions, low scores, Dam Cup. Photos follow once stage 2 is released and backfilled.
+1. **Club content:** news, page content, documents, club documents, policies, aces, board, champions, low scores, Dam Cup.
 2. **Events:** events and calendar, tee sheets, registrations, pairings.
-3. **Members:** results, points, scores, player profiles, saving a profile, friends.
+3. **Members and photos:** results, points, scores, player profiles, saving a profile, friends, the gallery. The public site then no longer calls Django.
 
-The API serves these under `/public` (`src/public-content`, `src/public-events`), with Django's filters and bodies, so each page only changes where it reads from. What belongs to the signed-in member (their registration, events, and tee times) is found from their token instead of a player id in the address. **Release:** the API first, then the public site.
+The API serves these under `/public` (`src/public-content`, `src/public-events`), with Django's filters and bodies, so each page only changes where it reads from. What belongs to the signed-in member (their registration, events, and tee times) is found from their token instead of a player id in the address. A member's own pages are under `/member` (`src/members`). **Release:** the API first, then the public site.
 
 Player details in public responses are names only; contact details and birth dates need a signed-in member. "Top points" follows the live procedures, which read `events_tournamentpoints` (the copies in `backend/sql` are older and read `damcup_seasonlongpoints`). Three stored procedures go with this stage: `GetFriends`, `TopGrossPoints`, and `TopNetPoints`.
 
@@ -62,7 +62,7 @@ Decide for each whether it needs an admin screen, a script, or nothing: courses,
 
 ## 7. Shut down
 
-- Remove the CapRover app, the `backend-v` pipeline, `NEXT_PUBLIC_DJANGO_URL` and `DJANGO_API_URL`, the hostname, and `backend/`.
+- Remove the CapRover app, the `backend-v` pipeline, `NEXT_PUBLIC_DJANGO_URL` (GitHub variable) and `DJANGO_API_URL` (on the CapRover sites), the hostname, and `backend/`.
 - Drop unused tables (Django's own, `historical*`, retired features) after a backup, and update the schema diagram.
 - Rename what is still called Django (`DjangoUser`, `DjangoAuthService`, `lib/django-auth.ts`).
 - Keep the `bhmc` bucket: it holds the documents and photos.
