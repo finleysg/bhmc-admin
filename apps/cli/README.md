@@ -124,7 +124,7 @@ Tokens are stored per API URL, so a local login and a production login don't int
 ## Conventions for commands
 
 - **Output is JSON.** A command prints its result as JSON on stdout. A failure prints `{ "error": { "message", "status" } }` on stderr and exits with code 1. Prompts go to stderr.
-- **Commands call the NestJS API**, not Django or the database. Business rules, permissions, and auditing live there. `ApiClient` sends the operator's token and `X-Admin-Client: cli`.
+- **Commands call the NestJS API**, not the database. Business rules, permissions, and auditing live there. `ApiClient` sends the operator's token and `X-Admin-Client: cli`.
 - **Changes are dry runs unless `--apply` is given.** A command that changes data prints a preview of exactly what it would do and changes nothing. With `--apply` it makes the change and prints the result. The API endpoint behind it should support the preview, so the preview and the real run share one code path.
 - **Lists are paged** ([ADR 0008](../../docs/adr/0008-admin-lists-paged-records-addressable.md)). A list command takes `--search`, `--page`, and `--page-size` (via `listQuery` in `src/paging.ts`) and prints the API's `{ items, total, page, pageSize }`. Look a record up by id with its `GET /<things>/:id` endpoint, not by scanning a list.
 - **One command per operation**, named for what it does (`readiness`, `inspect registration`, `season roll-forward`, `fees change`). Add the command to `src/index.ts` and its logic to a testable function that takes a `CommandContext`.

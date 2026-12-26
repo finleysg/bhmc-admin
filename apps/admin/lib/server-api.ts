@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation"
 
 /**
  * Server-side access to the NestJS API for Server Components and Server
- * Actions (ADR 0005). Forwards the Django `access_token` cookie.
+ * Actions (ADR 0005). Forwards the `access_token` cookie.
  */
 
 export type ApiResult<T> =

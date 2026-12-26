@@ -10,6 +10,5 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 		backendPath: `/library/files/${encodeURIComponent(id)}/versions`,
 		method: "POST",
 		formData: await request.formData(),
-		apiBaseUrl: process.env.API_URL,
 	})
 }

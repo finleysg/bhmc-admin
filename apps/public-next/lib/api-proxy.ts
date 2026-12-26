@@ -7,7 +7,6 @@ interface FetchWithAuthOptions {
 	body?: unknown
 	responseType?: "json" | "binary"
 	filename?: string
-	apiBaseUrl?: string
 	/** Header names to forward from the incoming request to the backend */
 	forwardHeaders?: string[]
 }
@@ -16,7 +15,6 @@ interface FetchPublicOptions {
 	backendPath: string
 	method?: "GET" | "POST"
 	body?: unknown
-	apiBaseUrl?: string
 }
 
 function getAuthToken(request: NextRequest): string | null {
@@ -31,7 +29,6 @@ export async function fetchWithAuth({
 	body,
 	responseType = "json",
 	filename,
-	apiBaseUrl,
 	forwardHeaders,
 }: FetchWithAuthOptions): Promise<NextResponse> {
 	try {
@@ -41,7 +38,7 @@ export async function fetchWithAuth({
 			return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 		}
 
-		const apiUrl = apiBaseUrl ?? process.env.API_URL
+		const apiUrl = process.env.API_URL
 		if (!apiUrl) {
 			return NextResponse.json({ error: "API URL not configured" }, { status: 500 })
 		}
@@ -116,10 +113,9 @@ export async function fetchPublic({
 	backendPath,
 	method = "GET",
 	body,
-	apiBaseUrl,
 }: FetchPublicOptions): Promise<NextResponse> {
 	try {
-		const apiUrl = apiBaseUrl ?? process.env.API_URL
+		const apiUrl = process.env.API_URL
 		if (!apiUrl) {
 			return NextResponse.json({ error: "API URL not configured" }, { status: 500 })
 		}

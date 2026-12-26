@@ -1,13 +1,13 @@
 import { z } from "zod"
 
-import { PAGE_SIZES, type AdminRole, type DjangoUser } from "@repo/domain/types"
+import { PAGE_SIZES, type AdminRole, type AuthUser } from "@repo/domain/types"
 
 import type { AuditContext } from "../audit"
 import { parsePaging, type Paging } from "../common"
 
 /** The user a tool runs for, and the audit context its changes are recorded under. */
 export interface ToolContext {
-	user: DjangoUser
+	user: AuthUser
 	audit: AuditContext
 }
 

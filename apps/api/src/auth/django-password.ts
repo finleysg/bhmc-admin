@@ -5,7 +5,7 @@ import { safeEqual } from "../oauth/crypto"
 
 const pbkdf2Async = promisify(pbkdf2)
 
-/** Django 5.2's default. Keep them equal while Django can still sign users in to its admin. */
+/** Django 5.2's default, which the existing hashes were made with. */
 const ITERATIONS = 1_000_000
 
 /**
@@ -26,7 +26,7 @@ export async function verifyDjangoPassword(password: string, encoded: string): P
 /** Matches no password, and takes as long to check as a real hash. */
 export const UNMATCHABLE_HASH = `pbkdf2_sha256$${ITERATIONS}$none$${Buffer.alloc(32).toString("base64")}`
 
-/** Hashes a password in Django's default format, so Django can still check it. */
+/** Hashes a password in Django's default format, like the existing ones. */
 export async function hashDjangoPassword(password: string): Promise<string> {
 	const salt = randomBytes(16).toString("hex")
 	const hash = await pbkdf2Async(password, salt, ITERATIONS, 32, "sha256")

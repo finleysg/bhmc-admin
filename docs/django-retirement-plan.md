@@ -6,11 +6,11 @@ Goal: turn off `bhmc-backend`. The [admin modernization](admin-modernization-pla
 | ----- | --------------------------------------------- | ------------- | ----------- |
 | 1     | Sign-in and accounts                          |               | Released    |
 | 2     | Photo sizes                                   |               | Released    |
-| 3     | The public site's reads, profile, and friends | 2, for photos | In progress |
-| 4     | Take Django off the internet                  | 1, 3, 6       | Not started |
+| 3     | The public site's reads, profile, and friends | 2, for photos | Released    |
+| 4     | Take Django off the internet                  | 1, 3, 6       | In progress |
 | 5     | Schema migrations                             |               | Released    |
-| 6     | Records only editable in Django admin         |               | In progress |
-| 7     | Shut down                                     | 4, 5          | Not started |
+| 6     | Records only editable in Django admin         |               | Released    |
+| 7     | Shut down                                     | 4, 5          | In progress |
 
 Stages 2, 5, and 6 don't depend on stage 1 and can be done alongside it.
 
@@ -44,7 +44,7 @@ Add public versions of the reads to the API and switch the site to them, in thre
 
 The API serves these under `/public` (`src/public-content`, `src/public-events`), with Django's filters and bodies, so each page only changes where it reads from. What belongs to the signed-in member (their registration, events, and tee times) is found from their token instead of a player id in the address. A member's own pages are under `/member` (`src/members`). **Release:** the API first, then the public site.
 
-Player details in public responses are names only; contact details and birth dates need a signed-in member. "Top points" follows the live procedures, which read `events_tournamentpoints` (the copies in `backend/sql` are older and read `damcup_seasonlongpoints`). Three stored procedures go with this stage: `GetFriends`, `TopGrossPoints`, and `TopNetPoints`.
+Player details in public responses are names only; contact details and birth dates need a signed-in member. "Top points" follows the live procedures, which read `events_tournamentpoints` (the copies that were in `backend/sql` were older and read `damcup_seasonlongpoints`). Three stored procedures go with this stage: `GetFriends`, `TopGrossPoints`, and `TopNetPoints`.
 
 ## 4. Take Django off the internet
 
@@ -66,11 +66,18 @@ Nothing else needs one. Holes, pars, tees, rounds, tournaments, pairings, and sc
 
 ## 7. Shut down
 
-- Remove the CapRover app, the `backend-v` pipeline, `NEXT_PUBLIC_DJANGO_URL` (GitHub variable) and `DJANGO_API_URL` (on the CapRover sites), the hostname, and `backend/`.
-- Drop unused tables (Django's own, `historical*`, retired features) after a backup, and update the schema diagram.
-- Rename what is still called Django (`DjangoUser`, `DjangoAuthService`, `lib/django-auth.ts`).
+In the repository (merge once Django is off):
+
+- Remove `backend/`, the `backend-v` pipeline, and the local `backend` service. The SQL queries kept from `backend/sql` are in `scripts/sql`.
+- Rename what was called Django: `DjangoUser` is `AuthUser`, `DjangoAuthService` is `AuthUserService`, and `lib/django-auth.ts` is `lib/auth.ts`.
+
+On the server and GitHub:
+
+- Remove the `bhmc-backend` CapRover app and its hostname, `DJANGO_API_URL` from the sites' settings, and the `NEXT_PUBLIC_DJANGO_URL` and `CAPROVER_BACKEND_APP` variables and `CAPROVER_BACKEND_TOKEN` secret on GitHub.
 - Keep the `bhmc` bucket: it holds the documents and photos.
+
+Last, drop the unused tables (Django's own, `historical*`, retired features) after a backup, and update the schema diagram.
 
 ## Not checked
 
-Scheduled jobs on the live server, stored procedures that differ from `backend/sql`, and whether the older `bhmc` and `bhmc-api` repositories still call Django.
+Scheduled jobs on the live server, and whether the older `bhmc` and `bhmc-api` repositories still call Django.

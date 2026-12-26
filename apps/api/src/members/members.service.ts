@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, ne, or } from "drizzle-orm"
 import { z } from "zod"
 
 import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common"
-import type { DjangoUser } from "@repo/domain/types"
+import type { AuthUser } from "@repo/domain/types"
 
 import type { AuditContext } from "../audit"
 import { AuthUserRepository } from "../auth"
@@ -99,7 +99,7 @@ export class MembersService {
 	}
 
 	/** Saves a member's own details. Their sign-in email and name change with them. */
-	async updatePlayer(user: DjangoUser, body: unknown, audit: AuditContext): Promise<void> {
+	async updatePlayer(user: AuthUser, body: unknown, audit: AuditContext): Promise<void> {
 		const input = parseBody(profileSchema, body)
 		const taken = await this.drizzle.db
 			.select({ email: player.email, ghin: player.ghin })

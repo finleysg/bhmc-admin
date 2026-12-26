@@ -5,11 +5,11 @@ import type { App } from "supertest/types"
 
 import { INestApplication } from "@nestjs/common"
 import { Test } from "@nestjs/testing"
-import type { DjangoUser } from "@repo/domain/types"
+import type { AuthUser } from "@repo/domain/types"
 
 import { AppModule } from "../../../src/app.module"
 import { authUser } from "../../../src/database"
-import { DjangoAuthService } from "../../../src/auth/django-auth.service"
+import { AuthUserService } from "../../../src/auth/auth-user.service"
 import { LibraryStorageService } from "../../../src/library"
 import { MailService } from "../../../src/mail/mail.service"
 import { mediaKey, MediaStorageService } from "../../../src/media"
@@ -47,7 +47,7 @@ export interface TestApp {
 	 */
 	media: Fake
 	/** Supertest client; pass a user to send their auth token. */
-	http(user?: DjangoUser): {
+	http(user?: AuthUser): {
 		get: (url: string) => request.Test
 		post: (url: string) => request.Test
 		put: (url: string) => request.Test
@@ -69,7 +69,7 @@ export async function createTestApp(
 		realTokens?: boolean
 	} = {},
 ): Promise<TestApp> {
-	const users = new Map<string, DjangoUser>()
+	const users = new Map<string, AuthUser>()
 	const mail = createFake()
 	const stripe = createFake()
 	const storage = createFake()
@@ -96,7 +96,7 @@ export async function createTestApp(
 		.overrideProvider(MediaStorageService)
 		.useValue(media)
 	if (!options.realTokens) {
-		builder.overrideProvider(DjangoAuthService).useValue({
+		builder.overrideProvider(AuthUserService).useValue({
 			validateToken: (token: string) => Promise.resolve(users.get(token) ?? null),
 			// The registering user an admin registration emails.
 			findById: async (id: number) => {
@@ -116,7 +116,7 @@ export async function createTestApp(
 	app.use(cookieParser())
 	await app.init()
 
-	const http = (user?: DjangoUser) => {
+	const http = (user?: AuthUser) => {
 		const server = request(app.getHttpServer() as App)
 		const withAuth = (req: request.Test) => {
 			if (!user) return req

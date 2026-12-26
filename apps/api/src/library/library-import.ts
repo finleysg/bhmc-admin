@@ -3,7 +3,7 @@ import { readdir, readFile, stat } from "node:fs/promises"
 import * as path from "node:path"
 
 import { Inject, Injectable } from "@nestjs/common"
-import { LIBRARY_MAX_DEPTH, LIBRARY_MAX_FILE_BYTES, type DjangoUser } from "@repo/domain/types"
+import { LIBRARY_MAX_DEPTH, LIBRARY_MAX_FILE_BYTES, type AuthUser } from "@repo/domain/types"
 
 import { checkFileType } from "./file-types"
 import { LibraryRepository } from "./library.repository"
@@ -164,7 +164,7 @@ export class LibraryImporter {
 	private async actor(email: string): Promise<LibraryActor> {
 		const row = await this.repository.findUserByEmail(email)
 		if (!row) throw new Error(`No active user with email ${email}`)
-		const user: DjangoUser = {
+		const user: AuthUser = {
 			id: row.userId,
 			email: row.email,
 			firstName: row.firstName,

@@ -1,9 +1,9 @@
-import { hasAdminRole, transformDjangoUser } from "../functions/auth"
-import type { DjangoUser, DjangoUserResponse } from "../types"
+import { hasAdminRole, transformAuthUser } from "../functions/auth"
+import type { AuthUser, AuthUserResponse } from "../types"
 
-describe("transformDjangoUser", () => {
+describe("transformAuthUser", () => {
 	it("transforms snake_case properties to camelCase", () => {
-		const response: DjangoUserResponse = {
+		const response: AuthUserResponse = {
 			id: 1,
 			email: "john@example.com",
 			first_name: "John",
@@ -17,7 +17,7 @@ describe("transformDjangoUser", () => {
 			groups: [{ name: "Event Admin" }, { name: "Paul Helpers" }],
 		}
 
-		const result = transformDjangoUser(response)
+		const result = transformAuthUser(response)
 
 		expect(result.id).toBe(1)
 		expect(result.email).toBe("john@example.com")
@@ -33,7 +33,7 @@ describe("transformDjangoUser", () => {
 	})
 
 	it("handles null optional values", () => {
-		const response: DjangoUserResponse = {
+		const response: AuthUserResponse = {
 			id: 2,
 			email: "jane@example.com",
 			first_name: "Jane",
@@ -47,14 +47,14 @@ describe("transformDjangoUser", () => {
 			groups: [],
 		}
 
-		const result = transformDjangoUser(response)
+		const result = transformAuthUser(response)
 
 		expect(result.ghin).toBeNull()
 		expect(result.birthDate).toBeNull()
 	})
 
 	it("preserves all boolean flags correctly", () => {
-		const staffUser: DjangoUserResponse = {
+		const staffUser: AuthUserResponse = {
 			id: 3,
 			email: "staff@example.com",
 			first_name: "Staff",
@@ -68,7 +68,7 @@ describe("transformDjangoUser", () => {
 			groups: [],
 		}
 
-		const result = transformDjangoUser(staffUser)
+		const result = transformAuthUser(staffUser)
 
 		expect(result.isActive).toBe(true)
 		expect(result.isStaff).toBe(true)
@@ -76,7 +76,7 @@ describe("transformDjangoUser", () => {
 	})
 
 	it("preserves inactive user state", () => {
-		const inactiveUser: DjangoUserResponse = {
+		const inactiveUser: AuthUserResponse = {
 			id: 4,
 			email: "inactive@example.com",
 			first_name: "Inactive",
@@ -90,14 +90,14 @@ describe("transformDjangoUser", () => {
 			groups: [],
 		}
 
-		const result = transformDjangoUser(inactiveUser)
+		const result = transformAuthUser(inactiveUser)
 
 		expect(result.isActive).toBe(false)
 	})
 })
 
 describe("hasAdminRole", () => {
-	const user = (overrides: Partial<DjangoUser>): DjangoUser => ({
+	const user = (overrides: Partial<AuthUser>): AuthUser => ({
 		id: 1,
 		email: "a@example.com",
 		firstName: "A",

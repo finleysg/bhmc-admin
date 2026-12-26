@@ -3,7 +3,7 @@
 import { FormEvent, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
-import { register, type RegisterResult } from "@/lib/django-auth"
+import { register, type RegisterResult } from "@/lib/auth"
 import { RegisterAccountSchema, type RegisterData } from "@/lib/schemas/auth"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"

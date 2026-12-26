@@ -1,4 +1,4 @@
-export interface DjangoUserResponse {
+export interface AuthUserResponse {
 	id: number
 	email: string
 	first_name: string
@@ -12,7 +12,7 @@ export interface DjangoUserResponse {
 	groups: { name: string }[]
 }
 
-export interface DjangoUser {
+export interface AuthUser {
 	id: number
 	email: string
 	firstName: string

@@ -5,7 +5,7 @@ import {
 	Injectable,
 	NotFoundException,
 } from "@nestjs/common"
-import type { Choice, DjangoUser, Page, Photo, Tag, TagUsage } from "@repo/domain/types"
+import type { Choice, AuthUser, Page, Photo, Tag, TagUsage } from "@repo/domain/types"
 import sharp from "sharp"
 import { z } from "zod"
 
@@ -87,7 +87,7 @@ const toTagUsage = (r: TagCounts): TagUsage => ({
 	events: r.events,
 })
 
-function displayName(user: DjangoUser): string {
+function displayName(user: AuthUser): string {
 	return `${user.firstName} ${user.lastName}`.trim()
 }
 
@@ -126,7 +126,7 @@ export class PhotosService {
 	async create(
 		body: unknown,
 		file: PhotoFile | undefined,
-		user: DjangoUser,
+		user: AuthUser,
 		context: AuditContext,
 	): Promise<Photo> {
 		const fields = parseBody(photoFields, body)
@@ -159,7 +159,7 @@ export class PhotosService {
 	/** Uploads the signed-in member's own profile picture. */
 	async uploadProfilePicture(
 		file: PhotoFile | undefined,
-		user: DjangoUser,
+		user: AuthUser,
 		context: AuditContext,
 	): Promise<Photo> {
 		const image = await requireImage(file)

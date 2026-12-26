@@ -2,12 +2,12 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react"
 
-import { getCurrentUser, login as djangoLogin, logout as djangoLogout } from "./django-auth"
+import { getCurrentUser, login as signIn, logout as signOut } from "./auth"
 import { hasAdminRole } from "@repo/domain/functions"
-import { DjangoUser } from "@repo/domain/types"
+import { AuthUser } from "@repo/domain/types"
 
 interface AuthContextType {
-	user: DjangoUser | null
+	user: AuthUser | null
 	isLoading: boolean
 	isAuthenticated: boolean
 	/** Holds Event Admin or Club Admin (superusers hold both) */
@@ -21,7 +21,7 @@ interface AuthContextType {
 	login: (
 		email: string,
 		password: string,
-	) => Promise<{ success: true; user: DjangoUser } | { success: false; error: string }>
+	) => Promise<{ success: true; user: AuthUser } | { success: false; error: string }>
 	/** Resolves to false, leaving the user signed in, if the server did not sign them out */
 	logout: () => Promise<boolean>
 	refreshUser: () => Promise<void>
@@ -30,7 +30,7 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-	const [user, setUser] = useState<DjangoUser | null>(null)
+	const [user, setUser] = useState<AuthUser | null>(null)
 	const [isLoading, setIsLoading] = useState(true)
 
 	const refreshUser = useCallback(async () => {
@@ -62,7 +62,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 	}, [])
 
 	const login = useCallback(async (email: string, password: string) => {
-		const result = await djangoLogin(email, password)
+		const result = await signIn(email, password)
 		if (result.success === false) {
 			return { success: false as const, error: result.error }
 		}
@@ -71,7 +71,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 	}, [])
 
 	const logout = useCallback(async () => {
-		const { success } = await djangoLogout()
+		const { success } = await signOut()
 		if (success) setUser(null)
 		return success
 	}, [])

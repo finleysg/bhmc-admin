@@ -11,4 +11,3 @@ coverage
 pnpm-lock.yaml
 /*.log
 .venv
-backend/templates

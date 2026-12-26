@@ -90,7 +90,7 @@ const PUBLIC_TAGS = ["announcements"]
 
 /**
  * The news items on the public home page (Club Admin). Each write is audited and clears the
- * public site's cache. Django keeps serving them to the public site.
+ * public site's cache.
  */
 @Injectable()
 export class AnnouncementsService {

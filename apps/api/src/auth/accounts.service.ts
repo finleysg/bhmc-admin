@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm"
 import { z } from "zod"
 
 import { Inject, Injectable, Logger } from "@nestjs/common"
-import type { DjangoUser } from "@repo/domain/types"
+import type { AuthUser } from "@repo/domain/types"
 
 import { type AuthUserRow, DrizzleService, player, toDbString } from "../database"
 import { isDuplicateEntryError } from "../database/database-exception.filter"
@@ -43,8 +43,7 @@ const changeSchema = z.object({ current_password: z.string().trim(), new_passwor
 
 /**
  * Sign-in and accounts, moved here from Django (Djoser). It works on Django's own tables and
- * password format, so passwords and signed-in browsers carry over, and Django keeps accepting
- * the same tokens while the public site still reads from it (ADR 0009).
+ * password format, so passwords and signed-in browsers carried over (ADR 0009).
  */
 @Injectable()
 export class AccountsService {
@@ -158,7 +157,7 @@ export class AccountsService {
 	}
 
 	/** Returns a new token for the caller: the old one, and every other device, is signed out. */
-	async changePassword(current: DjangoUser, body: unknown): Promise<string> {
+	async changePassword(current: AuthUser, body: unknown): Promise<string> {
 		const input = parse(changeSchema, body)
 		const user = await this.users.findById(current.id)
 		if (!user || !(await verifyDjangoPassword(input.current_password, user.password))) {

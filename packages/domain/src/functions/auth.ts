@@ -1,7 +1,7 @@
-import { ADMIN_ROLE_GROUPS, AdminRole, DjangoUserResponse, DjangoUser } from "../types"
+import { ADMIN_ROLE_GROUPS, AdminRole, AuthUserResponse, AuthUser } from "../types"
 
 // Helper function to transform API response
-export function transformDjangoUser(response: DjangoUserResponse): DjangoUser {
+export function transformAuthUser(response: AuthUserResponse): AuthUser {
 	return {
 		id: response.id,
 		email: response.email,
@@ -18,7 +18,7 @@ export function transformDjangoUser(response: DjangoUserResponse): DjangoUser {
 }
 
 /** True if the user holds any of the roles. Superusers hold every role. */
-export function hasAdminRole(user: DjangoUser, roles: AdminRole[]): boolean {
+export function hasAdminRole(user: AuthUser, roles: AdminRole[]): boolean {
 	if (user.isSuperuser) return true
 	return roles.some((role) => user.groups.includes(ADMIN_ROLE_GROUPS[role]))
 }

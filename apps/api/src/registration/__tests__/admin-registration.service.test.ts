@@ -2,7 +2,7 @@ import { BadRequestException, NotFoundException } from "@nestjs/common"
 import {
 	RegistrationStatusChoices,
 	type CompleteClubEvent,
-	type DjangoUser,
+	type AuthUser,
 } from "@repo/domain/types"
 
 import { AdminRegistrationService } from "../services/admin-registration.service"
@@ -27,7 +27,7 @@ import type {
 // Test Fixtures
 // =============================================================================
 
-const createDjangoUser = (overrides: Partial<DjangoUser> = {}): DjangoUser => ({
+const createAuthUser = (overrides: Partial<AuthUser> = {}): AuthUser => ({
 	id: 10,
 	firstName: "John",
 	lastName: "Doe",
@@ -218,7 +218,7 @@ const createMockCoursesService = () => ({
 	findCourseWithHolesById: jest.fn(),
 })
 
-const createMockDjangoAuthService = () => ({
+const createMockAuthUserService = () => ({
 	findById: jest.fn(),
 })
 
@@ -236,7 +236,7 @@ function createService() {
 	const paymentsRepository = createMockPaymentsRepository()
 	const eventsService = createMockEventsService()
 	const coursesService = createMockCoursesService()
-	const authService = createMockDjangoAuthService()
+	const authService = createMockAuthUserService()
 	const mailService = createMockMailService()
 	const broadcastService = createMockBroadcastService()
 
@@ -272,7 +272,7 @@ describe("AdminRegistrationService", () => {
 			const { service, eventsService, repository, coursesService, authService, mailService } =
 				createService()
 			const event = createCompleteClubEvent()
-			const user = createDjangoUser()
+			const user = createAuthUser()
 
 			eventsService.getCompleteClubEventById.mockResolvedValue(event)
 			repository.findRegistrationFullById.mockResolvedValue(createRegistrationFull())
@@ -296,7 +296,7 @@ describe("AdminRegistrationService", () => {
 			const { service, eventsService, repository, coursesService, authService, mailService } =
 				createService()
 			const event = createCompleteClubEvent()
-			const user = createDjangoUser({ id: 10 })
+			const user = createAuthUser({ id: 10 })
 
 			eventsService.getCompleteClubEventById.mockResolvedValue(event)
 			repository.findRegistrationFullById.mockResolvedValue(createRegistrationFull({ userId: 10 }))

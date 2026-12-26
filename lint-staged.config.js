@@ -26,9 +26,6 @@ export default {
 		`prettier --write ${filenames.join(" ")}`,
 	],
 
-	// backend Python files - ruff lint + format
-	"backend/**/*.py": ["ruff check --fix", "ruff format"],
-
 	// Other files - just prettier
 	"*.{json,md,yml,yaml,css,scss}": ["prettier --write"],
 }

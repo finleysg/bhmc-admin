@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm"
 import type { MySql2Database } from "drizzle-orm/mysql2"
 
 import { Inject, Injectable } from "@nestjs/common"
-import type { DjangoUser } from "@repo/domain/types"
+import type { AuthUser } from "@repo/domain/types"
 
 import {
 	authGroup,
@@ -65,7 +65,7 @@ export class AuthUserRepository {
 	}
 
 	/** The user with their groups. */
-	async findUser(userId: number): Promise<DjangoUser | null> {
+	async findUser(userId: number): Promise<AuthUser | null> {
 		const [row] = await this.drizzle.db
 			.select({
 				user: authUser,
@@ -100,7 +100,7 @@ export class AuthUserRepository {
 	}
 
 	/** The active user behind a sign-in token, or null. */
-	async findUserByToken(key: string): Promise<DjangoUser | null> {
+	async findUserByToken(key: string): Promise<AuthUser | null> {
 		const [row] = await this.drizzle.db
 			.select({ userId: authtoken.userId })
 			.from(authtoken)

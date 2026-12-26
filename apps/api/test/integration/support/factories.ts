@@ -6,7 +6,7 @@ import {
 	RegistrationTypeChoices,
 	StartTypeChoices,
 	type AdminRole,
-	type DjangoUser,
+	type AuthUser,
 	ADMIN_ROLE_GROUPS,
 } from "@repo/domain/types"
 
@@ -36,7 +36,7 @@ let seq = 0
 const next = () => ++seq
 const now = () => new Date().toISOString().slice(0, 19).replace("T", " ")
 
-export interface TestUser extends DjangoUser {
+export interface TestUser extends AuthUser {
 	playerId: number
 }
 
@@ -49,7 +49,7 @@ export function djangoPassword(password: string): string {
 
 /**
  * Creates an auth_user and its player. `roles` become the user's groups, both in
- * auth_user_groups and as returned by the (faked) Django token check. Without a
+ * auth_user_groups and as returned by the (faked) token check. Without a
  * `password` the user has Django's unusable password.
  */
 export async function createUser(

@@ -73,7 +73,7 @@ export default async function PhotosPage({
 					{
 						header: "Photo",
 						cell: (photo) => (
-							// eslint-disable-next-line @next/no-img-element -- media bucket images, already sized by Django
+							// eslint-disable-next-line @next/no-img-element -- media bucket images, already sized by the API
 							<img src={photo.imageUrl} alt="" className="h-12 w-16 rounded object-cover" />
 						),
 						hideBelow: "sm",
