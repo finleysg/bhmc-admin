@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation"
-import { fetchDjangoAuthenticated } from "@/lib/fetchers"
+import { fetchApi, fetchDjangoAuthenticated } from "@/lib/fetchers"
 import type { Ace, BoardMember, MajorChampion, PlayerDetail } from "@/lib/types"
 import { PlayerProfileCard } from "./components/player-profile-card"
 
@@ -18,9 +18,9 @@ export default async function PlayerProfilePage({ params }: PlayerProfilePagePro
 	}
 
 	const [boardMembers, championships, aces] = await Promise.all([
-		fetchDjangoAuthenticated<BoardMember[]>("/board/").catch(() => []),
-		fetchDjangoAuthenticated<MajorChampion[]>(`/champions/?player=${playerId}`).catch(() => []),
-		fetchDjangoAuthenticated<Ace[]>(`/aces/?player_id=${playerId}`).catch(() => []),
+		fetchApi<BoardMember[]>("/public/board", { tags: ["board"] }).catch(() => []),
+		fetchApi<MajorChampion[]>(`/public/champions?player=${playerId}`).catch(() => []),
+		fetchApi<Ace[]>(`/public/aces?player_id=${playerId}`, { tags: ["aces"] }).catch(() => []),
 	])
 
 	const boardMember = boardMembers.find((m) => m.player.id === Number(playerId))

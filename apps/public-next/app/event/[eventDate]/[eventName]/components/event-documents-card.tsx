@@ -1,6 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { DocumentCard } from "@/components/document-card"
-import { fetchApi, fetchDjango } from "@/lib/fetchers"
+import { fetchApi } from "@/lib/fetchers"
 import type { Document } from "@/lib/types"
 
 /** A document published from the club's document library (see /api/library/[id]). */
@@ -17,7 +17,7 @@ interface EventDocumentsCardProps {
 
 export async function EventDocumentsCard({ eventId }: EventDocumentsCardProps) {
 	const [legacy, published] = await Promise.all([
-		fetchDjango<Document[]>(`/documents/?event_id=${eventId}`, { tags: ["documents"] }).catch(
+		fetchApi<Document[]>(`/public/documents?event_id=${eventId}`, { tags: ["documents"] }).catch(
 			() => [] as Document[],
 		),
 		fetchApi<PublishedDocument[]>(`/public/events/${eventId}/documents`, {

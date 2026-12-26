@@ -1,20 +1,21 @@
 import { useQuery } from "@tanstack/react-query"
 
+import { RegistrationStatus } from "../registration/types"
 import type { RegistrationSlot } from "../types"
 
 export function useOpenSlots(eventId: number, holeId: number, startingOrder: number) {
 	return useQuery({
 		queryKey: ["open-slots", eventId, holeId, startingOrder],
 		queryFn: async () => {
-			const params = new URLSearchParams({
-				event_id: String(eventId),
-				hole_id: String(holeId),
-				starting_order: String(startingOrder),
-				is_open: "True",
-			})
-			const response = await fetch(`/api/registration-slots?${params.toString()}`)
+			const response = await fetch(`/api/registration-slots?event_id=${eventId}`)
 			if (!response.ok) throw new Error("Failed to fetch open slots")
-			return response.json() as Promise<RegistrationSlot[]>
+			const slots = (await response.json()) as RegistrationSlot[]
+			return slots.filter(
+				(s) =>
+					s.hole === holeId &&
+					s.starting_order === startingOrder &&
+					s.status === RegistrationStatus.Available,
+			)
 		},
 		enabled: !!eventId && !!holeId && startingOrder != null,
 		staleTime: Infinity,

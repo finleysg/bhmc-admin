@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Golf tournament management system for Bunker Hills Men's Club (BHMC). This monorepo contains the admin API, admin web dashboard, public-facing Next.js site (bhmc.org), the `bhmc` admin CLI (`apps/cli`), and an MCP server on the API for agents (`apps/api/src/mcp`). It complements a separate Django backend (backend.bhmc.org) that owns the database schema.
+Golf tournament management system for Bunker Hills Men's Club (BHMC). This monorepo contains the admin API, admin web dashboard, public-facing Next.js site (bhmc.org), the `bhmc` admin CLI (`apps/cli`), and an MCP server on the API for agents (`apps/api/src/mcp`). It complements a separate Django backend (backend.bhmc.org) that is being retired.
 
 ## Code Style
 
@@ -10,7 +10,7 @@ This project uses TypeScript with strict mode. Always handle possibly-undefined 
 
 ## Data
 
-- The Django backend at backend.bhmc.org is the source of truth for data. The NestJS API reads/writes the same MySQL database using Drizzle ORM (schema defined externally — no migrations in this repo).
+- The NestJS API and the Django backend share one MySQL database. The API owns its schema: change it with a Drizzle migration in `apps/api/drizzle` (see `apps/api/src/database/README.md`), never a Django one.
 - `docs/database-schema.drawio` is the maintained diagram of that schema. Any change that adds, removes or alters a table, column or foreign key must update the diagram in the same pull request: the table on its area page, and the overview page if a table or a link between areas changes. Its "History & framework (legacy)" page is legacy, especially once Django is eliminated.
 
 ## Build & Development

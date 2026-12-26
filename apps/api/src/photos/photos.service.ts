@@ -15,12 +15,24 @@ import { DrizzleService, toDbString, type PhotoRow } from "../database"
 import { MediaStorageService } from "../media"
 import { PublicSiteService } from "../public-site"
 
+import {
+	RENDITION_CONTENT_TYPE,
+	RENDITION_SIZES,
+	renderRendition,
+	renditionKey,
+	type RenditionSize,
+} from "./photo-renditions"
 import { PhotosRepository, type PhotoFilter, type TagCounts } from "./photos.repository"
 
 export interface PhotoFile {
 	filename: string
 	contentType: string
 	data: Buffer
+}
+
+/** An upload checked and rendered, ready to store. */
+interface RenderedPhoto extends PhotoFile {
+	renditions: Record<RenditionSize, Buffer>
 }
 
 const MAX_TAG_LENGTH = 40
@@ -80,9 +92,8 @@ function displayName(user: DjangoUser): string {
 }
 
 /**
- * Photos in the public media bucket, their tags, and members' profile pictures. Django builds
- * the mobile and web renditions on first read, so the photos here report the original image
- * for every size.
+ * Photos in the public media bucket, their tags, and members' profile pictures. The mobile and
+ * web renditions are made at upload; PhotoBackfill makes them for older photos.
  */
 @Injectable()
 export class PhotosService {
@@ -120,13 +131,7 @@ export class PhotosService {
 	): Promise<Photo> {
 		const fields = parseBody(photoFields, body)
 		const image = await requireImage(file)
-		const key = await this.storage.put(
-			"photos",
-			fields.year,
-			image.filename,
-			image.data,
-			image.contentType,
-		)
+		const key = await this.store(fields.year, image)
 		const id = await this.drizzle.db.transaction(async (tx) => {
 			const values = {
 				year: fields.year,
@@ -159,7 +164,7 @@ export class PhotosService {
 	): Promise<Photo> {
 		const image = await requireImage(file)
 		// Profile pictures have always been stored under season 0.
-		const key = await this.storage.put("photos", 0, image.filename, image.data, image.contentType)
+		const key = await this.store(0, image)
 		const id = await this.drizzle.db.transaction(async (tx) => {
 			const previous = await this.repository.lockPlayerPicture(tx, user.playerId)
 			if (previous === undefined) throw new NotFoundException("Your player record was not found")
@@ -321,15 +326,24 @@ export class PhotosService {
 		})
 	}
 
+	/** Stores a photo with its renditions and returns the original's key. */
+	private async store(year: number, image: RenderedPhoto): Promise<string> {
+		const { filename, data, contentType, renditions } = image
+		const key = await this.storage.put("photos", year, filename, data, contentType)
+		for (const size of RENDITION_SIZES) {
+			await this.storage.putAt(renditionKey(key, size), renditions[size], RENDITION_CONTENT_TYPE)
+		}
+		return key
+	}
+
 	private toPhoto(row: PhotoRow, tags: { id: number; name: string }[]): Photo {
-		const url = this.storage.url(row.rawImage)
 		return {
 			id: row.id,
 			year: row.year,
 			caption: row.caption,
-			mobileUrl: url,
-			webUrl: url,
-			imageUrl: url,
+			mobileUrl: this.storage.url(renditionKey(row.rawImage, "mobile")),
+			webUrl: this.storage.url(renditionKey(row.rawImage, "web")),
+			imageUrl: this.storage.url(row.rawImage),
 			playerId: row.playerId,
 			createdBy: row.createdBy,
 			lastUpdate: fromMysqlDatetime(row.lastUpdate),
@@ -339,8 +353,8 @@ export class PhotosService {
 }
 
 /**
- * Formats Django's Pillow can also decode when it builds the mobile and web renditions, by
- * the type sharp detects in the bytes (the upload's own Content-Type is not trusted).
+ * The formats a photo may be, by the type sharp detects in the bytes (the upload's own
+ * Content-Type is not trusted).
  */
 const IMAGE_TYPES: Record<string, string> = {
 	jpeg: "image/jpeg",
@@ -350,20 +364,20 @@ const IMAGE_TYPES: Record<string, string> = {
 }
 
 /**
- * Decodes the whole image, as Django's ImageField did, so a corrupt or mislabeled file is
- * refused here instead of breaking the gallery when Django renders it. Returns the file with
- * the content type of its real format.
+ * Checks and renders an upload before anything is stored. Rendering decodes the whole image, so
+ * a corrupt or mislabeled file is refused. Returns the file with the content type of its real
+ * format.
  */
-async function requireImage(file: PhotoFile | undefined): Promise<PhotoFile> {
+async function requireImage(file: PhotoFile | undefined): Promise<RenderedPhoto> {
 	if (!file || file.data.length === 0) throw new BadRequestException("An image is required")
 	const refused = new BadRequestException("The file must be a JPEG, PNG, GIF, or WebP image")
 	try {
-		const image = sharp(file.data, { failOn: "error" })
-		const { format } = await image.metadata()
+		const { format } = await sharp(file.data).metadata()
 		const contentType = IMAGE_TYPES[format]
 		if (!contentType) throw refused
-		await image.stats()
-		return { ...file, contentType }
+		const mobile = await renderRendition(file.data, "mobile")
+		const web = await renderRendition(file.data, "web")
+		return { ...file, contentType, renditions: { mobile, web } }
 	} catch (error) {
 		if (error === refused) throw error
 		throw new BadRequestException("The image could not be read; it may be damaged")

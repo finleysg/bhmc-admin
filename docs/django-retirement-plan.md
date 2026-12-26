@@ -1,0 +1,72 @@
+# Django Retirement Plan
+
+Goal: turn off `bhmc-backend`. The [admin modernization](admin-modernization-plan.md) replaced Django admin; this plan moves what still runs in Django. Each stage is released on its own and leaves the sites working.
+
+| Stage | What                                          | Depends on    | Status      |
+| ----- | --------------------------------------------- | ------------- | ----------- |
+| 1     | Sign-in and accounts                          |               | Released    |
+| 2     | Photo sizes                                   |               | Merged      |
+| 3     | The public site's reads, profile, and friends | 2, for photos | In progress |
+| 4     | Take Django off the internet                  | 1, 3, 6       | Not started |
+| 5     | Schema migrations                             |               | Released    |
+| 6     | Records only editable in Django admin         |               | Not started |
+| 7     | Shut down                                     | 4, 5          | Not started |
+
+Stages 2, 5, and 6 don't depend on stage 1 and can be done alongside it.
+
+## 1. Sign-in and accounts
+
+The API validates tokens itself and serves login, logout, sign-up, activation, password reset, and password change, on Django's tables ([ADR 0009](adr/0009-api-owns-sign-in.md)). The admin site, public site, and CLI use it.
+
+**Release:** no migration and no backend release. Deploy the API first, then the public and admin sites. Before deploying:
+
+- `OAUTH_SECRET` and `WEBSITE_URL` must be set on the production API.
+- `API_URL` on the production public and admin sites must be the API's internal CapRover address (`http://srv-captain--…`), not its public hostname. Through the public hostname the API would see the site's IP instead of the visitor's, and everyone would share one limit of five sign-ups an hour.
+- Check for passwords the API can't verify: `SELECT SUBSTRING_INDEX(password, '$', 1) AS format, COUNT(*) FROM auth_user GROUP BY format`. Anyone not on `pbkdf2_sha256` will need a password reset.
+
+Activation and reset links sent in the three days before the public site is deployed stop working. Someone who can't activate has no way to get a new link, so check for sign-ups from those days: `SELECT email, date_joined FROM auth_user WHERE is_active = 0 AND last_login IS NULL ORDER BY date_joined DESC`.
+
+**Rolling back:** redeploy the previous admin and public sites, then the API. Tokens and passwords work in both.
+
+## 2. Photo sizes
+
+The API makes the mobile (900 px) and web (1600 px) sizes at upload, under `photos/renditions/` in the media bucket. Django keeps making its own copies until the public site stops reading photos from it.
+
+**Release:** no migration and no backend release. Deploy the API, then make the sizes for existing photos by running `node dist/photos/scripts/backfill-renditions.js` in its container (add `--dry-run` to see what it would do). This must be done before stage 3 switches the public site's photos.
+
+## 3. The public site's reads, profile, and friends
+
+Add public versions of the reads to the API and switch the site to them, in three releases:
+
+1. **Club content:** news, page content, documents, club documents, policies, aces, board, champions, low scores, Dam Cup. Photos follow once stage 2 is released and backfilled.
+2. **Events:** events and calendar, tee sheets, registrations, pairings.
+3. **Members:** results, points, scores, player profiles, saving a profile, friends.
+
+The API serves these under `/public` (`src/public-content`, `src/public-events`), with Django's filters and bodies, so each page only changes where it reads from. What belongs to the signed-in member (their registration, events, and tee times) is found from their token instead of a player id in the address. **Release:** the API first, then the public site.
+
+Player details in public responses are names only; contact details and birth dates need a signed-in member. "Top points" follows the live procedures, which read `events_tournamentpoints` (the copies in `backend/sql` are older and read `damcup_seasonlongpoints`). Three stored procedures go with this stage: `GetFriends`, `TopGrossPoints`, and `TopNetPoints`.
+
+## 4. Take Django off the internet
+
+Once no site calls it, stop serving `backend.bhmc.org` publicly. With stage 5 released, it then has nothing left to do. This closes every remaining Django endpoint at once. Check its access log for other callers first.
+
+## 5. Schema migrations
+
+The API has its own migrations (Drizzle Kit), starting from a baseline of Django's schema, and its container applies them when it starts ([ADR 0010](adr/0010-api-owns-schema-migrations.md)). The baseline was compared with production. The integration tests build their database from it. No table is added through Django any more.
+
+**Release:** API only. The first start creates `__drizzle_migrations` and records the baseline as applied; it changes no other table.
+
+## 6. Records only editable in Django admin
+
+Decide for each whether it needs an admin screen, a script, or nothing: courses, holes, and tees; year-end handicaps; season long points; rounds, tournaments, pairings, and scorecards (imported from Golf Genius).
+
+## 7. Shut down
+
+- Remove the CapRover app, the `backend-v` pipeline, `NEXT_PUBLIC_DJANGO_URL` and `DJANGO_API_URL`, the hostname, and `backend/`.
+- Drop unused tables (Django's own, `historical*`, retired features) after a backup, and update the schema diagram.
+- Rename what is still called Django (`DjangoUser`, `DjangoAuthService`, `lib/django-auth.ts`).
+- Keep the `bhmc` bucket: it holds the documents and photos.
+
+## Not checked
+
+Scheduled jobs on the live server, stored procedures that differ from `backend/sql`, and whether the older `bhmc` and `bhmc-api` repositories still call Django.

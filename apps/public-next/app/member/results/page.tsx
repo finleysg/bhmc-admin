@@ -35,12 +35,7 @@ export default function ResultsPage() {
 	const { data: results } = useTournamentResults(player?.id, season)
 	const { data: points } = useTournamentPoints(player?.id, season)
 	const { data: clubEvents, isLoading } = useClubEvents(season)
-	const { data: registrationSlots } = useMyEvents(player?.id, season)
-
-	const futureEventIds = useMemo(() => {
-		if (!registrationSlots) return new Set<number>()
-		return new Set(registrationSlots.map((s) => s.event))
-	}, [registrationSlots])
+	const { data: myEventIds } = useMyEvents(player?.id, season)
 
 	const allEvents = useMemo(() => {
 		const items: EventItem[] = []
@@ -55,7 +50,7 @@ export default function ResultsPage() {
 		}
 
 		if (clubEvents) {
-			for (const eventId of futureEventIds) {
+			for (const eventId of myEventIds ?? []) {
 				const event = clubEvents.find((e) => e.id === eventId)
 				if (event && new Date(event.start_date) > new Date()) {
 					items.push({
@@ -69,7 +64,7 @@ export default function ResultsPage() {
 		}
 
 		return items.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-	}, [results, points, clubEvents, futureEventIds])
+	}, [results, points, clubEvents, myEventIds])
 
 	return (
 		<div>

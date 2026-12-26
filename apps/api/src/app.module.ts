@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common"
 import { APP_FILTER, APP_GUARD } from "@nestjs/core"
 import { ScheduleModule } from "@nestjs/schedule"
+import { ThrottlerModule } from "@nestjs/throttler"
 
 import { AlertsModule } from "./alerts"
 import { AnnouncementsModule } from "./announcements/announcements.module"
@@ -21,6 +22,8 @@ import { OAuthModule } from "./oauth"
 import { PayoutsModule } from "./payouts"
 import { PhotosModule } from "./photos"
 import { PostHogModule } from "./posthog"
+import { PublicContentModule } from "./public-content"
+import { PublicEventsModule } from "./public-events"
 import { ReadinessModule } from "./readiness"
 import { DirectPaymentsModule } from "./direct-payments"
 import { CloseoutModule } from "./closeout"
@@ -35,6 +38,9 @@ import { StripeModule } from "./stripe/stripe.module"
 		PostHogModule,
 		AlertsModule,
 		ScheduleModule.forRoot(),
+		// 5 requests an hour per IP and route, on the public routes that send email: the contact
+		// form, sign-up, and password reset requests. There is no global guard.
+		ThrottlerModule.forRoot([{ ttl: 60 * 60 * 1000, limit: 5 }]),
 		AnnouncementsModule,
 		AuditModule,
 		AuthModule,
@@ -51,6 +57,8 @@ import { StripeModule } from "./stripe/stripe.module"
 		OAuthModule,
 		PayoutsModule,
 		PhotosModule,
+		PublicContentModule,
+		PublicEventsModule,
 		ReadinessModule,
 		DirectPaymentsModule,
 		CloseoutModule,

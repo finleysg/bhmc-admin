@@ -2,6 +2,8 @@ import { eq } from "drizzle-orm"
 import sharp from "sharp"
 
 import { adminAuditEntry, contentTag, photo, photoTag, player } from "../../src/database"
+import { PhotoBackfill } from "../../src/photos/photo-backfill"
+
 import { createTestApp, TestApp } from "./support/app"
 import { closeTestDb, resetDb, testDb } from "./support/db"
 import { createEvent, createUser, TestUser } from "./support/factories"
@@ -62,8 +64,14 @@ describe("/photos and /tags", () => {
 			year: 2027,
 			caption: "Champions",
 			imageUrl: "https://media.test/photos/2027/photo.jpg",
+			mobileUrl: "https://media.test/photos/renditions/2027/photo.jpg/mobile.jpg",
+			webUrl: "https://media.test/photos/renditions/2027/photo.jpg/web.jpg",
 			playerId: null,
 		})
+		expect(t.media.putAt.mock.calls).toEqual([
+			["photos/renditions/2027/photo.jpg/mobile.jpg", expect.any(Buffer), "image/jpeg"],
+			["photos/renditions/2027/photo.jpg/web.jpg", expect.any(Buffer), "image/jpeg"],
+		])
 		expect((res.body as { tags: { tag: string }[] }).tags.map((x) => x.tag)).toEqual([
 			"2027",
 			"Dam Cup",
@@ -192,6 +200,59 @@ describe("/photos and /tags", () => {
 
 		expect((await upload(member, { year: "2027" })).status).toBe(403)
 		expect((await t.http(eventAdmin).get("/photos")).status).toBe(403)
+	})
+
+	describe("backfill of older photos", () => {
+		const addPhoto = (rawImage: string) =>
+			testDb().insert(photo).values({
+				year: 2019,
+				caption: null,
+				rawImage,
+				playerId: null,
+				createdBy: "Django",
+				lastUpdate: "2019-06-01 12:00:00",
+			})
+
+		beforeEach(async () => {
+			await addPhoto("photos/2019/done.jpg")
+			await addPhoto("photos/2019/gone.jpg")
+			await addPhoto("photos/2019/half.jpg")
+			await addPhoto("photos/2019/new.jpg")
+			await addPhoto("photos/2019/new.jpg")
+			const stored = [
+				"photos/renditions/2019/done.jpg/mobile.jpg",
+				"photos/renditions/2019/done.jpg/web.jpg",
+				"photos/renditions/2019/half.jpg/mobile.jpg",
+			]
+			t.media.exists.mockImplementation((key: string) => Promise.resolve(stored.includes(key)))
+			t.media.read.mockImplementation((key: string) =>
+				key === "photos/2019/gone.jpg"
+					? Promise.reject(new Error("The specified key does not exist."))
+					: Promise.resolve(JPEG),
+			)
+		})
+
+		it("makes only the sizes that are missing, and carries on past a photo it can't read", async () => {
+			const report = await t.app.get(PhotoBackfill).run({})
+
+			expect(report).toEqual({
+				made: ["photos/2019/half.jpg", "photos/2019/new.jpg"],
+				complete: 1,
+				failed: [{ rawImage: "photos/2019/gone.jpg", reason: "The specified key does not exist." }],
+			})
+			expect(t.media.putAt.mock.calls.map(([key]) => key as string)).toEqual([
+				"photos/renditions/2019/half.jpg/web.jpg",
+				"photos/renditions/2019/new.jpg/mobile.jpg",
+				"photos/renditions/2019/new.jpg/web.jpg",
+			])
+		})
+
+		it("stores nothing on a dry run", async () => {
+			const report = await t.app.get(PhotoBackfill).run({ dryRun: true })
+
+			expect(report.made).toHaveLength(3)
+			expect(t.media.putAt).not.toHaveBeenCalled()
+		})
 	})
 
 	describe("tags", () => {

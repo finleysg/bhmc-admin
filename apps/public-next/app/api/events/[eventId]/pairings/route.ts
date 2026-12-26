@@ -9,7 +9,6 @@ export async function GET(
 	const { eventId } = await params
 	return fetchWithAuth({
 		request,
-		backendPath: `/events/${eventId}/pairings/`,
-		apiBaseUrl: process.env.DJANGO_API_URL,
+		backendPath: `/member/events/${eventId}/pairings`,
 	})
 }

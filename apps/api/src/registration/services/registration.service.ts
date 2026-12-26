@@ -150,6 +150,15 @@ export class RegistrationService {
 		return toRegistrationWithSlots(row)
 	}
 
+	/** The registration a player is in for an event, or null. */
+	async findPlayerRegistration(
+		eventId: number,
+		playerId: number,
+	): Promise<RegistrationWithSlots | null> {
+		const id = await this.repository.findRegistrationIdByEventAndPlayer(eventId, playerId)
+		return id === null ? null : this.findRegistrationById(id)
+	}
+
 	/**
 	 * Find a registration slot by ID.
 	 */

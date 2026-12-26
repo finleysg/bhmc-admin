@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic"
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { fetchDjango } from "@/lib/fetchers"
+import { fetchApi, fetchDjango } from "@/lib/fetchers"
 import { currentSeason } from "@/lib/constants"
 import type {
 	Ace,
@@ -23,7 +23,7 @@ import { ScoringBanner } from "./components/home/scoring-banner"
 
 async function fetchStaticDoc(code: string) {
 	try {
-		const docs = await fetchDjango<StaticDocument[]>(`/static-documents/?code=${code}`, {
+		const docs = await fetchApi<StaticDocument[]>(`/public/static-documents?code=${code}`, {
 			tags: ["static-documents"],
 		})
 		return docs[0]
@@ -49,15 +49,15 @@ export default async function HomePage() {
 		tut2Doc,
 		nmpDoc,
 	] = await Promise.all([
-		fetchDjango<Announcement[]>("/news/", { revalidate: 3600, tags: ["announcements"] }),
+		fetchApi<Announcement[]>("/public/news", { revalidate: 3600, tags: ["announcements"] }),
 		fetchDjango<PhotoData[]>("/photos/random/?take=1", { tags: ["photos"] }),
-		fetchDjango<ClubEvent[]>(`/events/?season=${currentSeason}`, {
+		fetchApi<ClubEvent[]>(`/public/events?season=${currentSeason}`, {
 			revalidate: 300,
 			tags: ["events"],
 		}),
-		fetchDjango<PageContent[]>("/page-content/?key=hole-in-one", { tags: ["page-content"] }),
-		fetchDjango<Ace[]>(`/aces/?season=${currentSeason}`, { tags: ["aces"] }),
-		fetchDjango<LowScore[]>(`/low-scores/?season=${currentSeason}`),
+		fetchApi<PageContent[]>("/public/page-content?key=hole-in-one", { tags: ["page-content"] }),
+		fetchApi<Ace[]>(`/public/aces?season=${currentSeason}`, { tags: ["aces"] }),
+		fetchApi<LowScore[]>(`/public/low-scores?season=${currentSeason}`),
 		fetchStaticDoc("ACCTS"),
 		fetchStaticDoc("SO"),
 		fetchStaticDoc("BYLAW"),

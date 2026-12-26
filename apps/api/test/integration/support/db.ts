@@ -1,6 +1,8 @@
 import { drizzle, MySql2Database } from "drizzle-orm/mysql2"
 import * as mysql from "mysql2/promise"
 
+import { dbNameOf } from "./urls"
+
 let pool: mysql.Pool | undefined
 let db: MySql2Database | undefined
 
@@ -88,22 +90,60 @@ const RESET_TABLES = [
 	"core_oauthtoken",
 	"core_oauthauthorizationcode",
 	"core_oauthclient",
+	"authtoken_token",
 	"auth_user_groups",
 	"auth_user",
 ]
 
-/** Empties every table the tests write to. Call in beforeEach. */
+/**
+ * Empties every table the tests write to. Call in beforeEach. It deletes rather than
+ * truncates: TRUNCATE rebuilds each table, which was most of the suite's run time.
+ */
 export async function resetDb(): Promise<void> {
 	testDb()
 	// FOREIGN_KEY_CHECKS is per connection, so hold one for the whole reset.
 	const conn = await pool!.getConnection()
 	try {
 		await conn.query("SET FOREIGN_KEY_CHECKS = 0")
+		await conn.beginTransaction()
 		for (const table of RESET_TABLES) {
-			await conn.query(`TRUNCATE TABLE \`${table}\``)
+			await conn.query(`DELETE FROM \`${table}\``)
 		}
+		await conn.commit()
 	} finally {
 		await conn.query("SET FOREIGN_KEY_CHECKS = 1")
 		conn.release()
+	}
+}
+
+/**
+ * Recreates a Jest worker's database as a copy of the template: every table's schema, and the
+ * rows the migrations put in tables the tests don't write to (such as the role groups).
+ * Fresh tables also restart ids at 1, so they never climb into the made-up ids that tests use
+ * for missing rows.
+ */
+export async function createWorkerDb(templateUrl: string, workerUrl: string): Promise<void> {
+	const template = dbNameOf(templateUrl)
+	const worker = dbNameOf(workerUrl)
+	const conn = await mysql.createConnection({ uri: templateUrl })
+	try {
+		await conn.query(`DROP DATABASE IF EXISTS \`${worker}\``)
+		await conn.query(`CREATE DATABASE \`${worker}\` CHARACTER SET utf8mb4`)
+		const [tables] = await conn.query<mysql.RowDataPacket[]>("SHOW TABLES")
+		const names = tables.map((row) => Object.values(row)[0] as string)
+		const schemas: string[] = []
+		for (const name of names) {
+			const [rows] = await conn.query<mysql.RowDataPacket[]>(`SHOW CREATE TABLE \`${name}\``)
+			// Drop the template's id counter, so the copy starts at 1.
+			schemas.push((rows[0]["Create Table"] as string).replace(/ AUTO_INCREMENT=\d+/, ""))
+		}
+		await conn.query(`USE \`${worker}\``)
+		await conn.query("SET FOREIGN_KEY_CHECKS = 0")
+		for (const schema of schemas) await conn.query(schema)
+		for (const name of names.filter((n) => !RESET_TABLES.includes(n))) {
+			await conn.query(`INSERT INTO \`${name}\` SELECT * FROM \`${template}\`.\`${name}\``)
+		}
+	} finally {
+		await conn.end()
 	}
 }

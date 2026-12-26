@@ -5,7 +5,7 @@ import { notFound } from "next/navigation"
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Markdown } from "@/components/markdown"
-import { fetchDjango } from "@/lib/fetchers"
+import { fetchApi } from "@/lib/fetchers"
 import { slugify } from "@/lib/slugify"
 import { cn } from "@/lib/utils"
 import type { Policy } from "@/lib/types"
@@ -34,7 +34,7 @@ export default async function PolicyTypePage({ params }: PolicyPageProps) {
 		notFound()
 	}
 
-	const policies = await fetchDjango<Policy[]>(`/policies/?policy_type=${tab.code}`, {
+	const policies = await fetchApi<Policy[]>(`/public/policies?policy_type=${tab.code}`, {
 		tags: ["policies"],
 	})
 

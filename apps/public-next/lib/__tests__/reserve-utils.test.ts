@@ -454,7 +454,7 @@ describe("transformSSESlots", () => {
 		expect(result[0].player).toBeNull()
 	})
 
-	it("transforms player fields correctly", () => {
+	it("keeps only the player's id and name", () => {
 		const result = transformSSESlots([
 			makeSSESlot({
 				player: {
@@ -476,99 +476,7 @@ describe("transformSSESlots", () => {
 			id: 99,
 			first_name: "John",
 			last_name: "Doe",
-			email: "john@example.com",
-			phone_number: "612-555-1234",
-			ghin: "1234567",
-			tee: "White",
-			birth_date: "1980-06-15",
-			is_member: true,
-			last_season: 2025,
 		})
-	})
-
-	it("handles isMember as number (1 → true, 0 → false)", () => {
-		const memberResult = transformSSESlots([
-			makeSSESlot({
-				player: {
-					id: 1,
-					firstName: "A",
-					lastName: "B",
-					email: null,
-					phoneNumber: null,
-					ghin: null,
-					tee: null,
-					birthDate: null,
-					isMember: 1,
-					lastSeason: null,
-				},
-			}),
-		])
-		expect(memberResult[0].player!.is_member).toBe(true)
-
-		const nonMemberResult = transformSSESlots([
-			makeSSESlot({
-				player: {
-					id: 2,
-					firstName: "C",
-					lastName: "D",
-					email: null,
-					phoneNumber: null,
-					ghin: null,
-					tee: null,
-					birthDate: null,
-					isMember: 0,
-					lastSeason: null,
-				},
-			}),
-		])
-		expect(nonMemberResult[0].player!.is_member).toBe(false)
-	})
-
-	it("handles isMember as boolean", () => {
-		const result = transformSSESlots([
-			makeSSESlot({
-				player: {
-					id: 1,
-					firstName: "A",
-					lastName: "B",
-					email: null,
-					phoneNumber: null,
-					ghin: null,
-					tee: null,
-					birthDate: null,
-					isMember: false,
-					lastSeason: null,
-				},
-			}),
-		])
-		expect(result[0].player!.is_member).toBe(false)
-	})
-
-	it("null-coalesces optional player fields", () => {
-		const result = transformSSESlots([
-			makeSSESlot({
-				player: {
-					id: 1,
-					firstName: "A",
-					lastName: "B",
-					email: null,
-					phoneNumber: null,
-					ghin: null,
-					tee: null,
-					birthDate: null,
-					isMember: true,
-					lastSeason: null,
-				},
-			}),
-		])
-
-		const player = result[0].player!
-		expect(player.email).toBeNull()
-		expect(player.phone_number).toBeNull()
-		expect(player.ghin).toBeNull()
-		expect(player.tee).toBeNull()
-		expect(player.birth_date).toBeNull()
-		expect(player.last_season).toBeNull()
 	})
 
 	it("null-coalesces optional slot fields", () => {
