@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation"
 import { parse, isValid } from "date-fns"
-import { fetchDjango } from "@/lib/fetchers"
+import { fetchApi } from "@/lib/fetchers"
 import {
 	findEventBySlug,
 	computeOpenSpots,
@@ -29,7 +29,7 @@ export default async function EventPage({ params }: EventPageProps) {
 	const year = startDate.getFullYear()
 	const month = startDate.getMonth() + 1
 
-	const events = await fetchDjango<ClubEventDetail[]>(`/events/?year=${year}&month=${month}`, {
+	const events = await fetchApi<ClubEventDetail[]>(`/public/events?year=${year}&month=${month}`, {
 		revalidate: 300,
 		tags: ["events"],
 	})
@@ -45,10 +45,13 @@ export default async function EventPage({ params }: EventPageProps) {
 	const hasRegistration = event.registration_type !== RegistrationType.None
 	if (hasRegistration && event.registration_window !== "past") {
 		try {
-			slots = await fetchDjango<RegistrationSlot[]>(`/registration-slots/?event_id=${event.id}`, {
-				revalidate: 60,
-				tags: [`event-slots-${event.id}`],
-			})
+			slots = await fetchApi<RegistrationSlot[]>(
+				`/public/registration-slots?event_id=${event.id}`,
+				{
+					revalidate: 60,
+					tags: [`event-slots-${event.id}`],
+				},
+			)
 			openSpots = computeOpenSpots(event, slots)
 		} catch {
 			// If slots can't be fetched, skip showing spots

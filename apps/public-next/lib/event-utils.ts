@@ -2,7 +2,7 @@ import { differenceInMinutes, format, parse, isValid } from "date-fns"
 import { notFound } from "next/navigation"
 
 import { dayDateAndTimeFormat } from "./date-utils"
-import { fetchDjango } from "./fetchers"
+import { fetchApi } from "./fetchers"
 import { slugify } from "./slugify"
 import type { ClubEvent, ClubEventDetail, EventSession, RegistrationSlot } from "./types"
 
@@ -311,7 +311,7 @@ export async function resolveEventFromParams(
 	if (!isValid(startDate)) notFound()
 	const year = startDate.getFullYear()
 	const month = startDate.getMonth() + 1
-	const events = await fetchDjango<ClubEventDetail[]>(`/events/?year=${year}&month=${month}`, {
+	const events = await fetchApi<ClubEventDetail[]>(`/public/events?year=${year}&month=${month}`, {
 		revalidate: 300,
 		tags: ["events"],
 	})

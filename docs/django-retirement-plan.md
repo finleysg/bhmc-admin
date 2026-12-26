@@ -4,11 +4,11 @@ Goal: turn off `bhmc-backend`. The [admin modernization](admin-modernization-pla
 
 | Stage | What                                          | Depends on    | Status      |
 | ----- | --------------------------------------------- | ------------- | ----------- |
-| 1     | Sign-in and accounts                          |               | Merged      |
-| 2     | Photo sizes                                   |               | In review   |
+| 1     | Sign-in and accounts                          |               | Released    |
+| 2     | Photo sizes                                   |               | Merged      |
 | 3     | The public site's reads, profile, and friends | 2, for photos | In progress |
 | 4     | Take Django off the internet                  | 1, 3, 6       | Not started |
-| 5     | Schema migrations                             |               | In review   |
+| 5     | Schema migrations                             |               | Released    |
 | 6     | Records only editable in Django admin         |               | Not started |
 | 7     | Shut down                                     | 4, 5          | Not started |
 
@@ -42,7 +42,7 @@ Add public versions of the reads to the API and switch the site to them, in thre
 2. **Events:** events and calendar, tee sheets, registrations, pairings.
 3. **Members:** results, points, scores, player profiles, saving a profile, friends.
 
-The API serves these under `/public` (`src/public-content`), with Django's filters and bodies, so each page only changes where it reads from. **Release:** the API first, then the public site.
+The API serves these under `/public` (`src/public-content`, `src/public-events`), with Django's filters and bodies, so each page only changes where it reads from. What belongs to the signed-in member (their registration, events, and tee times) is found from their token instead of a player id in the address. **Release:** the API first, then the public site.
 
 Player details in public responses are names only; contact details and birth dates need a signed-in member. "Top points" follows the live procedures, which read `events_tournamentpoints` (the copies in `backend/sql` are older and read `damcup_seasonlongpoints`). Three stored procedures go with this stage: `GetFriends`, `TopGrossPoints`, and `TopNetPoints`.
 

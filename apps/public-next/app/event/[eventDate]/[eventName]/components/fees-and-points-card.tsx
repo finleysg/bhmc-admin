@@ -1,6 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
-import { fetchDjango } from "@/lib/fetchers"
+import { fetchApi } from "@/lib/fetchers"
 import { RegistrationType, computeOpenSpots, type SessionSpots } from "@/lib/event-utils"
 import type { ClubEventDetail, EventSession, RegistrationSlot } from "@/lib/types"
 
@@ -47,8 +47,8 @@ export async function FeesAndPointsCard({
 	const hasRegistration = event.registration_type !== RegistrationType.None
 	if (precomputedSpots === undefined && hasRegistration && event.registration_window !== "past") {
 		try {
-			const slots = await fetchDjango<RegistrationSlot[]>(
-				`/registration-slots/?event_id=${event.id}`,
+			const slots = await fetchApi<RegistrationSlot[]>(
+				`/public/registration-slots?event_id=${event.id}`,
 				{ revalidate: 60, tags: [`event-slots-${event.id}`] },
 			)
 			openSpots = computeOpenSpots(event, slots)

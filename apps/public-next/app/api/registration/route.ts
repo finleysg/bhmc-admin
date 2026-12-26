@@ -7,8 +7,7 @@ const CORRELATION_HEADERS = ["X-Correlation-ID"]
 export async function GET(request: NextRequest) {
 	return fetchWithAuth({
 		request,
-		backendPath: "/registration/",
-		apiBaseUrl: process.env.DJANGO_API_URL,
+		backendPath: "/registration",
 	})
 }
 

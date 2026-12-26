@@ -23,6 +23,7 @@ import { PayoutsModule } from "./payouts"
 import { PhotosModule } from "./photos"
 import { PostHogModule } from "./posthog"
 import { PublicContentModule } from "./public-content"
+import { PublicEventsModule } from "./public-events"
 import { ReadinessModule } from "./readiness"
 import { DirectPaymentsModule } from "./direct-payments"
 import { CloseoutModule } from "./closeout"
@@ -57,6 +58,7 @@ import { StripeModule } from "./stripe/stripe.module"
 		PayoutsModule,
 		PhotosModule,
 		PublicContentModule,
+		PublicEventsModule,
 		ReadinessModule,
 		DirectPaymentsModule,
 		CloseoutModule,

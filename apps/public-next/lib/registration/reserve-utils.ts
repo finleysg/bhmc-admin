@@ -1,12 +1,6 @@
 import { addMinutes, format, parse } from "date-fns"
 
-import type {
-	ClubEventDetail,
-	Course,
-	Hole,
-	RegistrationSlot,
-	RegistrationSlotPlayer,
-} from "../types"
+import type { ClubEventDetail, Course, Hole, RegistrationSlot } from "../types"
 import { RegistrationStatus, StartType } from "./types"
 import type { SSESlotData } from "./types"
 
@@ -132,7 +126,7 @@ export function getWaveUnlockTimes(event: ClubEventDetail): Date[] {
 }
 
 /**
- * Transform SSE slot data (NestJS camelCase) to Django snake_case format
+ * Transform SSE slot data (NestJS camelCase) to the /public/registration-slots format
  * for direct React Query cache updates.
  */
 export function transformSSESlots(sseSlots: SSESlotData[]): RegistrationSlot[] {
@@ -145,23 +139,14 @@ export function transformSSESlots(sseSlots: SSESlotData[]): RegistrationSlot[] {
 		slot: slot.slot,
 		status: slot.status,
 		session: slot.sessionId ?? null,
-		player: slot.player ? transformPlayer(slot.player) : null,
+		player: slot.player
+			? {
+					id: slot.player.id,
+					first_name: slot.player.firstName,
+					last_name: slot.player.lastName,
+				}
+			: null,
 	}))
-}
-
-function transformPlayer(player: NonNullable<SSESlotData["player"]>): RegistrationSlotPlayer {
-	return {
-		id: player.id,
-		first_name: player.firstName,
-		last_name: player.lastName,
-		email: player.email ?? null,
-		phone_number: player.phoneNumber ?? null,
-		ghin: player.ghin ?? null,
-		tee: player.tee ?? null,
-		birth_date: player.birthDate ?? null,
-		is_member: typeof player.isMember === "number" ? player.isMember === 1 : player.isMember,
-		last_season: player.lastSeason ?? null,
-	}
 }
 
 /**
