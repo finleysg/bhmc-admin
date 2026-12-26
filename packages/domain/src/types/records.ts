@@ -41,6 +41,15 @@ export interface FeeTypeUsage extends FeeType {
 	eventFees: number
 }
 
+/** A course as the admin site lists and edits it. */
+export interface CourseRecord {
+	id: number
+	name: string
+	numberOfHoles: number
+	color: string | null
+	tees: { id: number; name: string; color: string | null }[]
+}
+
 /** The tabs of the public policies page, by policy type code. */
 export const POLICY_TYPES = {
 	P: "Policy or Procedure",
