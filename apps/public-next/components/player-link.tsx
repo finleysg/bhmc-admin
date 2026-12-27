@@ -16,7 +16,7 @@ export function PlayerLink({ player, children }: PlayerLinkProps) {
 
 	if (isAuthenticated) {
 		return (
-			<Link href={`/directory/${player.id}`} className="text-primary hover:underline">
+			<Link href={`/member/directory/${player.id}`} className="text-primary hover:underline">
 				{children ?? name}
 			</Link>
 		)
