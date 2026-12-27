@@ -1,16 +1,18 @@
 # Django Retirement Plan
 
+Complete as of 2026-12-27: Django is off and removed, and its unused tables are deleted. Kept as a record.
+
 Goal: turn off `bhmc-backend`. The [admin modernization](admin-modernization-plan.md) replaced Django admin; this plan moves what still runs in Django. Each stage is released on its own and leaves the sites working.
 
-| Stage | What                                          | Depends on    | Status      |
-| ----- | --------------------------------------------- | ------------- | ----------- |
-| 1     | Sign-in and accounts                          |               | Released    |
-| 2     | Photo sizes                                   |               | Released    |
-| 3     | The public site's reads, profile, and friends | 2, for photos | Released    |
-| 4     | Take Django off the internet                  | 1, 3, 6       | In progress |
-| 5     | Schema migrations                             |               | Released    |
-| 6     | Records only editable in Django admin         |               | Released    |
-| 7     | Shut down                                     | 4, 5          | In progress |
+| Stage | What                                          | Depends on    | Status   |
+| ----- | --------------------------------------------- | ------------- | -------- |
+| 1     | Sign-in and accounts                          |               | Released |
+| 2     | Photo sizes                                   |               | Released |
+| 3     | The public site's reads, profile, and friends | 2, for photos | Released |
+| 4     | Take Django off the internet                  | 1, 3, 6       | Done     |
+| 5     | Schema migrations                             |               | Released |
+| 6     | Records only editable in Django admin         |               | Released |
+| 7     | Shut down                                     | 4, 5          | Done     |
 
 Stages 2, 5, and 6 don't depend on stage 1 and can be done alongside it.
 
