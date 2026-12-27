@@ -76,7 +76,7 @@ On the server and GitHub:
 - Remove the `bhmc-backend` CapRover app and its hostname, `DJANGO_API_URL` from the sites' settings, and the `NEXT_PUBLIC_DJANGO_URL` and `CAPROVER_BACKEND_APP` variables and `CAPROVER_BACKEND_TOKEN` secret on GitHub.
 - Keep the `bhmc` bucket: it holds the documents and photos.
 
-Last, drop the unused tables (Django's own, `historical*`, retired features) after a backup, and update the schema diagram.
+Last, drop the unused tables (Django's own, `historical*`, retired features) with the API's migration `0002_drop_unused_tables`. Back up the database before that release: Django can't be turned back on after it.
 
 ## Not checked
 
