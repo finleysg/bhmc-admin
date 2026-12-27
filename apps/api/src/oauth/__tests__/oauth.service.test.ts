@@ -1,6 +1,6 @@
 import { pbkdf2Sync } from "crypto"
 
-import type { DjangoUser } from "@repo/domain/types"
+import type { AuthUser } from "@repo/domain/types"
 
 import type { AuthUserRepository } from "../../auth/auth-user.repository"
 import { SignInAttempts } from "../../auth/sign-in-attempts"
@@ -33,7 +33,7 @@ function fakeRepository() {
 	const clients: OAuthClientRow[] = []
 	const codes: OAuthCodeRow[] = []
 	const tokens: OAuthTokenRow[] = []
-	const users = new Map<number, { password: string; user: DjangoUser }>()
+	const users = new Map<number, { password: string; user: AuthUser }>()
 	const addUser = (id: number, groups: string[], password = "pw") =>
 		users.set(id, {
 			password: djangoHash(password),

@@ -64,3 +64,6 @@ bhmc-database.json
 .playwright-cli/
 # Local database backups (credentials and member data)
 backup_*.sql
+
+# Left over from the retired Django backend; may hold secrets
+/backend/

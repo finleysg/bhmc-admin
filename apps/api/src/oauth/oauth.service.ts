@@ -3,7 +3,7 @@ import { z } from "zod"
 
 import { HttpException, Inject, Injectable } from "@nestjs/common"
 import { hasAdminRole } from "@repo/domain/functions"
-import type { DjangoUser } from "@repo/domain/types"
+import type { AuthUser } from "@repo/domain/types"
 
 import { AuthUserRepository } from "../auth/auth-user.repository"
 import { UNMATCHABLE_HASH, verifyDjangoPassword } from "../auth/django-password"
@@ -89,7 +89,7 @@ const tokenSchema = z.discriminatedUnion("grant_type", [
 ])
 
 /** May this user connect an agent? Any admin role, or Board for the library tools (a superuser holds every role). */
-export function canUseAgents(user: DjangoUser | null): user is DjangoUser {
+export function canUseAgents(user: AuthUser | null): user is AuthUser {
 	return !!user && user.isActive && hasAdminRole(user, ["event-admin", "club-admin", "board"])
 }
 
@@ -338,7 +338,7 @@ export class OAuthService {
 	}
 
 	/** The user behind a live access token, if they may still use agents. */
-	async verifyAccessToken(token: string): Promise<DjangoUser | null> {
+	async verifyAccessToken(token: string): Promise<AuthUser | null> {
 		const row = await this.repository.useAccessToken(sha256(token))
 		if (!row) return null
 		const user = await this.users.findUser(row.userId)

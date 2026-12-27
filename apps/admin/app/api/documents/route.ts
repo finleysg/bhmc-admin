@@ -14,6 +14,5 @@ export async function POST(request: NextRequest) {
 		backendPath: "/documents",
 		method: "POST",
 		formData: await request.formData(),
-		apiBaseUrl: process.env.API_URL,
 	})
 }

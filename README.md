@@ -1,6 +1,6 @@
 # Bunker Hills Men's Club
 
-Club management system for [Bunker Hills Men's Club](https://bhmc.org). Monorepo containing the admin API, admin dashboard, public website, and Django backend.
+Club management system for [Bunker Hills Men's Club](https://bhmc.org). Monorepo containing the admin API, admin dashboard, and public website.
 
 ## Architecture
 
@@ -10,14 +10,13 @@ bhmc/
 │   ├── admin/          Next.js admin dashboard (:3100)
 │   ├── api/            NestJS API (:3333)
 │   └── public-next/    Next.js public site (:3200)
-├── backend/            Django backend (:8000)
 ├── packages/
 │   ├── domain/         Shared types and business logic
 │   └── eslint-config/  Shared ESLint config
 └── docker-compose.yml
 ```
 
-The Django backend at backend.bhmc.org serves most of the public site's data; it is [being retired](docs/django-retirement-plan.md). The NestJS API uses the same MySQL database through Drizzle ORM, owns its schema and migrations, and handles sign-in, admin operations, event registration, and Stripe payments. Both Next.js apps proxy auth requests through their own API routes to avoid CORS.
+The NestJS API owns the MySQL database, through Drizzle ORM, and its schema and migrations. It serves both sites and handles sign-in, admin operations, event registration, and Stripe payments. A Django backend did much of this until it was [retired](docs/django-retirement-plan.md). Both Next.js apps proxy auth requests through their own API routes to avoid CORS.
 
 ## Tech Stack
 
@@ -26,7 +25,7 @@ The Django backend at backend.bhmc.org serves most of the public site's data; it
 | Frontend (Admin)  | Next.js 16, React 19, Tailwind v4, daisyUI 5                     |
 | Frontend (Public) | Next.js 16, React 19, shadcn/ui, React Hook Form, TanStack Query |
 | API               | NestJS, TypeScript, Drizzle ORM                                  |
-| Backend           | Django, Python, MySQL 8.4                                        |
+| Database          | MySQL 8.4                                                        |
 | Payments          | Stripe                                                           |
 | Analytics         | PostHog                                                          |
 | Email             | React Email, Nodemailer, Mailgun                                 |
@@ -52,7 +51,6 @@ docker compose up -d
 
 | Service         | URL                   |
 | --------------- | --------------------- |
-| Django backend  | http://localhost:8000 |
 | NestJS API      | http://localhost:3333 |
 | Admin dashboard | http://localhost:3100 |
 | Public site     | http://localhost:3200 |
@@ -76,28 +74,15 @@ pnpm test:integration  # API integration tests (local only)
 pnpm format        # Format with Prettier
 ```
 
-### Backend
-
-```bash
-cd backend
-uv sync
-uv run python manage.py runserver
-uv run python manage.py test
-uv run python manage.py migrate
-```
-
-Set `DJANGO_ENV` to control configuration: `local`, `docker`, or `prod`.
-
 ## Deployment
 
 Tagged releases trigger GitHub Actions workflows that build Docker images, upload source maps to PostHog, and deploy to CapRover.
 
-| App     | Tag pattern                      |
-| ------- | -------------------------------- |
-| API     | `api-v{yyyy}.{mm}.{dd}.{nn}`     |
-| Admin   | `admin-v{yyyy}.{mm}.{dd}.{nn}`   |
-| Backend | `backend-v{yyyy}.{mm}.{dd}.{nn}` |
-| Public  | `public-v{yyyy}.{mm}.{dd}.{nn}`  |
+| App    | Tag pattern                     |
+| ------ | ------------------------------- |
+| API    | `api-v{yyyy}.{mm}.{dd}.{nn}`    |
+| Admin  | `admin-v{yyyy}.{mm}.{dd}.{nn}`  |
+| Public | `public-v{yyyy}.{mm}.{dd}.{nn}` |
 
 ## Infrastructure (DigitalOcean)
 
@@ -108,22 +93,21 @@ Tagged releases trigger GitHub Actions workflows that build Docker images, uploa
 
 ### Services
 
-| Container    | Stack         |
-| ------------ | ------------- |
-| bhmc-public  | Next.js       |
-| bhmc-admin   | Next.js       |
-| bhmc-api     | NestJS        |
-| bhmc-backend | Django        |
-| CapRover     | Orchestration |
-| nginx        | Reverse proxy |
+| Container   | Stack         |
+| ----------- | ------------- |
+| bhmc-public | Next.js       |
+| bhmc-admin  | Next.js       |
+| bhmc-api    | NestJS        |
+| CapRover    | Orchestration |
+| nginx       | Reverse proxy |
 
 ### Storage (S3)
 
-| Bucket              | Used for                             | Access                                |
-| ------------------- | ------------------------------------ | ------------------------------------- |
-| `bhmc`              | Public media and Django static files | Public read                           |
-| `bhmc-library`      | Document Library (ADR 0007)          | Private; IAM user `bhmc-library` only |
-| `bhmc-library-test` | Document Library in development      | Private; IAM user `bhmc-dev` only     |
+| Bucket              | Used for                        | Access                                |
+| ------------------- | ------------------------------- | ------------------------------------- |
+| `bhmc`              | Public media                    | Public read                           |
+| `bhmc-library`      | Document Library (ADR 0007)     | Private; IAM user `bhmc-library` only |
+| `bhmc-library-test` | Document Library in development | Private; IAM user `bhmc-dev` only     |
 
 To create or repair the library buckets and their IAM users, write the dev library settings to
 `apps/api/.env.development`, and get the production key for CapRover, run the interactive wizard:

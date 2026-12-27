@@ -1,13 +1,13 @@
 import { render, screen } from "@testing-library/react"
 
-import type { DjangoUser } from "@repo/domain/types"
+import type { AuthUser } from "@repo/domain/types"
 
 import { useAuth } from "../../lib/auth-context"
 import Home from "../page"
 
 jest.mock("../../lib/auth-context", () => ({ useAuth: jest.fn() }))
 
-const user = (groups: string[], isSuperuser = false): DjangoUser => ({
+const user = (groups: string[], isSuperuser = false): AuthUser => ({
 	id: 1,
 	email: "a@example.com",
 	firstName: "A",
@@ -21,7 +21,7 @@ const user = (groups: string[], isSuperuser = false): DjangoUser => ({
 	groups,
 })
 
-function renderAs(u: DjangoUser | null) {
+function renderAs(u: AuthUser | null) {
 	jest.mocked(useAuth).mockReturnValue({
 		user: u,
 		hasBoardAccess: u ? u.isSuperuser || u.groups.includes("Board") : false,

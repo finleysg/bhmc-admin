@@ -46,7 +46,7 @@ export function mediaKey(
 }
 
 /**
- * The public media bucket shared with Django. Documents live at documents/<year>/<name> and
+ * The public media bucket. Documents live at documents/<year>/<name> and
  * photos at photos/<year>/<name>, under media/. Objects are public; a name already taken
  * gets a random suffix instead of overwriting another record's file.
  */

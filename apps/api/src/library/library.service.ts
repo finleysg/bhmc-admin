@@ -20,7 +20,7 @@ import {
 	LIBRARY_MAX_FILE_BYTES,
 	LIBRARY_RESTRICTABLE_ROLES,
 	type AdminRole,
-	type DjangoUser,
+	type AuthUser,
 	type DocumentTypeCode,
 	type LibraryBulkChange,
 	type LibraryBulkResult,
@@ -60,7 +60,7 @@ import {
 
 /** Who is acting: the user (for visibility) and the audit context (for writes). */
 export interface LibraryActor {
-	user: DjangoUser
+	user: AuthUser
 	audit: AuditContext
 }
 
@@ -88,7 +88,7 @@ const SEARCH_LIMIT = 50
 export const TEXT_PAGE_SIZE = 50_000
 
 /** Board member who also holds Document Admin. Superusers hold every role. */
-export function isDocumentAdmin(user: DjangoUser): boolean {
+export function isDocumentAdmin(user: AuthUser): boolean {
 	return hasAdminRole(user, ["board"]) && hasAdminRole(user, ["document-admin"])
 }
 
@@ -127,14 +127,14 @@ export class LibraryService {
 		if (published) await this.publicSite.revalidate(["documents"])
 	}
 
-	private async tree(user: DjangoUser, db?: MySql2Database): Promise<FolderTree> {
+	private async tree(user: AuthUser, db?: MySql2Database): Promise<FolderTree> {
 		const roles = (Object.keys(ADMIN_ROLE_GROUPS) as AdminRole[]).filter((role) =>
 			hasAdminRole(user, [role]),
 		)
 		return new FolderTree(await this.repository.liveTree(db), roles, isDocumentAdmin(user))
 	}
 
-	private requireAdmin(user: DjangoUser): void {
+	private requireAdmin(user: AuthUser): void {
 		if (!isDocumentAdmin(user)) {
 			throw new ForbiddenException("Only document admins (Board and Document Admin) can do this")
 		}
@@ -157,7 +157,7 @@ export class LibraryService {
 
 	// ── Reading ──────────────────────────────────────────────────────────
 
-	async folders(user: DjangoUser): Promise<LibraryTree> {
+	async folders(user: AuthUser): Promise<LibraryTree> {
 		const tree = await this.tree(user)
 		return {
 			folders: [...tree.byId.values()].filter((f) => tree.visible.has(f.id)).map(toNode),
@@ -165,7 +165,7 @@ export class LibraryService {
 		}
 	}
 
-	async contents(user: DjangoUser, folderId: number | null): Promise<LibraryFolderContents> {
+	async contents(user: AuthUser, folderId: number | null): Promise<LibraryFolderContents> {
 		const tree = await this.tree(user)
 		if (!tree.canSee(folderId)) throw notFound("Folder")
 		const folder = folderId === null ? null : tree.byId.get(folderId)!
@@ -183,7 +183,7 @@ export class LibraryService {
 		}
 	}
 
-	async file(user: DjangoUser, fileId: number): Promise<LibraryFileDetail> {
+	async file(user: AuthUser, fileId: number): Promise<LibraryFileDetail> {
 		const tree = await this.tree(user)
 		const [row] = await this.repository.fileItemsByIds([fileId])
 		if (!row || !tree.canSee(row.folderId)) throw notFound("File")
@@ -202,7 +202,7 @@ export class LibraryService {
 	}
 
 	/** The current version's extracted text, from `offset`, at most TEXT_PAGE_SIZE characters. */
-	async fileText(user: DjangoUser, fileId: number, offset = 0): Promise<LibraryFileText> {
+	async fileText(user: AuthUser, fileId: number, offset = 0): Promise<LibraryFileText> {
 		if (!Number.isInteger(offset) || offset < 0) {
 			throw new BadRequestException("offset must be a whole number of characters")
 		}
@@ -227,7 +227,7 @@ export class LibraryService {
 
 	/** A 5-minute link to one version. Only PDFs and images are ever served inline. */
 	async versionUrl(
-		user: DjangoUser,
+		user: AuthUser,
 		fileId: number,
 		version: number,
 		disposition: LibraryDisposition,
@@ -252,7 +252,7 @@ export class LibraryService {
 	}
 
 	async search(
-		user: DjangoUser,
+		user: AuthUser,
 		query: string | undefined,
 		tag: string | undefined,
 	): Promise<LibrarySearchResult[]> {
@@ -276,7 +276,7 @@ export class LibraryService {
 			}))
 	}
 
-	async tags(user: DjangoUser): Promise<LibraryTagView[]> {
+	async tags(user: AuthUser): Promise<LibraryTagView[]> {
 		const tree = await this.tree(user)
 		return (await this.repository.tagsWithFiles()).map(({ files, ...tag }) => ({
 			...tag,
@@ -284,7 +284,7 @@ export class LibraryService {
 		}))
 	}
 
-	async trash(user: DjangoUser): Promise<LibraryTrashItem[]> {
+	async trash(user: AuthUser): Promise<LibraryTrashItem[]> {
 		this.requireAdmin(user)
 		const folders = new Map((await this.repository.allFolders()).map((f) => [f.id, f]))
 		const location = (parentId: number | null): string => {

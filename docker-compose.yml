@@ -31,21 +31,6 @@ services:
       MP_SMTP_AUTH_ACCEPT_ANY: 1
       MP_SMTP_AUTH_ALLOW_INSECURE: 1
 
-  backend:
-    build:
-      context: .
-      dockerfile: ./backend/Dockerfile
-    entrypoint: /scripts/start.sh
-    environment:
-      DJANGO_ENV: "docker"
-    volumes:
-      - ./backend:/app
-    ports:
-      - "8000:8000"
-      - "5001:5001"
-    depends_on:
-      - mysql
-
   api:
     build:
       context: .
@@ -99,7 +84,6 @@ services:
       - ./apps/public-next/.env.development
     depends_on:
       - api
-      - backend
     restart: unless-stopped
 
 volumes:

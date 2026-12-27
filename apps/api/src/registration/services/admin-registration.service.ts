@@ -7,7 +7,7 @@ import {
 	CompleteRegistrationAndPayment,
 } from "@repo/domain/types"
 
-import { DjangoAuthService } from "../../auth"
+import { AuthUserService } from "../../auth"
 import { CoursesService } from "../../courses"
 import { EventsService } from "../../events"
 import { MailService } from "../../mail/mail.service"
@@ -26,7 +26,7 @@ export class AdminRegistrationService {
 	constructor(
 		@Inject(RegistrationRepository) private repository: RegistrationRepository,
 		@Inject(PaymentsRepository) private paymentsRepository: PaymentsRepository,
-		@Inject(DjangoAuthService) private readonly auth: DjangoAuthService,
+		@Inject(AuthUserService) private readonly auth: AuthUserService,
 		@Inject(CoursesService) private readonly courses: CoursesService,
 		@Inject(EventsService) private readonly events: EventsService,
 		@Inject(MailService) private readonly mailService: MailService,

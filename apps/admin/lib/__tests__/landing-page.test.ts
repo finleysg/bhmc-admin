@@ -1,8 +1,8 @@
-import type { DjangoUser } from "@repo/domain/types"
+import type { AuthUser } from "@repo/domain/types"
 
 import { afterSignIn, landingPageFor } from "../landing-page"
 
-const user = (groups: string[] = [], isSuperuser = false): DjangoUser => ({
+const user = (groups: string[] = [], isSuperuser = false): AuthUser => ({
 	id: 1,
 	email: "a@example.com",
 	firstName: "A",

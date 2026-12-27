@@ -4,7 +4,7 @@ import {
 	RegistrationTypeChoices,
 	EventTypeChoices,
 } from "@repo/domain/types"
-import type { ClubEvent, ReserveRequest, DjangoUser } from "@repo/domain/types"
+import type { ClubEvent, ReserveRequest, AuthUser } from "@repo/domain/types"
 
 import {
 	AlreadyRegisteredError,
@@ -32,7 +32,7 @@ import type {
 // Test Fixtures
 // =============================================================================
 
-const createDjangoUser = (overrides: Partial<DjangoUser> = {}): DjangoUser => ({
+const createAuthUser = (overrides: Partial<AuthUser> = {}): AuthUser => ({
 	id: 10,
 	firstName: "John",
 	lastName: "Doe",
@@ -262,7 +262,7 @@ describe("RegistrationService", () => {
 		describe("choosable events", () => {
 			it("routes to choosable flow when event.canChoose is true", async () => {
 				const { service, eventsService, repository, mockTx } = createService()
-				const user = createDjangoUser()
+				const user = createAuthUser()
 				const event = createClubEvent({ canChoose: true })
 				const request = createReserveRequest()
 
@@ -285,7 +285,7 @@ describe("RegistrationService", () => {
 
 			it("creates new registration when user has none", async () => {
 				const { service, eventsService, repository, mockTx } = createService()
-				const user = createDjangoUser()
+				const user = createAuthUser()
 				const event = createClubEvent({ canChoose: true })
 				const request = createReserveRequest()
 
@@ -310,7 +310,7 @@ describe("RegistrationService", () => {
 
 			it("throws SlotConflictError when requested slots not AVAILABLE", async () => {
 				const { service, eventsService, repository, mockTx } = createService()
-				const user = createDjangoUser()
+				const user = createAuthUser()
 				const event = createClubEvent({ canChoose: true })
 				const request = createReserveRequest()
 
@@ -326,7 +326,7 @@ describe("RegistrationService", () => {
 
 			it("throws SlotConflictError when fewer slots returned than requested", async () => {
 				const { service, eventsService, repository, mockTx } = createService()
-				const user = createDjangoUser()
+				const user = createAuthUser()
 				const event = createClubEvent({ canChoose: true })
 				// Request 2 slots
 				const request = createReserveRequest({ slotIds: [1, 2] })
@@ -355,7 +355,7 @@ describe("RegistrationService", () => {
 					slotCleanupService,
 					broadcastService,
 				} = createService()
-				const user = createDjangoUser()
+				const user = createAuthUser()
 				const event = createClubEvent({ canChoose: true })
 				const request = createReserveRequest()
 
@@ -402,7 +402,7 @@ describe("RegistrationService", () => {
 
 			it("throws AlreadyRegisteredError when user has RESERVED slots", async () => {
 				const { service, eventsService, repository } = createService()
-				const user = createDjangoUser()
+				const user = createAuthUser()
 				const event = createClubEvent({ canChoose: true })
 				const request = createReserveRequest()
 
@@ -420,7 +420,7 @@ describe("RegistrationService", () => {
 
 			it("throws AlreadyRegisteredError when user has AWAITING_PAYMENT slots", async () => {
 				const { service, eventsService, repository } = createService()
-				const user = createDjangoUser()
+				const user = createAuthUser()
 				const event = createClubEvent({ canChoose: true })
 				const request = createReserveRequest()
 
@@ -443,7 +443,7 @@ describe("RegistrationService", () => {
 			it("refuses stale cleanup when prior registration has confirmed payment", async () => {
 				const { service, eventsService, repository, paymentsService, slotCleanupService } =
 					createService()
-				const user = createDjangoUser()
+				const user = createAuthUser()
 				const event = createClubEvent({ canChoose: true })
 				const request = createReserveRequest()
 
@@ -483,7 +483,7 @@ describe("RegistrationService", () => {
 			it("cleans up stale PENDING registration and creates new one", async () => {
 				const { service, eventsService, repository, paymentsService, mockTx, slotCleanupService } =
 					createService()
-				const user = createDjangoUser()
+				const user = createAuthUser()
 				const event = createClubEvent({ canChoose: true })
 				const request = createReserveRequest()
 
@@ -529,7 +529,7 @@ describe("RegistrationService", () => {
 			})
 			it("assigns user to lowest slot ID regardless of slotIds order", async () => {
 				const { service, eventsService, repository, mockTx } = createService()
-				const user = createDjangoUser({ playerId: 42 })
+				const user = createAuthUser({ playerId: 42 })
 				const event = createClubEvent({ canChoose: true })
 				// slotIds in reverse order: higher ID first
 				const request = createReserveRequest({ slotIds: [200, 100] })
@@ -571,7 +571,7 @@ describe("RegistrationService", () => {
 		describe("non-choosable events", () => {
 			it("routes to non-choosable flow when event.canChoose is false", async () => {
 				const { service, eventsService, repository, mockTx } = createService()
-				const user = createDjangoUser()
+				const user = createAuthUser()
 				const event = createClubEvent({ canChoose: false, maximumSignupGroupSize: 2 })
 				const request = createReserveRequest({ slotIds: [], courseId: undefined })
 
@@ -595,7 +595,7 @@ describe("RegistrationService", () => {
 
 			it("creates correct number of slots from maximumSignupGroupSize", async () => {
 				const { service, eventsService, repository, mockTx } = createService()
-				const user = createDjangoUser()
+				const user = createAuthUser()
 				const event = createClubEvent({
 					canChoose: false,
 					maximumSignupGroupSize: 4,
@@ -623,7 +623,7 @@ describe("RegistrationService", () => {
 
 			it("throws EventFullError when capacity exceeded", async () => {
 				const { service, eventsService, repository, mockTx } = createService()
-				const user = createDjangoUser()
+				const user = createAuthUser()
 				const event = createClubEvent({
 					canChoose: false,
 					registrationMaximum: 10,
@@ -643,7 +643,7 @@ describe("RegistrationService", () => {
 			it("fully cleans up stale PENDING registration for non-choosable event", async () => {
 				const { service, eventsService, repository, paymentsService, mockTx, slotCleanupService } =
 					createService()
-				const user = createDjangoUser()
+				const user = createAuthUser()
 				const event = createClubEvent({ canChoose: false, maximumSignupGroupSize: 2 })
 				const request = createReserveRequest({ slotIds: [], courseId: undefined })
 
@@ -686,7 +686,7 @@ describe("RegistrationService", () => {
 
 			it("throws AlreadyRegisteredError when non-choosable existing registration has RESERVED slots", async () => {
 				const { service, eventsService, repository } = createService()
-				const user = createDjangoUser()
+				const user = createAuthUser()
 				const event = createClubEvent({ canChoose: false, maximumSignupGroupSize: 2 })
 				const request = createReserveRequest({ slotIds: [], courseId: undefined })
 
@@ -714,7 +714,7 @@ describe("RegistrationService", () => {
 		describe("members only", () => {
 			it("rejects non-member on members-only event", async () => {
 				const { service, eventsService, repository } = createService()
-				const user = createDjangoUser()
+				const user = createAuthUser()
 				const event = createClubEvent({
 					registrationType: RegistrationTypeChoices.MEMBER,
 					canChoose: false,
@@ -729,7 +729,7 @@ describe("RegistrationService", () => {
 
 			it("allows member on members-only event", async () => {
 				const { service, eventsService, repository, mockTx } = createService()
-				const user = createDjangoUser()
+				const user = createAuthUser()
 				const event = createClubEvent({
 					registrationType: RegistrationTypeChoices.MEMBER,
 					canChoose: false,
@@ -756,7 +756,7 @@ describe("RegistrationService", () => {
 		describe("returning members only", () => {
 			it("rejects non-returning member on returning-members-only event", async () => {
 				const { service, eventsService, repository } = createService()
-				const user = createDjangoUser()
+				const user = createAuthUser()
 				const event = createClubEvent({
 					registrationType: RegistrationTypeChoices.RETURNING_MEMBER,
 					canChoose: false,
@@ -773,7 +773,7 @@ describe("RegistrationService", () => {
 
 			it("allows returning member on returning-members-only event", async () => {
 				const { service, eventsService, repository, mockTx } = createService()
-				const user = createDjangoUser()
+				const user = createAuthUser()
 				const event = createClubEvent({
 					registrationType: RegistrationTypeChoices.RETURNING_MEMBER,
 					canChoose: false,
@@ -801,7 +801,7 @@ describe("RegistrationService", () => {
 		describe("validation", () => {
 			it("throws EventRegistrationNotOpenError when window is future", async () => {
 				const { service, eventsService } = createService()
-				const user = createDjangoUser()
+				const user = createAuthUser()
 				const event = createClubEvent({
 					signupStart: "2099-06-01T08:00:00",
 					signupEnd: "2099-06-14T00:00:00",
@@ -817,7 +817,7 @@ describe("RegistrationService", () => {
 
 			it("throws EventRegistrationNotOpenError when window is past", async () => {
 				const { service, eventsService } = createService()
-				const user = createDjangoUser()
+				const user = createAuthUser()
 				const event = createClubEvent({
 					signupStart: "2020-06-01T08:00:00",
 					signupEnd: "2020-06-14T00:00:00",
@@ -833,7 +833,7 @@ describe("RegistrationService", () => {
 
 			it("throws CourseRequiredError for choosable event without courseId", async () => {
 				const { service, eventsService } = createService()
-				const user = createDjangoUser()
+				const user = createAuthUser()
 				const event = createClubEvent({ canChoose: true })
 				const request = createReserveRequest({ courseId: undefined })
 
@@ -844,7 +844,7 @@ describe("RegistrationService", () => {
 
 			it("throws BadRequestException for choosable event with 0 slots", async () => {
 				const { service, eventsService } = createService()
-				const user = createDjangoUser()
+				const user = createAuthUser()
 				const event = createClubEvent({ canChoose: true })
 				const request = createReserveRequest({ slotIds: [] })
 

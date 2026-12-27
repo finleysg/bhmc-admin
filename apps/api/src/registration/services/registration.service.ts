@@ -9,7 +9,7 @@ import {
 
 import {
 	ClubEvent,
-	DjangoUser,
+	AuthUser,
 	RegistrationSlot,
 	RegistrationStatusChoices,
 	RegistrationTypeChoices,
@@ -72,10 +72,7 @@ export class RegistrationService {
 	 * For choosable events, reserves the specified slots.
 	 * For non-choosable events, creates new slots on demand.
 	 */
-	async createAndReserve(
-		user: DjangoUser,
-		request: ReserveRequest,
-	): Promise<RegistrationWithSlots> {
+	async createAndReserve(user: AuthUser, request: ReserveRequest): Promise<RegistrationWithSlots> {
 		const signedUpBy = `${user.firstName} ${user.lastName}`
 		const event = await this.events.getCompleteClubEventById(request.eventId, false)
 

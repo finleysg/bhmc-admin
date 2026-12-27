@@ -12,7 +12,7 @@ import { wrapError } from "../common/errors"
 import {
 	ClubEvent,
 	CompletePayment,
-	DjangoUser,
+	AuthUser,
 	Player,
 	CompleteRegistration,
 	EventTypeChoices,
@@ -194,7 +194,7 @@ export class MailService {
 	}
 
 	async sendRegistrationConfirmation(
-		user: DjangoUser,
+		user: AuthUser,
 		event: ClubEvent,
 		registration: CompleteRegistration,
 		payment: CompletePayment,
@@ -225,7 +225,7 @@ export class MailService {
 	}
 
 	async sendRegistrationUpdate(
-		user: DjangoUser,
+		user: AuthUser,
 		event: ClubEvent,
 		registration: CompleteRegistration,
 		payment: CompletePayment,
@@ -256,7 +256,7 @@ export class MailService {
 	}
 
 	private buildRegistrationEmailData(
-		user: DjangoUser,
+		user: AuthUser,
 		event: ClubEvent,
 		registration: CompleteRegistration,
 		payment: CompletePayment,

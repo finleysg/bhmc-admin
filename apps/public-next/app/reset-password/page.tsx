@@ -3,7 +3,7 @@
 import { FormEvent, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
-import { requestPasswordReset } from "@/lib/django-auth"
+import { requestPasswordReset } from "@/lib/auth"
 import { RequestPasswordSchema } from "@/lib/schemas/auth"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"

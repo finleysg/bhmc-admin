@@ -1,8 +1,7 @@
 import * as Joi from "joi"
 
 /**
- * The public media bucket that Django also serves documents and photos from (Django's
- * AWS_STORAGE_BUCKET_NAME, under media/). Optional so the API boots without them; uploads
+ * The public media bucket, which holds documents and photos under media/. Optional so the API boots without them; uploads
  * answer 503 until they are set. MEDIA_URL overrides the public base URL of media/ (it defaults
  * to https://<bucket>.s3.amazonaws.com/media/). MEDIA_ENDPOINT points at a local S3-compatible
  * server (e.g. MinIO) in development.

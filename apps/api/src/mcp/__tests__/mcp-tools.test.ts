@@ -1,5 +1,5 @@
 import { ConflictException } from "@nestjs/common"
-import type { DjangoUser } from "@repo/domain/types"
+import type { AuthUser } from "@repo/domain/types"
 
 import type { CloseoutService, ResultsPdfService } from "../../closeout"
 import type { DirectPaymentsService } from "../../direct-payments"
@@ -21,7 +21,7 @@ import type { ReportsService } from "../../reports"
 import type { InspectorService } from "../../registration/inspector/inspector.service"
 import { McpTools, type ToolContext } from "../mcp-tools"
 
-const user = (groups: string[], isSuperuser = false): DjangoUser => ({
+const user = (groups: string[], isSuperuser = false): AuthUser => ({
 	id: 7,
 	email: "op@example.com",
 	firstName: "Op",
@@ -209,7 +209,7 @@ describe("McpTools", () => {
 	})
 
 	it("offers each user only the tools their roles allow", () => {
-		const names = (u: DjangoUser) => tools.forUser(u).map((t) => t.name)
+		const names = (u: AuthUser) => tools.forUser(u).map((t) => t.name)
 		expect(names(user(["Club Admin"]))).toContain("set_club_document")
 		expect(names(user(["Club Admin"]))).not.toContain("change_season_fee")
 		expect(names(user(["Event Admin"]))).toContain("list_documents")
@@ -373,7 +373,7 @@ describe("McpTools", () => {
 			JSON.parse(result.content[0].text) as Record<string, unknown>
 
 		it("is for Event Admins only", () => {
-			const names = (u: DjangoUser) => tools.forUser(u).map((t) => t.name)
+			const names = (u: AuthUser) => tools.forUser(u).map((t) => t.name)
 			expect(names(user(["Event Admin"]))).toEqual(
 				expect.arrayContaining([
 					"get_event_preparation",
@@ -499,7 +499,7 @@ describe("McpTools", () => {
 		beforeEach(() => closeout.forEvent.mockResolvedValue(state))
 
 		it("is for Event Admins only", () => {
-			const names = (u: DjangoUser) => tools.forUser(u).map((t) => t.name)
+			const names = (u: AuthUser) => tools.forUser(u).map((t) => t.name)
 			const closeoutTools = [
 				"get_event_closeout",
 				"import_golf_genius_results",
@@ -629,7 +629,7 @@ describe("McpTools", () => {
 		const text = (result: { content: { text: string }[] }) =>
 			JSON.parse(result.content[0].text) as unknown
 		it("is for Event Admins only", () => {
-			const names = (u: DjangoUser) => tools.forUser(u).map((t) => t.name)
+			const names = (u: AuthUser) => tools.forUser(u).map((t) => t.name)
 			const playerTools = [
 				"add_event_players",
 				"list_event_players",

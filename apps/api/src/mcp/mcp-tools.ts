@@ -5,7 +5,7 @@ import type { McpServer } from "@modelcontextprotocol/server"
 import { hasAdminRole, sameLibraryName } from "@repo/domain/functions"
 import {
 	LIBRARY_MAX_BULK_FILES,
-	type DjangoUser,
+	type AuthUser,
 	type EventReadiness,
 	type EventTypeValue,
 	type RollForwardEventInput,
@@ -109,7 +109,7 @@ export class McpTools {
 	}
 
 	/** The tools the user's roles allow. */
-	forUser(user: DjangoUser): McpTool[] {
+	forUser(user: AuthUser): McpTool[] {
 		return this.all.filter((t) => t.roles.length === 0 || hasAdminRole(user, t.roles))
 	}
 

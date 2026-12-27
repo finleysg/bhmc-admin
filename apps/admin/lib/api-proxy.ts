@@ -7,7 +7,6 @@ interface FetchWithAuthOptions {
 	body?: unknown
 	responseType?: "json" | "binary" // Default: "json"
 	filename?: string // For Content-Disposition in binary mode
-	apiBaseUrl?: string // Override API_URL (e.g., for Django endpoints)
 }
 
 interface FetchFormDataWithAuthOptions {
@@ -15,12 +14,11 @@ interface FetchFormDataWithAuthOptions {
 	backendPath: string
 	method: "POST" | "PUT" | "PATCH"
 	formData: FormData
-	apiBaseUrl?: string // Override API_URL (e.g., for Django endpoints)
 }
 
 /**
- * Extracts the Django auth token from cookies.
- * Django sets an httponly cookie named "access_token".
+ * Extracts the auth token from cookies.
+ * The API sets an httponly cookie named "access_token".
  */
 function getAuthToken(request: NextRequest): string | null {
 	const cookie = request.cookies.get("access_token")
@@ -29,7 +27,7 @@ function getAuthToken(request: NextRequest): string | null {
 
 /**
  * Centralized utility for making authenticated requests to the backend API.
- * Forwards the Django auth token to the NestJS backend for validation.
+ * Forwards the auth token to the NestJS backend for validation.
  */
 export async function fetchWithAuth({
 	request,
@@ -38,7 +36,6 @@ export async function fetchWithAuth({
 	body,
 	responseType = "json",
 	filename,
-	apiBaseUrl,
 }: FetchWithAuthOptions): Promise<NextResponse> {
 	try {
 		const token = getAuthToken(request)
@@ -47,8 +44,8 @@ export async function fetchWithAuth({
 			return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 		}
 
-		// Forward the request to the backend API with the Django token
-		const apiUrl = apiBaseUrl ?? process.env.API_URL
+		// Forward the request to the backend API with the auth token
+		const apiUrl = process.env.API_URL
 		if (!apiUrl) {
 			return NextResponse.json({ error: "API URL not configured" }, { status: 500 })
 		}
@@ -123,7 +120,6 @@ export async function fetchFormDataWithAuth({
 	backendPath,
 	method,
 	formData,
-	apiBaseUrl,
 }: FetchFormDataWithAuthOptions): Promise<NextResponse> {
 	try {
 		const token = getAuthToken(request)
@@ -132,7 +128,7 @@ export async function fetchFormDataWithAuth({
 			return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 		}
 
-		const apiUrl = apiBaseUrl ?? process.env.API_URL
+		const apiUrl = process.env.API_URL
 		if (!apiUrl) {
 			return NextResponse.json({ error: "API URL not configured" }, { status: 500 })
 		}

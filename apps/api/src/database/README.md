@@ -18,4 +18,4 @@ The API owns the MySQL schema ([ADR 0010](../../../../docs/adr/0010-api-owns-sch
 - **Long names.** MySQL allows 64 characters. Name a foreign key yourself with `foreignKey({ name })` when Drizzle's is longer.
 - **Another migration merged first.** Migrations older than the last one applied are skipped. Delete yours, merge `main`, and generate it again.
 - **Failures.** MySQL can't roll back schema changes. Keep each migration to one change, so a failure leaves little to repair.
-- **Releases.** The previous API version, and Django until it is retired, may still be running against the new schema. Add first; remove in a later release.
+- **Releases.** The previous API version may still be running against the new schema. Add first; remove in a later release.

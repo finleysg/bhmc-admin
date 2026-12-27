@@ -1,13 +1,13 @@
 import { ExecutionContext, ForbiddenException, UnauthorizedException } from "@nestjs/common"
 import { Reflector } from "@nestjs/core"
-import type { AdminRole, DjangoUser } from "@repo/domain/types"
+import type { AdminRole, AuthUser } from "@repo/domain/types"
 
 import { IS_PUBLIC_KEY } from "../decorators/public.decorator"
 import { ROLES_KEY, SUPERUSER_KEY } from "../decorators/roles.decorator"
-import { DjangoAuthService } from "../django-auth.service"
+import { AuthUserService } from "../auth-user.service"
 import { JwtAuthGuard } from "../jwt.guard"
 
-const createUser = (overrides: Partial<DjangoUser> = {}): DjangoUser => ({
+const createUser = (overrides: Partial<AuthUser> = {}): AuthUser => ({
 	id: 1,
 	email: "admin@example.com",
 	firstName: "Ada",
@@ -23,7 +23,7 @@ const createUser = (overrides: Partial<DjangoUser> = {}): DjangoUser => ({
 })
 
 function setup(
-	user: DjangoUser | null,
+	user: AuthUser | null,
 	metadata: { roles?: AdminRole[]; isPublic?: boolean; superuser?: boolean },
 ) {
 	const reflector = {
@@ -36,7 +36,7 @@ function setup(
 	} as unknown as Reflector
 	const authService = {
 		validateToken: jest.fn().mockResolvedValue(user),
-	} as unknown as DjangoAuthService
+	} as unknown as AuthUserService
 	const request = { cookies: { access_token: "token" }, headers: {} } as Record<string, unknown>
 	const context = {
 		getHandler: () => undefined,

@@ -4,7 +4,7 @@ import {
 	CompletePayment,
 	CompleteRegistration,
 	CompleteRegistrationSlot,
-	DjangoUser,
+	AuthUser,
 	EventTypeChoices,
 	FeeRestrictionChoices,
 	PayoutTypeChoices,
@@ -301,7 +301,7 @@ describe("MailService", () => {
 		})
 
 		it("includes transaction fee in total event cost", async () => {
-			const user: DjangoUser = {
+			const user: AuthUser = {
 				id: 10,
 				email: "john@example.com",
 				firstName: "John",
@@ -378,7 +378,7 @@ describe("MailService", () => {
 		let mockConfigService: ReturnType<typeof createMockConfigService>
 		let sendEmailSpy: jest.SpyInstance
 
-		const user: DjangoUser = {
+		const user: AuthUser = {
 			id: 10,
 			email: "nate@example.com",
 			firstName: "Nate",

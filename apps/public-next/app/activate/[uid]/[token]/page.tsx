@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { use } from "react"
 import Link from "next/link"
-import { activateAccount } from "@/lib/django-auth"
+import { activateAccount } from "@/lib/auth"
 import { Button } from "@/components/ui/button"
 
 type Status = "loading" | "success" | "error"

@@ -5,7 +5,7 @@ import {
 	Injectable,
 	NotFoundException,
 } from "@nestjs/common"
-import type { DjangoUser } from "@repo/domain/types"
+import type { AuthUser } from "@repo/domain/types"
 import {
 	type ClubDocumentCode,
 	type ClubDocumentSlot,
@@ -125,7 +125,7 @@ export class DocumentsService {
 	async create(
 		body: unknown,
 		file: DocumentFile | undefined,
-		user: DjangoUser,
+		user: AuthUser,
 		context: AuditContext,
 	): Promise<Document> {
 		const fields = parseBody(documentFields, body)

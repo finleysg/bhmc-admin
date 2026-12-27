@@ -206,7 +206,7 @@ finish() {
 #   Dev:         bhmc-library-test     private library bucket
 #                bhmc-dev (IAM)        limited to bhmc-library-test; key goes to the API's dev env
 #
-# The live media bucket (bhmc) is not touched: the public site and Django keep using it as before.
+# The live media bucket (bhmc) is not touched: the public site keeps using it as before.
 # Run from anywhere in the repo:  bash scripts/setup-aws-library.sh
 
 LIVE_BUCKET="bhmc"
@@ -343,7 +343,7 @@ stage "Sign in with an AWS admin profile"
 say "This wizard needs an AWS sign-in that can manage S3 and IAM (an administrator)."
 say "The profile name is just a local label in your AWS CLI config (~/.aws), not an IAM user,"
 say "and nothing from it is stored in this repo."
-note "Don't use an app's own keys (e.g. from backend/config) here."
+note "Don't use an app's own keys (e.g. from apps/api/.env) here."
 printf '\n'
 ask ADMIN_PROFILE "AWS CLI profile name (Enter for bhmc-admin; created if new):"
 ADMIN_PROFILE="${ADMIN_PROFILE:-bhmc-admin}"

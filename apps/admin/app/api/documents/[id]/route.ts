@@ -10,6 +10,5 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 		backendPath: `/documents/${encodeURIComponent(id)}`,
 		method: "PATCH",
 		formData: await request.formData(),
-		apiBaseUrl: process.env.API_URL,
 	})
 }

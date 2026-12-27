@@ -124,7 +124,7 @@ const createMockRefundService = () => ({
 	recordOwnRefund: jest.fn().mockResolvedValue(false),
 })
 
-const createMockDjangoAuthService = () => ({
+const createMockAuthUserService = () => ({
 	getOrCreateSystemUser: jest.fn(),
 	findById: jest.fn(),
 })
@@ -157,7 +157,7 @@ describe("StripeWebhookService", () => {
 	let mockChangeLogService: { log: jest.Mock; resolveStartInfo: jest.Mock }
 	let mockPaymentsService: ReturnType<typeof createMockPaymentsService>
 	let mockRefundService: ReturnType<typeof createMockRefundService>
-	let mockDjangoAuthService: ReturnType<typeof createMockDjangoAuthService>
+	let mockAuthUserService: ReturnType<typeof createMockAuthUserService>
 	let mockEventsService: ReturnType<typeof createMockEventsService>
 	let mockMailService: ReturnType<typeof createMockMailService>
 	let mockConfigService: ReturnType<typeof createMockConfigService>
@@ -167,7 +167,7 @@ describe("StripeWebhookService", () => {
 		mockChangeLogService = { log: jest.fn(), resolveStartInfo: jest.fn().mockResolvedValue({}) }
 		mockPaymentsService = createMockPaymentsService()
 		mockRefundService = createMockRefundService()
-		mockDjangoAuthService = createMockDjangoAuthService()
+		mockAuthUserService = createMockAuthUserService()
 		mockEventsService = createMockEventsService()
 		mockMailService = createMockMailService()
 		mockConfigService = createMockConfigService()
@@ -177,7 +177,7 @@ describe("StripeWebhookService", () => {
 			mockChangeLogService as never,
 			mockPaymentsService as never,
 			mockRefundService as never,
-			mockDjangoAuthService as never,
+			mockAuthUserService as never,
 			mockEventsService as never,
 			mockMailService as never,
 			mockConfigService as never,
@@ -224,7 +224,7 @@ describe("StripeWebhookService", () => {
 				registration: createRegistration(),
 				payment: createCompletePayment(),
 			})
-			mockDjangoAuthService.findById.mockResolvedValue(createUser())
+			mockAuthUserService.findById.mockResolvedValue(createUser())
 			mockEventsService.getCompleteClubEventById.mockResolvedValue(createClubEvent())
 
 			const paymentIntent = createPaymentIntent({
@@ -242,7 +242,7 @@ describe("StripeWebhookService", () => {
 				registration: createRegistration(),
 				payment: createCompletePayment(),
 			})
-			mockDjangoAuthService.findById.mockResolvedValue(createUser())
+			mockAuthUserService.findById.mockResolvedValue(createUser())
 			mockEventsService.getCompleteClubEventById.mockResolvedValue(createClubEvent())
 
 			const paymentIntent = createPaymentIntent({
@@ -284,8 +284,8 @@ describe("StripeWebhookService", () => {
 		it("extracts paymentIntentId from string type", async () => {
 			mockPaymentsService.findPaymentByPaymentCode.mockResolvedValue(createPaymentRecord())
 			mockRefundService.findRefundByRefundCode.mockResolvedValue(null)
-			mockDjangoAuthService.getOrCreateSystemUser.mockResolvedValue(99)
-			mockDjangoAuthService.findById.mockResolvedValue(createUser())
+			mockAuthUserService.getOrCreateSystemUser.mockResolvedValue(99)
+			mockAuthUserService.findById.mockResolvedValue(createUser())
 			mockEventsService.getCompleteClubEventById.mockResolvedValue(createClubEvent())
 
 			const refund = createRefund({ payment_intent: "pi_string123" })
@@ -298,8 +298,8 @@ describe("StripeWebhookService", () => {
 		it("extracts paymentIntentId from object type", async () => {
 			mockPaymentsService.findPaymentByPaymentCode.mockResolvedValue(createPaymentRecord())
 			mockRefundService.findRefundByRefundCode.mockResolvedValue(null)
-			mockDjangoAuthService.getOrCreateSystemUser.mockResolvedValue(99)
-			mockDjangoAuthService.findById.mockResolvedValue(createUser())
+			mockAuthUserService.getOrCreateSystemUser.mockResolvedValue(99)
+			mockAuthUserService.findById.mockResolvedValue(createUser())
 			mockEventsService.getCompleteClubEventById.mockResolvedValue(createClubEvent())
 
 			const refund = createRefund({
@@ -353,8 +353,8 @@ describe("StripeWebhookService", () => {
 		it('uses "requested_by_customer" as default reason', async () => {
 			mockPaymentsService.findPaymentByPaymentCode.mockResolvedValue(createPaymentRecord())
 			mockRefundService.findRefundByRefundCode.mockResolvedValue(null)
-			mockDjangoAuthService.getOrCreateSystemUser.mockResolvedValue(99)
-			mockDjangoAuthService.findById.mockResolvedValue(createUser())
+			mockAuthUserService.getOrCreateSystemUser.mockResolvedValue(99)
+			mockAuthUserService.findById.mockResolvedValue(createUser())
 			mockEventsService.getCompleteClubEventById.mockResolvedValue(createClubEvent())
 
 			const refund = createRefund({ reason: null })
@@ -371,8 +371,8 @@ describe("StripeWebhookService", () => {
 		it("converts amount from cents to dollars", async () => {
 			mockPaymentsService.findPaymentByPaymentCode.mockResolvedValue(createPaymentRecord())
 			mockRefundService.findRefundByRefundCode.mockResolvedValue(null)
-			mockDjangoAuthService.getOrCreateSystemUser.mockResolvedValue(99)
-			mockDjangoAuthService.findById.mockResolvedValue(createUser())
+			mockAuthUserService.getOrCreateSystemUser.mockResolvedValue(99)
+			mockAuthUserService.findById.mockResolvedValue(createUser())
 			mockEventsService.getCompleteClubEventById.mockResolvedValue(createClubEvent())
 
 			const refund = createRefund({ amount: 5075 }) // $50.75
@@ -386,18 +386,18 @@ describe("StripeWebhookService", () => {
 			)
 		})
 
-		it("creates refund with systemUserId from djangoAuthService", async () => {
+		it("creates refund with systemUserId from authUserService", async () => {
 			mockPaymentsService.findPaymentByPaymentCode.mockResolvedValue(createPaymentRecord({ id: 5 }))
 			mockRefundService.findRefundByRefundCode.mockResolvedValue(null)
-			mockDjangoAuthService.getOrCreateSystemUser.mockResolvedValue(123)
-			mockDjangoAuthService.findById.mockResolvedValue(createUser())
+			mockAuthUserService.getOrCreateSystemUser.mockResolvedValue(123)
+			mockAuthUserService.findById.mockResolvedValue(createUser())
 			mockEventsService.getCompleteClubEventById.mockResolvedValue(createClubEvent())
 
 			const refund = createRefund({ id: "re_abc123" })
 
 			await service.handleRefundCreated(refund)
 
-			expect(mockDjangoAuthService.getOrCreateSystemUser).toHaveBeenCalledWith("stripe_system")
+			expect(mockAuthUserService.getOrCreateSystemUser).toHaveBeenCalledWith("stripe_system")
 			expect(mockRefundService.createRefund).toHaveBeenCalledWith({
 				refundCode: "re_abc123",
 				refundAmount: 25,
@@ -451,7 +451,7 @@ describe("StripeWebhookService", () => {
 				registration: createRegistration(),
 				payment: createCompletePayment(),
 			})
-			mockDjangoAuthService.findById.mockResolvedValue(null)
+			mockAuthUserService.findById.mockResolvedValue(null)
 
 			const paymentIntent = createPaymentIntent()
 			await service.handlePaymentIntentSucceeded(paymentIntent)
@@ -465,7 +465,7 @@ describe("StripeWebhookService", () => {
 				registration: createRegistration(),
 				payment: createCompletePayment({ userId: 10 }),
 			})
-			mockDjangoAuthService.findById.mockResolvedValue(createUser({ id: 10 }))
+			mockAuthUserService.findById.mockResolvedValue(createUser({ id: 10 }))
 			mockEventsService.getCompleteClubEventById.mockResolvedValue(
 				createClubEvent({
 					eventType: EventTypeChoices.SEASON_REGISTRATION,
@@ -487,7 +487,7 @@ describe("StripeWebhookService", () => {
 					notificationType: NotificationTypeChoices.RETURNING_MEMBER,
 				}),
 			})
-			mockDjangoAuthService.findById.mockResolvedValue(createUser())
+			mockAuthUserService.findById.mockResolvedValue(createUser())
 			mockEventsService.getCompleteClubEventById.mockResolvedValue(
 				createClubEvent({ startDate: "2025-06-15" }),
 			)
@@ -509,7 +509,7 @@ describe("StripeWebhookService", () => {
 					notificationType: NotificationTypeChoices.NEW_MEMBER,
 				}),
 			})
-			mockDjangoAuthService.findById.mockResolvedValue(createUser())
+			mockAuthUserService.findById.mockResolvedValue(createUser())
 			mockEventsService.getCompleteClubEventById.mockResolvedValue(
 				createClubEvent({ startDate: "2025-06-15" }),
 			)
@@ -531,7 +531,7 @@ describe("StripeWebhookService", () => {
 					notificationType: NotificationTypeChoices.MATCH_PLAY,
 				}),
 			})
-			mockDjangoAuthService.findById.mockResolvedValue(createUser())
+			mockAuthUserService.findById.mockResolvedValue(createUser())
 			mockEventsService.getCompleteClubEventById.mockResolvedValue(
 				createClubEvent({ startDate: "2025-06-15" }),
 			)
@@ -556,7 +556,7 @@ describe("StripeWebhookService", () => {
 				payment,
 			})
 			const user = createUser()
-			mockDjangoAuthService.findById.mockResolvedValue(user)
+			mockAuthUserService.findById.mockResolvedValue(user)
 			const event = createClubEvent()
 			mockEventsService.getCompleteClubEventById.mockResolvedValue(event)
 
@@ -725,7 +725,7 @@ describe("StripeWebhookService", () => {
 				registration,
 				payment,
 			})
-			mockDjangoAuthService.findById.mockResolvedValue(createUser())
+			mockAuthUserService.findById.mockResolvedValue(createUser())
 			mockEventsService.getCompleteClubEventById.mockResolvedValue(createClubEvent())
 			mockChangeLogService.resolveStartInfo.mockResolvedValue({ course: "East", start: "8A" })
 
@@ -760,7 +760,7 @@ describe("StripeWebhookService", () => {
 				registration,
 				payment,
 			})
-			mockDjangoAuthService.findById.mockResolvedValue(createUser())
+			mockAuthUserService.findById.mockResolvedValue(createUser())
 			mockEventsService.getCompleteClubEventById.mockResolvedValue(createClubEvent())
 
 			const paymentIntent = createPaymentIntent()
@@ -780,7 +780,7 @@ describe("StripeWebhookService", () => {
 				payment,
 			})
 			const user = createUser()
-			mockDjangoAuthService.findById.mockResolvedValue(user)
+			mockAuthUserService.findById.mockResolvedValue(user)
 			const event = createClubEvent()
 			mockEventsService.getCompleteClubEventById.mockResolvedValue(event)
 
@@ -813,7 +813,7 @@ describe("StripeWebhookService", () => {
 				registration: createRegistration(),
 				payment: createCompletePayment(),
 			})
-			mockDjangoAuthService.findById.mockResolvedValue(createUser())
+			mockAuthUserService.findById.mockResolvedValue(createUser())
 			mockEventsService.getCompleteClubEventById.mockResolvedValue(createClubEvent())
 			mockMailService.sendRegistrationConfirmation.mockRejectedValue(new Error("Mail service down"))
 
@@ -863,7 +863,7 @@ describe("StripeWebhookService", () => {
 				registration: createRegistration(),
 				payment: createCompletePayment(),
 			})
-			mockDjangoAuthService.findById.mockResolvedValue(createUser())
+			mockAuthUserService.findById.mockResolvedValue(createUser())
 			mockEventsService.getCompleteClubEventById.mockResolvedValue(createClubEvent())
 
 			const paymentIntent = createPaymentIntent({
@@ -897,8 +897,8 @@ describe("StripeWebhookService", () => {
 		it("handles very large refund amount conversion correctly", async () => {
 			mockPaymentsService.findPaymentByPaymentCode.mockResolvedValue(createPaymentRecord())
 			mockRefundService.findRefundByRefundCode.mockResolvedValue(null)
-			mockDjangoAuthService.getOrCreateSystemUser.mockResolvedValue(99)
-			mockDjangoAuthService.findById.mockResolvedValue(createUser())
+			mockAuthUserService.getOrCreateSystemUser.mockResolvedValue(99)
+			mockAuthUserService.findById.mockResolvedValue(createUser())
 			mockEventsService.getCompleteClubEventById.mockResolvedValue(createClubEvent())
 
 			// $10,000.00 in cents
@@ -916,7 +916,7 @@ describe("StripeWebhookService", () => {
 		it("handles system user creation failure gracefully", async () => {
 			mockPaymentsService.findPaymentByPaymentCode.mockResolvedValue(createPaymentRecord())
 			mockRefundService.findRefundByRefundCode.mockResolvedValue(null)
-			mockDjangoAuthService.getOrCreateSystemUser.mockRejectedValue(new Error("Auth service error"))
+			mockAuthUserService.getOrCreateSystemUser.mockRejectedValue(new Error("Auth service error"))
 
 			const refund = createRefund()
 
@@ -927,7 +927,7 @@ describe("StripeWebhookService", () => {
 		it("handles createRefund failure gracefully", async () => {
 			mockPaymentsService.findPaymentByPaymentCode.mockResolvedValue(createPaymentRecord())
 			mockRefundService.findRefundByRefundCode.mockResolvedValue(null)
-			mockDjangoAuthService.getOrCreateSystemUser.mockResolvedValue(99)
+			mockAuthUserService.getOrCreateSystemUser.mockResolvedValue(99)
 			mockRefundService.createRefund.mockRejectedValue(new Error("Database error"))
 
 			const refund = createRefund()
@@ -959,8 +959,8 @@ describe("StripeWebhookService", () => {
 		it("handles mail service error gracefully during refund notification", async () => {
 			mockPaymentsService.findPaymentByPaymentCode.mockResolvedValue(createPaymentRecord())
 			mockRefundService.findRefundByRefundCode.mockResolvedValue(null)
-			mockDjangoAuthService.getOrCreateSystemUser.mockResolvedValue(99)
-			mockDjangoAuthService.findById.mockResolvedValue(createUser())
+			mockAuthUserService.getOrCreateSystemUser.mockResolvedValue(99)
+			mockAuthUserService.findById.mockResolvedValue(createUser())
 			mockEventsService.getCompleteClubEventById.mockResolvedValue(createClubEvent())
 			mockMailService.sendRefundNotification.mockRejectedValue(new Error("Mail service down"))
 
@@ -974,8 +974,8 @@ describe("StripeWebhookService", () => {
 		it("handles user not found for refund notification gracefully", async () => {
 			mockPaymentsService.findPaymentByPaymentCode.mockResolvedValue(createPaymentRecord())
 			mockRefundService.findRefundByRefundCode.mockResolvedValue(null)
-			mockDjangoAuthService.getOrCreateSystemUser.mockResolvedValue(99)
-			mockDjangoAuthService.findById.mockResolvedValue(null)
+			mockAuthUserService.getOrCreateSystemUser.mockResolvedValue(99)
+			mockAuthUserService.findById.mockResolvedValue(null)
 
 			const refund = createRefund()
 
@@ -987,8 +987,8 @@ describe("StripeWebhookService", () => {
 		it("handles event not found for refund notification gracefully", async () => {
 			mockPaymentsService.findPaymentByPaymentCode.mockResolvedValue(createPaymentRecord())
 			mockRefundService.findRefundByRefundCode.mockResolvedValue(null)
-			mockDjangoAuthService.getOrCreateSystemUser.mockResolvedValue(99)
-			mockDjangoAuthService.findById.mockResolvedValue(createUser())
+			mockAuthUserService.getOrCreateSystemUser.mockResolvedValue(99)
+			mockAuthUserService.findById.mockResolvedValue(createUser())
 			mockEventsService.getCompleteClubEventById.mockRejectedValue(new Error("Event not found"))
 
 			const refund = createRefund()

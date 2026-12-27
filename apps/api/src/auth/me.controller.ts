@@ -1,6 +1,6 @@
 import { Controller, Get, Req } from "@nestjs/common"
 import { hasAdminRole } from "@repo/domain/functions"
-import { ADMIN_ROLE_GROUPS, type AdminRole, type DjangoUser } from "@repo/domain/types"
+import { ADMIN_ROLE_GROUPS, type AdminRole, type AuthUser } from "@repo/domain/types"
 
 import type { AuthenticatedRequest } from "."
 
@@ -13,7 +13,7 @@ export interface CurrentUser {
 	roles: AdminRole[]
 }
 
-export function toCurrentUser(user: DjangoUser): CurrentUser {
+export function toCurrentUser(user: AuthUser): CurrentUser {
 	return {
 		id: user.id,
 		email: user.email,

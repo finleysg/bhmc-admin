@@ -3,11 +3,11 @@
 import { useRouter } from "next/navigation"
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react"
 
-import { getCurrentUser, login as djangoLogin, logout as djangoLogout } from "./django-auth"
-import { DjangoUser } from "@repo/domain/types"
+import { getCurrentUser, login as signIn, logout as signOut } from "./auth"
+import { AuthUser } from "@repo/domain/types"
 
 interface AuthContextType {
-	user: DjangoUser | null
+	user: AuthUser | null
 	isLoading: boolean
 	isAuthenticated: boolean
 	isAdmin: boolean
@@ -21,7 +21,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
 	const router = useRouter()
-	const [user, setUser] = useState<DjangoUser | null>(null)
+	const [user, setUser] = useState<AuthUser | null>(null)
 	const [isLoading, setIsLoading] = useState(true)
 
 	const refreshUser = useCallback(async () => {
@@ -52,7 +52,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 	}, [])
 
 	const login = useCallback(async (email: string, password: string) => {
-		const result = await djangoLogin(email, password)
+		const result = await signIn(email, password)
 		if (result.success === false) {
 			return { success: false, error: result.error }
 		}
@@ -61,7 +61,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 	}, [])
 
 	const logout = useCallback(async () => {
-		await djangoLogout()
+		await signOut()
 		setUser(null)
 		router.push("/")
 	}, [router])

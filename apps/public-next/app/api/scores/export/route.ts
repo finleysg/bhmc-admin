@@ -18,6 +18,5 @@ export async function GET(request: NextRequest) {
 		backendPath: `/reports/member/scores/${season}/export${qs ? `?${qs}` : ""}`,
 		responseType: "binary",
 		filename: `my-scores-${season}`,
-		apiBaseUrl: process.env.API_URL,
 	})
 }

@@ -10,11 +10,11 @@ import {
 } from "@nestjs/common"
 import { Reflector } from "@nestjs/core"
 import { hasAdminRole } from "@repo/domain/functions"
-import { AdminRole, DjangoUser } from "@repo/domain/types"
+import { AdminRole, AuthUser } from "@repo/domain/types"
 
 import { IS_PUBLIC_KEY } from "./decorators/public.decorator"
 import { ROLES_KEY, SUPERUSER_KEY } from "./decorators/roles.decorator"
-import { DjangoAuthService } from "./django-auth.service"
+import { AuthUserService } from "./auth-user.service"
 import { requestToken } from "./request-token"
 import { AuthenticatedRequest } from "."
 
@@ -24,7 +24,7 @@ export class JwtAuthGuard implements CanActivate {
 
 	constructor(
 		@Inject(Reflector) private readonly reflector: Reflector,
-		@Inject(DjangoAuthService) private readonly authService: DjangoAuthService,
+		@Inject(AuthUserService) private readonly authService: AuthUserService,
 	) {}
 
 	async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -45,8 +45,8 @@ export class JwtAuthGuard implements CanActivate {
 			throw new UnauthorizedException("Missing authorization token")
 		}
 
-		// Validate token via DjangoAuthService
-		let user: DjangoUser | null
+		// Validate token via AuthUserService
+		let user: AuthUser | null
 		try {
 			user = await this.authService.validateToken(token)
 		} catch (error) {

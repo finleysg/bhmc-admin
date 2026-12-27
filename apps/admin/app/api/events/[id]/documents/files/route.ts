@@ -13,6 +13,5 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 		backendPath: `/events/${encodeURIComponent(id)}/documents/files`,
 		method: "POST",
 		formData: await request.formData(),
-		apiBaseUrl: process.env.API_URL,
 	})
 }

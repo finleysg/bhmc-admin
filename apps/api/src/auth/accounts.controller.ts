@@ -12,7 +12,7 @@ import {
 	Res,
 	UseGuards,
 } from "@nestjs/common"
-import type { DjangoUserResponse } from "@repo/domain/types"
+import type { AuthUserResponse } from "@repo/domain/types"
 
 import type { AuthenticatedRequest } from "."
 import { AccountThrottlerGuard } from "./account-throttler.guard"
@@ -67,7 +67,7 @@ export class AccountsController {
 	}
 
 	@Get("users/me")
-	me(@Req() { user }: AuthenticatedRequest): DjangoUserResponse {
+	me(@Req() { user }: AuthenticatedRequest): AuthUserResponse {
 		return {
 			id: user.id,
 			email: user.email,

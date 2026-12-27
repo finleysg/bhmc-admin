@@ -4,7 +4,7 @@ import {
 	ALERT_ROLE,
 	type AlertSubscriptionView,
 	type AlertType,
-	type DjangoUser,
+	type AuthUser,
 } from "@repo/domain/types"
 
 import { AuditService, type AuditContext } from "../audit"
@@ -14,7 +14,7 @@ import { AlertSubscriptionsRepository } from "./alert-subscriptions.repository"
 import { ALERT_DEFINITIONS, ALERT_TYPES } from "./alerts.definitions"
 
 /** The alerts for the user's roles; all of them for a superuser. */
-const alertsFor = (user: DjangoUser): AlertType[] =>
+const alertsFor = (user: AuthUser): AlertType[] =>
 	ALERT_TYPES.filter((alert) => hasAdminRole(user, [ALERT_ROLE[alert]]))
 
 /** Each admin's own choice of alert emails. All are off until the admin opts in. */
@@ -28,7 +28,7 @@ export class AlertSubscriptionsService {
 	) {}
 
 	/** Each alert for the user's roles, and whether they have opted in to it. */
-	async forUser(user: DjangoUser): Promise<AlertSubscriptionView[]> {
+	async forUser(user: AuthUser): Promise<AlertSubscriptionView[]> {
 		const subscribed = await this.repository.alertsOf(user.id)
 		return alertsFor(user).map((alert) => ({
 			alert,
@@ -43,7 +43,7 @@ export class AlertSubscriptionsService {
 	 * in one transaction.
 	 */
 	async update(
-		user: DjangoUser,
+		user: AuthUser,
 		alerts: unknown,
 		context: AuditContext,
 	): Promise<AlertSubscriptionView[]> {

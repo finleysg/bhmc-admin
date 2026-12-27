@@ -10,7 +10,7 @@ import {
 } from "@repo/domain/types"
 
 import { wrapError } from "../common/errors"
-import { DjangoAuthService } from "../auth"
+import { AuthUserService } from "../auth"
 import { EventsService } from "../events"
 import { MailService } from "../mail"
 import {
@@ -30,7 +30,7 @@ export class StripeWebhookService {
 		@Inject(ChangeLogService) private changeLogService: ChangeLogService,
 		@Inject(PaymentsService) private paymentsService: PaymentsService,
 		@Inject(RefundService) private refundService: RefundService,
-		@Inject(DjangoAuthService) private djangoAuthService: DjangoAuthService,
+		@Inject(AuthUserService) private authUserService: AuthUserService,
 		@Inject(EventsService) private eventsService: EventsService,
 		@Inject(MailService) private mailService: MailService,
 		@Inject(ConfigService) private configService: ConfigService,
@@ -138,7 +138,7 @@ export class StripeWebhookService {
 			return
 		}
 
-		const systemUserId = await this.djangoAuthService.getOrCreateSystemUser("stripe_system")
+		const systemUserId = await this.authUserService.getOrCreateSystemUser("stripe_system")
 
 		await this.refundService.createRefund({
 			refundCode: refundId,
@@ -201,7 +201,7 @@ export class StripeWebhookService {
 		refundCode: string,
 	): Promise<void> {
 		try {
-			const user = await this.djangoAuthService.findById(userId)
+			const user = await this.authUserService.findById(userId)
 			if (!user) {
 				this.logger.warn(`User ${userId} not found for refund notification`)
 				return
@@ -235,7 +235,7 @@ export class StripeWebhookService {
 					paymentId,
 				)
 
-			const user = await this.djangoAuthService.findById(payment.userId)
+			const user = await this.authUserService.findById(payment.userId)
 
 			if (!user) {
 				this.logger.warn(`User ${payment.userId} not found for confirmation email`)
