@@ -44,7 +44,7 @@ export function MembershipContent({ title, content, eventUrl }: MembershipConten
 								<Link href="/sign-in">Login</Link>
 							</Button>
 							<Button asChild variant="outline">
-								<Link href="/register">Create Account</Link>
+								<Link href="/sign-up">Create Account</Link>
 							</Button>
 						</div>
 					</div>
