@@ -1,0 +1,30 @@
+-- Tables that nothing reads or writes since Django was retired: Django's own, edit history, old
+-- season points, year-end handicaps and season settings. This can't be undone, so back up the
+-- database first. The last ten exist only in production (see ADR 0010).
+DROP TABLE IF EXISTS
+	`auth_group_permissions`,
+	`auth_user_user_permissions`,
+	`auth_permission`,
+	`content_historicalpagecontent`,
+	`core_seasonsettings`,
+	`damcup_seasonlongpoints`,
+	`django_admin_log`,
+	`django_content_type`,
+	`django_migrations`,
+	`django_session`,
+	`django_site`,
+	`events_historicalevent`,
+	`messaging_historicalannouncement`,
+	`policies_historicalpolicy`,
+	`register_historicalplayer`,
+	`register_playerhandicap`,
+	`django_celery_beat_clockedschedule`,
+	`django_celery_beat_crontabschedule`,
+	`django_celery_beat_intervalschedule`,
+	`django_celery_beat_periodictask`,
+	`django_celery_beat_periodictasks`,
+	`django_celery_beat_solarschedule`,
+	`django_celery_results_chordcounter`,
+	`django_celery_results_groupresult`,
+	`django_celery_results_taskresult`,
+	`points_playerpoints`;

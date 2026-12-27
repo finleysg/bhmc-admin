@@ -17,12 +17,12 @@ Compared on 2026-12-25 with a structure-only copy of production. Every baseline 
 - **`register_player.profile_picture_id`** has an index but no foreign key.
 - **`scores_eventscore.is_net`** has a default of 0.
 - **Names:** the `tag_id` indexes on `documents_documenttag` and `documents_phototag` end in `documents_tag_id`, not `content_tag_id`. `django_admin_log` lacks a check constraint.
-- **Extra tables:** nine `django_celery_*` tables and `points_playerpoints`.
+- **Extra tables:** nine `django_celery_*` tables and `points_playerpoints`. `0002_drop_unused_tables` drops them, along with the 16 baseline tables that nothing uses now that Django is retired.
 - **Stored procedures:** twelve, which no migration creates. There are no triggers or scheduled events.
 
 ## Consequences
 
 - No table is added or changed through Django from here on. Its container still runs `migrate`, which has nothing to do.
-- The API's database user needs to create and alter tables, in production too.
+- The API's database user needs to create, alter, and drop tables, in production too.
 - MySQL can't roll back a schema change, so a migration that fails partway is repaired by hand.
 - An empty database gets its tables from the API. Django can't be pointed at one: its own history would be empty, and it would try to create the tables again.
