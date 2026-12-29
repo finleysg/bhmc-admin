@@ -7,7 +7,7 @@ import {
 	NotFoundException,
 } from "@nestjs/common"
 
-import { isValidBirthDate } from "@repo/domain/functions"
+import { isValidBirthDate, reachesAgeInYear } from "@repo/domain/functions"
 import {
 	ClubEvent,
 	AuthUser,
@@ -39,6 +39,7 @@ import {
 	EventRegistrationNotOpenError,
 	EventRegistrationWaveError,
 	MembersOnlyError,
+	MinimumAgeError,
 	PaymentInFlightError,
 	PlayerConflictError,
 	ReturningMembersOnlyError,
@@ -104,10 +105,15 @@ export class RegistrationService {
 
 		if (
 			event.eventType === EventTypeChoices.SEASON_REGISTRATION &&
-			!isValidBirthDate(user.birthDate, new Date()) &&
 			(await this.settings.get("require_birth_date"))
 		) {
-			throw new BirthDateRequiredError()
+			if (!user.birthDate || !isValidBirthDate(user.birthDate, new Date())) {
+				throw new BirthDateRequiredError()
+			}
+			const minimumAge = await this.settings.get("minimum_season_age")
+			if (!reachesAgeInYear(user.birthDate, minimumAge, event.season)) {
+				throw new MinimumAgeError(minimumAge, event.season)
+			}
 		}
 
 		// Calculate expiry

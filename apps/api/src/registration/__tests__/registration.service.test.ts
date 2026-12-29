@@ -13,6 +13,7 @@ import {
 	EventFullError,
 	EventRegistrationNotOpenError,
 	MembersOnlyError,
+	MinimumAgeError,
 	PaymentInFlightError,
 	PlayerConflictError,
 	ReturningMembersOnlyError,
@@ -266,10 +267,13 @@ describe("RegistrationService", () => {
 		describe("required birth date", () => {
 			const attempt = (required: boolean, birthDate: string | null, eventType: string) => {
 				const { service, eventsService, repository, settingsService } = createService()
-				settingsService.get.mockResolvedValue(required)
+				settingsService.get.mockImplementation((key: string) =>
+					Promise.resolve(key === "minimum_season_age" ? 18 : required),
+				)
 				eventsService.getCompleteClubEventById.mockResolvedValue(
 					createClubEvent({
 						eventType: eventType as ClubEvent["eventType"],
+						season: 2027,
 						canChoose: false,
 						maximumSignupGroupSize: 1,
 					}),
@@ -293,6 +297,18 @@ describe("RegistrationService", () => {
 
 			it("allows season registration without one when the setting is off", async () => {
 				await expect(attempt(false, null, SEASON_REGISTRATION)).resolves.toBeDefined()
+			})
+
+			it("stops members who don't reach the minimum age by the end of the season", async () => {
+				await expect(attempt(true, "2010-01-01", SEASON_REGISTRATION)).rejects.toThrow(
+					MinimumAgeError,
+				)
+				await expect(attempt(true, "2009-12-31", SEASON_REGISTRATION)).resolves.toBeDefined()
+			})
+
+			it("ignores the minimum age when birth dates aren't required, or for other events", async () => {
+				await expect(attempt(false, "2010-01-01", SEASON_REGISTRATION)).resolves.toBeDefined()
+				await expect(attempt(true, "2010-01-01", WEEKNIGHT)).resolves.toBeDefined()
 			})
 
 			it("does not apply to other events", async () => {

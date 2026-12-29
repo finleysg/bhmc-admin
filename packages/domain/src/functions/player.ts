@@ -51,6 +51,11 @@ export function isValidBirthDate(birthDate: string | null | undefined, today: Da
 	return age >= MIN_PLAUSIBLE_AGE && age <= MAX_PLAUSIBLE_AGE
 }
 
+/** Whether someone born on `birthDate` (a valid date) reaches `minimumAge` by the end of `year`. */
+export function reachesAgeInYear(birthDate: string, minimumAge: number, year: number): boolean {
+	return year - new Date(birthDate).getUTCFullYear() >= minimumAge
+}
+
 /**
  * Deterministic age calculation.
  *

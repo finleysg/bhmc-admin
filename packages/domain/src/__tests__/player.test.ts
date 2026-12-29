@@ -1,4 +1,4 @@
-import { getAge, getFullName, isValidBirthDate } from "../functions/player"
+import { getAge, getFullName, isValidBirthDate, reachesAgeInYear } from "../functions/player"
 import { Player } from "../types"
 
 describe("getFullName", () => {
@@ -91,5 +91,13 @@ describe("isValidBirthDate", () => {
 		["a two-digit year", "0065-04-12"],
 	])("rejects a date that is %s", (_, value) => {
 		expect(isValidBirthDate(value, today)).toBe(false)
+	})
+})
+
+describe("reachesAgeInYear", () => {
+	it("counts a birthday on any day of the year", () => {
+		expect(reachesAgeInYear("2009-01-01", 18, 2027)).toBe(true)
+		expect(reachesAgeInYear("2009-12-31", 18, 2027)).toBe(true)
+		expect(reachesAgeInYear("2010-01-01", 18, 2027)).toBe(false)
 	})
 })

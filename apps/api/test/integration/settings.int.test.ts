@@ -56,6 +56,7 @@ describe("/settings", () => {
 				value: false,
 				defaultValue: false,
 			}),
+			expect.objectContaining({ key: "minimum_season_age", value: 18, defaultValue: 18 }),
 		])
 	})
 

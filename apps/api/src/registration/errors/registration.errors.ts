@@ -1,6 +1,6 @@
 import { HttpException, HttpStatus } from "@nestjs/common"
 
-import { BIRTH_DATE_REQUIRED } from "@repo/domain/types"
+import { BIRTH_DATE_REQUIRED, MINIMUM_AGE_REQUIRED } from "@repo/domain/types"
 
 export class SlotConflictError extends HttpException {
 	constructor() {
@@ -94,6 +94,19 @@ export class BirthDateRequiredError extends HttpException {
 				code: BIRTH_DATE_REQUIRED,
 			},
 			HttpStatus.BAD_REQUEST,
+		)
+	}
+}
+
+export class MinimumAgeError extends HttpException {
+	constructor(minimumAge: number, season: number) {
+		super(
+			{
+				statusCode: HttpStatus.FORBIDDEN,
+				message: `You must be at least ${minimumAge} by the end of ${season} to register for the season.`,
+				code: MINIMUM_AGE_REQUIRED,
+			},
+			HttpStatus.FORBIDDEN,
 		)
 	}
 }

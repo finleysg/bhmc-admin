@@ -492,3 +492,20 @@ test("asks for a birth date when the club requires one, then continues", async (
 	)
 	expect(mockRefreshUser).toHaveBeenCalled()
 })
+
+test("tells a member below the minimum age why they can't sign up", async () => {
+	const message = "You must be at least 18 by the end of 2027 to register for the season."
+	mockCreateRegistration.mockRejectedValueOnce(
+		Object.assign(new Error(message), { code: "minimum_age_required" }),
+	)
+	const { default: RegisterPage } =
+		await import("@/app/event/[eventDate]/[eventName]/register/page")
+
+	render(<RegisterPage />)
+
+	expect(await screen.findByText(message)).toBeTruthy()
+	expect(screen.getByRole("link", { name: "your account" }).getAttribute("href")).toBe(
+		"/member/account",
+	)
+	expect(mockCreateRegistration).toHaveBeenCalledTimes(1)
+})

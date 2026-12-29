@@ -79,6 +79,17 @@ export const SETTING_DEFINITIONS = {
 		type: "boolean",
 		default: false,
 	},
+	minimum_season_age: {
+		label: "Minimum age for the season",
+		description:
+			"The age a member must reach by the end of the season's year to register for the season. Applies only while Require birth date is on.",
+		type: "integer",
+		// Birth dates that make someone younger than 10 are already refused as typos.
+		min: 10,
+		max: 100,
+		unit: "years",
+		default: 18,
+	},
 } as const satisfies Record<string, SettingDefinition>
 
 export type SettingKey = keyof typeof SETTING_DEFINITIONS

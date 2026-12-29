@@ -55,6 +55,11 @@ describe("season registration with a required birth date", () => {
 			})
 			.expect(200)
 		// The test app takes the user as given; the real guard reads the birth date on each request.
+		await t.http(admin).put("/settings/minimum_season_age").send({ value: 100 }).expect(200)
+		const tooYoung = await signUp({ ...member, birthDate: "1965-04-12" })
+		expect(tooYoung.status).toBe(403)
+		expect(tooYoung.body).toMatchObject({ code: "minimum_age_required" })
+		await t.http(admin).put("/settings/minimum_season_age").send({ value: 18 }).expect(200)
 		expect((await signUp({ ...member, birthDate: "1965-04-12" })).status).toBe(201)
 	})
 })
