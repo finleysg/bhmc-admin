@@ -1,5 +1,7 @@
 import { HttpException, HttpStatus } from "@nestjs/common"
 
+import { BIRTH_DATE_REQUIRED } from "@repo/domain/types"
+
 export class SlotConflictError extends HttpException {
 	constructor() {
 		super("One or more of the slots you requested have already been reserved", HttpStatus.CONFLICT)
@@ -78,6 +80,20 @@ export class ReturningMembersOnlyError extends HttpException {
 				? `${playerName} is not a returning member and cannot be added to this event`
 				: "This event is restricted to returning members",
 			HttpStatus.FORBIDDEN,
+		)
+	}
+}
+
+export class BirthDateRequiredError extends HttpException {
+	constructor() {
+		// The public site reads the code to ask for the birth date.
+		super(
+			{
+				statusCode: HttpStatus.BAD_REQUEST,
+				message: "A valid birth date is required to register for the season",
+				code: BIRTH_DATE_REQUIRED,
+			},
+			HttpStatus.BAD_REQUEST,
 		)
 	}
 }

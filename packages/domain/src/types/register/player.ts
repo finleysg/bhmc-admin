@@ -14,6 +14,9 @@ export interface Player {
 	stripeCustomerId?: string | null
 }
 
+/** The error code when season sign-up stops because the member has no valid birth date. */
+export const BIRTH_DATE_REQUIRED = "birth_date_required"
+
 export interface PlayerUpdate {
 	firstName?: string
 	lastName?: string

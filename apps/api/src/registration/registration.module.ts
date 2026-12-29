@@ -5,6 +5,7 @@ import { DatabaseModule } from "../database/database.module"
 import { EventsModule } from "../events/events.module"
 import { MailModule } from "../mail/mail.module"
 import { PublicSiteModule } from "../public-site"
+import { SettingsModule } from "../settings"
 import { StripeModule } from "../stripe/stripe.module"
 import {
 	AdminRegistrationController,
@@ -48,6 +49,7 @@ import { PlayersController } from "./controllers/players.controller"
 		EventsModule,
 		MailModule,
 		PublicSiteModule,
+		SettingsModule,
 		forwardRef(() => StripeModule),
 	],
 	controllers: [

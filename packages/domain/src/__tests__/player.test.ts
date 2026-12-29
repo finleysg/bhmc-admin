@@ -1,4 +1,4 @@
-import { getAge, getFullName } from "../functions/player"
+import { getAge, getFullName, isValidBirthDate } from "../functions/player"
 import { Player } from "../types"
 
 describe("getFullName", () => {
@@ -71,5 +71,25 @@ describe("getAge", () => {
 		const referenceDate = new Date(Date.UTC(2023, 0, 15))
 		const result = getAge(player, today, referenceDate)
 		expect(result.calendarAge).toBe(33) // End of 2023 is 33rd year
+	})
+})
+
+describe("isValidBirthDate", () => {
+	const today = new Date(Date.UTC(2027, 0, 15))
+
+	it.each(["1965-04-12", "2017-01-15", "1916-01-16"])("accepts %s", (value) => {
+		expect(isValidBirthDate(value, today)).toBe(true)
+	})
+
+	it.each([
+		["missing", null],
+		["blank", ""],
+		["not a date", "abc"],
+		["an impossible date", "1965-13-40"],
+		["in the future", "2065-04-12"],
+		["this year", "2027-01-02"],
+		["a two-digit year", "0065-04-12"],
+	])("rejects a date that is %s", (_, value) => {
+		expect(isValidBirthDate(value, today)).toBe(false)
 	})
 })

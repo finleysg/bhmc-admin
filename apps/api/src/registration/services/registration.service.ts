@@ -7,9 +7,11 @@ import {
 	NotFoundException,
 } from "@nestjs/common"
 
+import { isValidBirthDate } from "@repo/domain/functions"
 import {
 	ClubEvent,
 	AuthUser,
+	EventTypeChoices,
 	RegistrationSlot,
 	RegistrationStatusChoices,
 	RegistrationTypeChoices,
@@ -27,9 +29,11 @@ import {
 } from "../../database"
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm"
 import { EventsService } from "../../events"
+import { SettingsService } from "../../settings"
 
 import {
 	AlreadyRegisteredError,
+	BirthDateRequiredError,
 	CourseRequiredError,
 	EventFullError,
 	EventRegistrationNotOpenError,
@@ -65,6 +69,7 @@ export class RegistrationService {
 		@Inject(DrizzleService) private readonly drizzle: DrizzleService,
 		@Inject(RegistrationBroadcastService) private readonly broadcast: RegistrationBroadcastService,
 		@Inject(CleanupService) private readonly slotCleanup: CleanupService,
+		@Inject(SettingsService) private readonly settings: SettingsService,
 	) {}
 
 	/**
@@ -96,6 +101,14 @@ export class RegistrationService {
 
 		// Validate request
 		await this.validateRegistrationRequest(event, request.slotIds, request.courseId ?? null)
+
+		if (
+			event.eventType === EventTypeChoices.SEASON_REGISTRATION &&
+			!isValidBirthDate(user.birthDate, new Date()) &&
+			(await this.settings.get("require_birth_date"))
+		) {
+			throw new BirthDateRequiredError()
+		}
 
 		// Calculate expiry
 		const expiryMinutes = event.canChoose ? CHOOSABLE_EXPIRY_MINUTES : NON_CHOOSABLE_EXPIRY_MINUTES

@@ -2,7 +2,7 @@
  * Every admin setting: its type, limits, and default. Adding a setting is a code
  * change here; no migration is needed (values live in core_adminsetting).
  */
-interface SettingDefinition {
+interface IntegerSettingDefinition {
 	label: string
 	description: string
 	type: "integer"
@@ -11,6 +11,15 @@ interface SettingDefinition {
 	unit?: string
 	default: number
 }
+
+interface BooleanSettingDefinition {
+	label: string
+	description: string
+	type: "boolean"
+	default: boolean
+}
+
+type SettingDefinition = IntegerSettingDefinition | BooleanSettingDefinition
 
 export const SETTING_DEFINITIONS = {
 	"readiness.alertLeadDays": {
@@ -63,9 +72,19 @@ export const SETTING_DEFINITIONS = {
 		unit: "days",
 		default: 7,
 	},
+	require_birth_date: {
+		label: "Require birth date",
+		description:
+			"Members must have a valid birth date on their player record to sign up for the season. Anyone without one is asked for it before they can continue. Applies only to season registration on the website, not to players an admin adds.",
+		type: "boolean",
+		default: false,
+	},
 } as const satisfies Record<string, SettingDefinition>
 
 export type SettingKey = keyof typeof SETTING_DEFINITIONS
+
+export type SettingValue<K extends SettingKey> =
+	(typeof SETTING_DEFINITIONS)[K]["type"] extends "boolean" ? boolean : number
 
 export function isSettingKey(key: string): key is SettingKey {
 	return Object.hasOwn(SETTING_DEFINITIONS, key)
@@ -74,6 +93,9 @@ export function isSettingKey(key: string): key is SettingKey {
 /** An error message if `value` is not valid for the setting, otherwise null. */
 export function validateSetting(key: SettingKey, value: unknown): string | null {
 	const def: SettingDefinition = SETTING_DEFINITIONS[key]
+	if (def.type === "boolean") {
+		return typeof value === "boolean" ? null : `${def.label} must be on or off`
+	}
 	if (typeof value !== "number" || !Number.isInteger(value)) {
 		return `${def.label} must be a whole number`
 	}

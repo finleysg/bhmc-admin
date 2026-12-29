@@ -60,9 +60,16 @@ jest.mock("../registration/registration-context", () => ({
 	useRegistration: () => mockRegistrationContext(),
 }))
 
+const mockUpdatePlayer = jest.fn()
 const mockMyPlayer = jest.fn(() => ({ data: { id: 1, last_season: null as number | null } }))
 jest.mock("../hooks/use-my-player", () => ({
 	useMyPlayer: () => mockMyPlayer(),
+	useUpdateMyPlayer: () => ({ mutateAsync: mockUpdatePlayer }),
+}))
+
+const mockRefreshUser = jest.fn(() => Promise.resolve())
+jest.mock("../auth-context", () => ({
+	useAuth: () => ({ refreshUser: mockRefreshUser }),
 }))
 
 jest.mock("../hooks/use-my-friends", () => ({
@@ -447,4 +454,41 @@ test("skips canRegister check in edit mode", async () => {
 
 	expect(mockCanRegister).not.toHaveBeenCalled()
 	expect(mockReplace).toHaveBeenCalledWith("/event/2026-01-18/2026-season-registration/review")
+})
+
+test("asks for a birth date when the club requires one, then continues", async () => {
+	mockMyPlayer.mockImplementation(() => ({
+		data: {
+			id: 1,
+			first_name: "Pat",
+			last_name: "Lee",
+			email: "pat@example.com",
+			last_season: null,
+		},
+	}))
+	mockCreateRegistration.mockRejectedValueOnce(
+		Object.assign(new Error("A valid birth date is required"), { code: "birth_date_required" }),
+	)
+	const { default: RegisterPage } =
+		await import("@/app/event/[eventDate]/[eventName]/register/page")
+
+	render(<RegisterPage />)
+
+	const input = await screen.findByLabelText("Birth Date")
+	const save = screen.getByRole("button", { name: "Save and Continue" })
+	fireEvent.click(save)
+	expect(await screen.findByRole("alert")).toBeTruthy()
+	fireEvent.change(input, { target: { value: `${new Date().getFullYear()}-01-01` } })
+	fireEvent.click(save)
+	expect(mockUpdatePlayer).not.toHaveBeenCalled()
+	expect(mockCreateRegistration).toHaveBeenCalledTimes(1)
+
+	fireEvent.change(input, { target: { value: "1965-04-12" } })
+	fireEvent.click(save)
+
+	await waitFor(() => expect(mockCreateRegistration).toHaveBeenCalledTimes(2))
+	expect(mockUpdatePlayer).toHaveBeenCalledWith(
+		expect.objectContaining({ email: "pat@example.com", birth_date: "1965-04-12" }),
+	)
+	expect(mockRefreshUser).toHaveBeenCalled()
 })

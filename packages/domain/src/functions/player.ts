@@ -37,6 +37,20 @@ function calculateAge(birthDate: Date, asOfDate: Date): number {
 	return age
 }
 
+const MIN_PLAUSIBLE_AGE = 10
+const MAX_PLAUSIBLE_AGE = 110
+
+/**
+ * Whether a birth date could be a member's. False when it is missing, not a real date, or gives an
+ * age that points to a typo (this year instead of the birth year, or a two-digit year).
+ */
+export function isValidBirthDate(birthDate: string | null | undefined, today: Date): boolean {
+	const bd = parseDate(birthDate)
+	if (!bd) return false
+	const age = calculateAge(bd, today)
+	return age >= MIN_PLAUSIBLE_AGE && age <= MAX_PLAUSIBLE_AGE
+}
+
 /**
  * Deterministic age calculation.
  *
