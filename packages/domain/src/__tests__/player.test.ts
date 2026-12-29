@@ -1,4 +1,4 @@
-import { getAge, getFullName, isValidBirthDate, reachesAgeInYear } from "../functions/player"
+import { getAge, getFullName, isValidBirthDate, meetsSeasonAge } from "../functions/player"
 import { Player } from "../types"
 
 describe("getFullName", () => {
@@ -94,10 +94,10 @@ describe("isValidBirthDate", () => {
 	})
 })
 
-describe("reachesAgeInYear", () => {
-	it("counts a birthday on any day of the year", () => {
-		expect(reachesAgeInYear("2009-01-01", 18, 2027)).toBe(true)
-		expect(reachesAgeInYear("2009-12-31", 18, 2027)).toBe(true)
-		expect(reachesAgeInYear("2010-01-01", 18, 2027)).toBe(false)
+describe("meetsSeasonAge", () => {
+	it("counts a birthday up to and including April 1", () => {
+		expect(meetsSeasonAge("2009-03-31", 18, 2027)).toBe(true)
+		expect(meetsSeasonAge("2009-04-01", 18, 2027)).toBe(true)
+		expect(meetsSeasonAge("2009-04-02", 18, 2027)).toBe(false)
 	})
 })

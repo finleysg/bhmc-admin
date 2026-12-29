@@ -7,7 +7,7 @@ import {
 	NotFoundException,
 } from "@nestjs/common"
 
-import { isValidBirthDate, reachesAgeInYear } from "@repo/domain/functions"
+import { isValidBirthDate, meetsSeasonAge } from "@repo/domain/functions"
 import {
 	ClubEvent,
 	AuthUser,
@@ -111,7 +111,7 @@ export class RegistrationService {
 				throw new BirthDateRequiredError()
 			}
 			const minimumAge = await this.settings.get("minimum_season_age")
-			if (!reachesAgeInYear(user.birthDate, minimumAge, event.season)) {
+			if (!meetsSeasonAge(user.birthDate, minimumAge, event.season)) {
 				throw new MinimumAgeError(minimumAge, event.season)
 			}
 		}

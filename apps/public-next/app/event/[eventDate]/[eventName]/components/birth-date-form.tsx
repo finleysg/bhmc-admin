@@ -72,10 +72,14 @@ export function BirthDateForm({ onSaved, onCancel }: BirthDateFormProps) {
 							autoComplete="bday"
 							aria-invalid={!!error}
 							aria-describedby={error ? "birth_date-error" : undefined}
-							className="w-48"
+							className="w-48 dark:[color-scheme:dark]"
 						/>
 						{error && (
-							<p id="birth_date-error" role="alert" className="text-xs text-destructive">
+							<p
+								id="birth_date-error"
+								role="alert"
+								className="text-xs text-destructive dark:text-red-400"
+							>
 								{error}
 							</p>
 						)}

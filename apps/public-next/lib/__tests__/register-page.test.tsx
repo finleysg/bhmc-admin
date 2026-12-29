@@ -494,7 +494,7 @@ test("asks for a birth date when the club requires one, then continues", async (
 })
 
 test("tells a member below the minimum age why they can't sign up", async () => {
-	const message = "You must be at least 18 by the end of 2027 to register for the season."
+	const message = "You must be at least 18 by April 1, 2027 to register for the season."
 	mockCreateRegistration.mockRejectedValueOnce(
 		Object.assign(new Error(message), { code: "minimum_age_required" }),
 	)

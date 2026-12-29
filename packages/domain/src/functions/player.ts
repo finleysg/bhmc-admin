@@ -51,9 +51,12 @@ export function isValidBirthDate(birthDate: string | null | undefined, today: Da
 	return age >= MIN_PLAUSIBLE_AGE && age <= MAX_PLAUSIBLE_AGE
 }
 
-/** Whether someone born on `birthDate` (a valid date) reaches `minimumAge` by the end of `year`. */
-export function reachesAgeInYear(birthDate: string, minimumAge: number, year: number): boolean {
-	return year - new Date(birthDate).getUTCFullYear() >= minimumAge
+/**
+ * Whether someone born on `birthDate` (a valid date) meets the season's minimum age. The bylaws
+ * require members to be that age to participate, which is judged on April 1 of the season's year.
+ */
+export function meetsSeasonAge(birthDate: string, minimumAge: number, season: number): boolean {
+	return calculateAge(new Date(birthDate), new Date(Date.UTC(season, 3, 1))) >= minimumAge
 }
 
 /**

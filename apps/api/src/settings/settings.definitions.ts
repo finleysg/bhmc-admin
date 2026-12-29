@@ -82,7 +82,7 @@ export const SETTING_DEFINITIONS = {
 	minimum_season_age: {
 		label: "Minimum age for the season",
 		description:
-			"The age a member must reach by the end of the season's year to register for the season. Applies only while Require birth date is on.",
+			"The age a member must reach by April 1 of the season's year to register for the season. Applies only while Require birth date is on. To make an exception, an admin can add the player to the event.",
 		type: "integer",
 		// Birth dates that make someone younger than 10 are already refused as typos.
 		min: 10,

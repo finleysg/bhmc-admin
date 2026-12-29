@@ -103,7 +103,7 @@ export class MinimumAgeError extends HttpException {
 		super(
 			{
 				statusCode: HttpStatus.FORBIDDEN,
-				message: `You must be at least ${minimumAge} by the end of ${season} to register for the season.`,
+				message: `You must be at least ${minimumAge} by April 1, ${season} to register for the season.`,
 				code: MINIMUM_AGE_REQUIRED,
 			},
 			HttpStatus.FORBIDDEN,
