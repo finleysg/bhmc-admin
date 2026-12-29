@@ -25,6 +25,7 @@ import { DrizzleService, toDbString, type PaymentRow, type RefundRow } from "../
 import { feeAmountFor } from "../fee-amount"
 import { parseBody } from "../../events/setup/event-setup.schemas"
 import { StripeService } from "../../stripe/stripe.service"
+import { EventPlayerRepository } from "../players/event-player.repository"
 import { ChangeLogService } from "../services/changelog.service"
 import { RefundService } from "../services/refund.service"
 import { RegistrationBroadcastService } from "../services/registration-broadcast.service"
@@ -79,6 +80,7 @@ export class InspectorService {
 	constructor(
 		@Inject(DrizzleService) private readonly drizzle: DrizzleService,
 		@Inject(InspectorRepository) private readonly repository: InspectorRepository,
+		@Inject(EventPlayerRepository) private readonly eventPlayers: EventPlayerRepository,
 		@Inject(AuditService) private readonly audit: AuditService,
 		@Inject(StripeService) private readonly stripe: StripeService,
 		@Inject(RefundService) private readonly refunds: RefundService,
@@ -245,6 +247,7 @@ export class InspectorService {
 	 * slot. Available and Unavailable free the slot: the player and registration are
 	 * removed and unpaid fees detached. Freeing is refused while a payment for the slot
 	 * could still be collected (see `assertNoPaymentInFlight`), or if a fee is paid.
+	 * Reserving a season registration slot makes the player a member, as payment does.
 	 */
 	async setSlotStatus(
 		eventId: number,
@@ -278,6 +281,10 @@ export class InspectorService {
 					)
 				}
 				await this.repository.updateSlot(tx, slotId, { status })
+				const season = await this.repository.findMembershipSeason(tx, eventId)
+				if (season !== null) {
+					await this.eventPlayers.markMembers(tx, [slot.playerId], season)
+				}
 			} else {
 				if (!canChoose) {
 					throw new BadRequestException(

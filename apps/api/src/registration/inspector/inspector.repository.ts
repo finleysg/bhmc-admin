@@ -2,6 +2,7 @@ import { and, count, desc, eq, inArray, like, or, sql } from "drizzle-orm"
 import type { MySql2Database } from "drizzle-orm/mysql2"
 
 import { Inject, Injectable } from "@nestjs/common"
+import { EventTypeChoices } from "@repo/domain/types"
 
 import { containing, type Paging } from "../../common"
 
@@ -312,6 +313,16 @@ export class InspectorRepository {
 			.where(eq(event.id, eventId))
 			.limit(1)
 		return row?.startDate ?? null
+	}
+
+	/** The year of a season registration event; null for any other event. */
+	async findMembershipSeason(tx: MySql2Database, eventId: number) {
+		const [row] = await tx
+			.select({ startDate: event.startDate })
+			.from(event)
+			.where(and(eq(event.id, eventId), eq(event.eventType, EventTypeChoices.SEASON_REGISTRATION)))
+			.limit(1)
+		return row ? new Date(row.startDate).getFullYear() : null
 	}
 
 	async findCanChoose(tx: MySql2Database, eventId: number) {

@@ -172,7 +172,7 @@ export interface AddPlayersPlan {
 	slotsBecome: "held" | "reserved"
 	/** The payment requested, with the online transaction fee; 0 when payment is waived. */
 	amountDue: number
-	/** Adding to the season registration makes the players members. */
+	/** Adding to the season registration makes the players members, once any payment is paid. */
 	becomeMembers: boolean
 	/** The event's fees, for choosing optional ones by id. */
 	eventFees: { id: number; feeTypeName: string; amount: number; isRequired: boolean }[]

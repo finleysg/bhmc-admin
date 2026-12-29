@@ -7,6 +7,7 @@ import {
 	type CompleteRegistration,
 	EventTypeChoices,
 	NotificationTypeChoices,
+	RegistrationStatusChoices,
 } from "@repo/domain/types"
 
 import { wrapError } from "../common/errors"
@@ -246,7 +247,10 @@ export class StripeWebhookService {
 			const year = new Date(event.startDate).getFullYear().toString()
 
 			if (event.eventType === EventTypeChoices.SEASON_REGISTRATION) {
-				await this.adminRegistrationService.updateMembershipStatus(user.id, +year)
+				const playerIds = registration.slots
+					.filter((s) => s.status === RegistrationStatusChoices.RESERVED && s.playerId)
+					.map((s) => s.playerId!)
+				await this.adminRegistrationService.updateMembershipStatus(playerIds, +year)
 			}
 
 			this.logger.log(
