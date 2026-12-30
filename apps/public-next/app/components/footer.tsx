@@ -15,7 +15,17 @@ export function Footer() {
 						About Us
 					</Link>
 				</div>
-				<p>Crafted with care by Zoomdoggy Design</p>
+				<p>
+					Crafted with care by{" "}
+					<a
+						href="https://zoomdoggy.com"
+						target="_blank"
+						rel="noopener noreferrer"
+						className="hover:underline"
+					>
+						Zoomdoggy Design
+					</a>
+				</p>
 			</div>
 		</footer>
 	)
