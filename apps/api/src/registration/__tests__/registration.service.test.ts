@@ -8,10 +8,12 @@ import type { ClubEvent, ReserveRequest, AuthUser } from "@repo/domain/types"
 
 import {
 	AlreadyRegisteredError,
+	BirthDateRequiredError,
 	CourseRequiredError,
 	EventFullError,
 	EventRegistrationNotOpenError,
 	MembersOnlyError,
+	MinimumAgeError,
 	PaymentInFlightError,
 	PlayerConflictError,
 	ReturningMembersOnlyError,
@@ -231,6 +233,7 @@ function createService() {
 	const { db, mockTx } = createMockDrizzleService()
 	const broadcastService = createMockBroadcastService()
 	const slotCleanupService = createMockSlotCleanupService()
+	const settingsService = { get: jest.fn().mockResolvedValue(false) }
 
 	const service = new RegistrationService(
 		repository as any,
@@ -239,6 +242,7 @@ function createService() {
 		{ db } as any,
 		broadcastService as any,
 		slotCleanupService as any,
+		settingsService as any,
 	)
 
 	return {
@@ -250,6 +254,7 @@ function createService() {
 		mockTx,
 		broadcastService,
 		slotCleanupService,
+		settingsService,
 	}
 }
 
@@ -259,6 +264,58 @@ function createService() {
 
 describe("RegistrationService", () => {
 	describe("createAndReserve", () => {
+		describe("required birth date", () => {
+			const attempt = (required: boolean, birthDate: string | null, eventType: string) => {
+				const { service, eventsService, repository, settingsService } = createService()
+				settingsService.get.mockImplementation((key: string) =>
+					Promise.resolve(key === "minimum_season_age" ? 18 : required),
+				)
+				eventsService.getCompleteClubEventById.mockResolvedValue(
+					createClubEvent({
+						eventType: eventType as ClubEvent["eventType"],
+						season: 2027,
+						canChoose: false,
+						maximumSignupGroupSize: 1,
+					}),
+				)
+				repository.findRegistrationByUserAndEvent.mockResolvedValue(null)
+				repository.findRegistrationFullById.mockResolvedValue(createRegistrationFull())
+				return service.createAndReserve(
+					createAuthUser({ birthDate }),
+					createReserveRequest({ slotIds: [] }),
+				)
+			}
+			const { SEASON_REGISTRATION, WEEKNIGHT } = EventTypeChoices
+
+			it.each([null, "0065-04-12"])("stops season registration with birth date %s", async (bd) => {
+				await expect(attempt(true, bd, SEASON_REGISTRATION)).rejects.toThrow(BirthDateRequiredError)
+			})
+
+			it("allows season registration with a valid birth date", async () => {
+				await expect(attempt(true, "1965-04-12", SEASON_REGISTRATION)).resolves.toBeDefined()
+			})
+
+			it("allows season registration without one when the setting is off", async () => {
+				await expect(attempt(false, null, SEASON_REGISTRATION)).resolves.toBeDefined()
+			})
+
+			it("stops members who don't reach the minimum age by April 1 of the season", async () => {
+				await expect(attempt(true, "2009-04-02", SEASON_REGISTRATION)).rejects.toThrow(
+					MinimumAgeError,
+				)
+				await expect(attempt(true, "2009-04-01", SEASON_REGISTRATION)).resolves.toBeDefined()
+			})
+
+			it("ignores the minimum age when birth dates aren't required, or for other events", async () => {
+				await expect(attempt(false, "2009-04-02", SEASON_REGISTRATION)).resolves.toBeDefined()
+				await expect(attempt(true, "2009-04-02", WEEKNIGHT)).resolves.toBeDefined()
+			})
+
+			it("does not apply to other events", async () => {
+				await expect(attempt(true, null, WEEKNIGHT)).resolves.toBeDefined()
+			})
+		})
+
 		describe("choosable events", () => {
 			it("routes to choosable flow when event.canChoose is true", async () => {
 				const { service, eventsService, repository, mockTx } = createService()

@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { AlertCircle } from "lucide-react"
 import { toast } from "sonner"
@@ -28,7 +29,9 @@ import { calculateAmountDue } from "@/lib/registration/payment-utils"
 import { useRegistration } from "@/lib/registration/registration-context"
 import { ReviewStep } from "@/lib/registration/registration-reducer"
 import type { ServerRegistrationSlot } from "@/lib/registration/types"
+import { BIRTH_DATE_REQUIRED, MINIMUM_AGE_REQUIRED } from "@repo/domain/types"
 import { AmountDue } from "../components/amount-due"
+import { BirthDateForm } from "../components/birth-date-form"
 import { CancelButton } from "../components/cancel-button"
 import { FriendPicker } from "../components/friend-picker"
 import { PlayerPicker } from "../components/player-picker"
@@ -94,8 +97,10 @@ export default function RegisterPage() {
 	// reserve, or — critically — their slot hold lost the race at the database level
 	// and we must never let them stay on this screen with no valid registration).
 	const creatingRef = useRef(false)
+	const [needsBirthDate, setNeedsBirthDate] = useState(false)
+	const [underAgeMessage, setUnderAgeMessage] = useState<string | null>(null)
 	useEffect(() => {
-		if (registration || !clubEvent) return
+		if (registration || !clubEvent || needsBirthDate) return
 
 		// If a session param is specified but not yet selected, wait for the session selection
 		if (sessionParam && !selectedSession) return
@@ -119,8 +124,19 @@ export default function RegisterPage() {
 			}
 			if (!creatingRef.current) {
 				creatingRef.current = true
-				void createRegistration().catch(() => {
-					// Error surfaces via provider state; render path will handle it.
+				void createRegistration().catch((e: unknown) => {
+					// The club requires a birth date: ask for it, then try again. Any other
+					// error surfaces via provider state; render path will handle it.
+					const code = (e as { code?: string } | null)?.code
+					if (code === BIRTH_DATE_REQUIRED) {
+						creatingRef.current = false
+						setNeedsBirthDate(true)
+						setError(null)
+					} else if (code === MINIMUM_AGE_REQUIRED) {
+						// Kept here because provider errors clear themselves after a few seconds.
+						setUnderAgeMessage((e as Error).message)
+						setError(null)
+					}
 				})
 			}
 		} else {
@@ -140,6 +156,7 @@ export default function RegisterPage() {
 		sessionParam,
 		selectedSession,
 		error,
+		needsBirthDate,
 	])
 
 	// Auto-dismiss error after 5 seconds
@@ -237,6 +254,36 @@ export default function RegisterPage() {
 	if (!clubEvent) return null
 
 	if (!registration) {
+		if (needsBirthDate) {
+			return (
+				<BirthDateForm
+					onSaved={() => setNeedsBirthDate(false)}
+					onCancel={() => router.replace(getEventUrl(clubEvent))}
+				/>
+			)
+		}
+		if (underAgeMessage) {
+			return (
+				<Card>
+					<CardContent className="space-y-4 pt-6">
+						<Alert variant="destructive">
+							<AlertCircle className="size-4" />
+							<AlertDescription>{underAgeMessage}</AlertDescription>
+						</Alert>
+						<p className="text-sm">
+							If the birth date on your profile is wrong, correct it in{" "}
+							<Link href="/member/account" className="text-primary underline">
+								your account
+							</Link>{" "}
+							and sign up again.
+						</p>
+						<Button variant="outline" onClick={() => router.replace(getEventUrl(clubEvent))}>
+							Back to Event
+						</Button>
+					</CardContent>
+				</Card>
+			)
+		}
 		if (error) {
 			return (
 				<Card>

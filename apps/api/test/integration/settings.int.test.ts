@@ -50,6 +50,13 @@ describe("/settings", () => {
 			}),
 			expect.objectContaining({ key: "payouts.creditAlertDays", value: 3 }),
 			expect.objectContaining({ key: "payouts.cashAlertDays", value: 7 }),
+			expect.objectContaining({
+				key: "require_birth_date",
+				type: "boolean",
+				value: false,
+				defaultValue: false,
+			}),
+			expect.objectContaining({ key: "minimum_season_age", value: 18, defaultValue: 18 }),
 		])
 	})
 
@@ -95,6 +102,16 @@ describe("/settings", () => {
 
 		expect(res.status).toBe(400)
 		expect(await testDb().select().from(adminSetting)).toEqual([])
+	})
+
+	it("turns an on/off setting on, and rejects anything else", async () => {
+		const url = "/settings/require_birth_date"
+
+		expect((await t.http(clubAdmin).put(url).send({ value: 1 })).status).toBe(400)
+		const res = await t.http(clubAdmin).put(url).send({ value: true })
+
+		expect(res.status).toBe(200)
+		expect(res.body).toMatchObject({ value: true, defaultValue: false })
 	})
 
 	it("returns 404 for an unknown setting", async () => {

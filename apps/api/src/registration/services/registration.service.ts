@@ -7,9 +7,11 @@ import {
 	NotFoundException,
 } from "@nestjs/common"
 
+import { isValidBirthDate, meetsSeasonAge } from "@repo/domain/functions"
 import {
 	ClubEvent,
 	AuthUser,
+	EventTypeChoices,
 	RegistrationSlot,
 	RegistrationStatusChoices,
 	RegistrationTypeChoices,
@@ -27,14 +29,17 @@ import {
 } from "../../database"
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm"
 import { EventsService } from "../../events"
+import { SettingsService } from "../../settings"
 
 import {
 	AlreadyRegisteredError,
+	BirthDateRequiredError,
 	CourseRequiredError,
 	EventFullError,
 	EventRegistrationNotOpenError,
 	EventRegistrationWaveError,
 	MembersOnlyError,
+	MinimumAgeError,
 	PaymentInFlightError,
 	PlayerConflictError,
 	ReturningMembersOnlyError,
@@ -65,6 +70,7 @@ export class RegistrationService {
 		@Inject(DrizzleService) private readonly drizzle: DrizzleService,
 		@Inject(RegistrationBroadcastService) private readonly broadcast: RegistrationBroadcastService,
 		@Inject(CleanupService) private readonly slotCleanup: CleanupService,
+		@Inject(SettingsService) private readonly settings: SettingsService,
 	) {}
 
 	/**
@@ -96,6 +102,19 @@ export class RegistrationService {
 
 		// Validate request
 		await this.validateRegistrationRequest(event, request.slotIds, request.courseId ?? null)
+
+		if (
+			event.eventType === EventTypeChoices.SEASON_REGISTRATION &&
+			(await this.settings.get("require_birth_date"))
+		) {
+			if (!user.birthDate || !isValidBirthDate(user.birthDate, new Date())) {
+				throw new BirthDateRequiredError()
+			}
+			const minimumAge = await this.settings.get("minimum_season_age")
+			if (!meetsSeasonAge(user.birthDate, minimumAge, event.season)) {
+				throw new MinimumAgeError(minimumAge, event.season)
+			}
+		}
 
 		// Calculate expiry
 		const expiryMinutes = event.canChoose ? CHOOSABLE_EXPIRY_MINUTES : NON_CHOOSABLE_EXPIRY_MINUTES

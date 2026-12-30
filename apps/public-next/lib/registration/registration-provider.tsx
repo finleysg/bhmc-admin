@@ -55,10 +55,12 @@ interface RegistrationProviderProps {
 
 class ApiError extends Error {
 	readonly status: number
-	constructor(message: string, status: number) {
+	readonly code?: string
+	constructor(message: string, status: number, code?: string) {
 		super(message)
 		this.name = "ApiError"
 		this.status = status
+		this.code = code
 	}
 }
 
@@ -75,14 +77,16 @@ async function apiFetch<T = unknown>(
 	if (!response.ok) {
 		const body = await response.text()
 		let message: string
+		let code: string | undefined
 		try {
 			const parsed = JSON.parse(body) as Record<string, unknown>
 			message =
 				(parsed.detail as string) ?? (parsed.message as string) ?? (parsed.error as string) ?? body
+			code = parsed.code as string | undefined
 		} catch {
 			message = body
 		}
-		throw new ApiError(message, response.status)
+		throw new ApiError(message, response.status, code)
 	}
 	if (response.status === 204) return undefined as T
 	return response.json() as Promise<T>

@@ -1,6 +1,6 @@
 import { revalidatePath } from "next/cache"
 
-import { updateSetting } from "../actions"
+import { updateBooleanSetting, updateSetting } from "../actions"
 
 jest.mock("next/headers", () => ({
 	cookies: () => Promise.resolve({ get: () => ({ value: "token-123" }) }),
@@ -70,5 +70,24 @@ describe("updateSetting", () => {
 			message: "Readiness alert lead time must be between 1 and 60",
 		})
 		expect(revalidatePath).not.toHaveBeenCalled()
+	})
+})
+
+describe("updateBooleanSetting", () => {
+	it.each([
+		["on", form("on"), true],
+		["off", new FormData(), false],
+	])("turns the setting %s", async (_, data, value) => {
+		process.env.API_URL = "http://api.test"
+		const fetchMock = jest.fn().mockReturnValueOnce(respond(200, {}))
+		global.fetch = fetchMock
+
+		const result = await updateBooleanSetting("require_birth_date", idle, data)
+
+		expect(result).toEqual({ status: "success", message: "Setting saved" })
+		expect(fetchMock).toHaveBeenCalledWith(
+			"http://api.test/settings/require_birth_date",
+			expect.objectContaining({ method: "PUT", body: JSON.stringify({ value }) }),
+		)
 	})
 })

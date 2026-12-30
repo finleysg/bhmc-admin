@@ -14,8 +14,9 @@ function formatUpdatedAt(updatedAt: string): string {
 	})
 }
 
-/** The default as text: "7 days". */
+/** The default as text: "7 days", "off". */
 function defaultText(setting: AdminSettingView): string {
+	if (setting.type === "boolean") return setting.defaultValue ? "on" : "off"
 	return setting.defaultValue + (setting.unit ? ` ${setting.unit}` : "")
 }
 
@@ -39,8 +40,8 @@ export default async function SettingsPage() {
 			<div className="space-y-1">
 				<h2 className="font-heading text-2xl font-bold">Settings</h2>
 				<p className="text-muted-foreground">
-					Operational values for alerts and checks. Every change is recorded in the audit history.
-					Each admin chooses which alerts to get on their own Email Alerts page.
+					Operational values for alerts, checks, and sign-up. Every change is recorded in the audit
+					history. Each admin chooses which alerts to get on their own Email Alerts page.
 				</p>
 			</div>
 			{settings.map((setting) => (
