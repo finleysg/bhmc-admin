@@ -2,6 +2,7 @@ import {
 	AgeRestrictionTypeChoices,
 	EventTypeChoices,
 	NotificationTypeChoices,
+	RegistrationStatusChoices,
 } from "@repo/domain/types"
 import type { ClubEvent, RegistrationWithSlots, CompletePayment } from "@repo/domain/types"
 import type Stripe from "stripe"
@@ -462,7 +463,12 @@ describe("StripeWebhookService", () => {
 		it("updates membership status for SEASON_REGISTRATION events", async () => {
 			setupSuccessfulPayment()
 			mockAdminRegistrationService.getCompleteRegistrationAndPayment.mockResolvedValue({
-				registration: createRegistration(),
+				registration: createRegistration({
+					slots: [
+						{ id: 1, playerId: 20, status: RegistrationStatusChoices.RESERVED },
+						{ id: 2, playerId: 21, status: RegistrationStatusChoices.PENDING },
+					] as RegistrationWithSlots["slots"],
+				}),
 				payment: createCompletePayment({ userId: 10 }),
 			})
 			mockAuthUserService.findById.mockResolvedValue(createUser({ id: 10 }))
@@ -476,7 +482,7 @@ describe("StripeWebhookService", () => {
 			const paymentIntent = createPaymentIntent()
 			await service.handlePaymentIntentSucceeded(paymentIntent)
 
-			expect(mockAdminRegistrationService.updateMembershipStatus).toHaveBeenCalledWith(10, 2025)
+			expect(mockAdminRegistrationService.updateMembershipStatus).toHaveBeenCalledWith([20], 2025)
 		})
 
 		it("sends welcome-back email for RETURNING_MEMBER", async () => {

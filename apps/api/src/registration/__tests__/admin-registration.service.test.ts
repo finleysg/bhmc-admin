@@ -337,28 +337,14 @@ describe("AdminRegistrationService", () => {
 	})
 
 	describe("updateMembershipStatus", () => {
-		it.skip("sets player.isMember=1 and lastSeason", async () => {
-			const { service, repository } = createService()
-			const player = createPlayerRow({ isMember: 0, lastSeason: null })
-
-			repository.findPlayerById.mockResolvedValue(player)
-			repository.updatePlayer.mockResolvedValue(player)
-
-			await service.updateMembershipStatus(1, 2025)
-
-			expect(repository.findPlayerById).toHaveBeenCalledWith(1)
-			expect(repository.updatePlayer).toHaveBeenCalled()
-		})
-
-		it.skip("handles player not found gracefully", async () => {
+		it("marks each player as a member of the season", async () => {
 			const { service, repository } = createService()
 
-			repository.findPlayerById.mockResolvedValue(null)
+			await service.updateMembershipStatus([1, 2], 2025)
 
-			// Should not throw
-			await service.updateMembershipStatus(999, 2025)
-
-			expect(repository.findPlayerById).toHaveBeenCalledWith(999)
+			const values = { isMember: 1, lastSeason: 2025 }
+			expect(repository.updatePlayer).toHaveBeenCalledWith(1, values)
+			expect(repository.updatePlayer).toHaveBeenCalledWith(2, values)
 		})
 	})
 

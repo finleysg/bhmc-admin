@@ -99,13 +99,10 @@ export class AdminRegistrationService {
 		)
 	}
 
-	/** Mark player as member for season. */
-	async updateMembershipStatus(userId: number, season: number): Promise<void> {
-		const player = await this.repository.findPlayerByUserId(userId)
-		if (player) {
-			player.isMember = 1
-			player.lastSeason = season
-			await this.repository.updatePlayer(player.id, player)
+	/** Mark players as members for season. */
+	async updateMembershipStatus(playerIds: number[], season: number): Promise<void> {
+		for (const playerId of playerIds) {
+			await this.repository.updatePlayer(playerId, { isMember: 1, lastSeason: season })
 		}
 	}
 

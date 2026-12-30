@@ -589,7 +589,7 @@ export class EventPlayerService {
 	 * With collectPayment, they are emailed a payment request and their slots are held for
 	 * expiresHours: Awaiting payment where players choose slots, Pending otherwise. Without it,
 	 * payment is waived and the slots are Reserved. Adding to the season registration makes the
-	 * players members.
+	 * players members: now if payment is waived, otherwise when it is paid.
 	 */
 	async add(
 		eventId: number,
@@ -671,7 +671,7 @@ export class EventPlayerService {
 				)
 			}
 
-			if (event.eventType === EventTypeChoices.SEASON_REGISTRATION) {
+			if (event.eventType === EventTypeChoices.SEASON_REGISTRATION && !held) {
 				await this.repository.markMembers(tx, playerIds, new Date(event.startDate).getFullYear())
 			}
 			await this.audit.record(tx, admin.audit, {

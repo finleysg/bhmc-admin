@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm"
+import { eq, inArray } from "drizzle-orm"
 import Stripe from "stripe"
 
 import {
@@ -276,6 +276,54 @@ describe("Event player management (admin)", () => {
 			expect(row).toMatchObject({ isMember: 1, lastSeason: 2027 })
 		})
 
+		it("makes players members only once a requested season payment is paid", async () => {
+			const evt = await createEvent({
+				canChoose: 0,
+				eventType: EventTypeChoices.SEASON_REGISTRATION,
+			})
+			const [a, b] = [await createUser(), await createUser()]
+			const ids = [a.playerId, b.playerId]
+			await db()
+				.update(player)
+				.set({ isMember: 0, lastSeason: 2026 })
+				.where(inArray(player.id, ids))
+			const memberships = async () =>
+				(await db().select().from(player).where(inArray(player.id, ids))).map((p) => [
+					p.isMember,
+					p.lastSeason,
+				])
+
+			const res = await t
+				.http(admin)
+				.post(`/events/${evt.id}/players`)
+				.send({ players: players([a, b]), collectPayment: true })
+
+			const { registrationId, paymentId } = res.body as {
+				registrationId: number
+				paymentId: number
+			}
+			expect(await memberships()).toEqual([
+				[0, 2026],
+				[0, 2026],
+			])
+
+			// As the payment page does when the player starts to pay.
+			await db().update(payment).set({ paymentCode: "pi_1" }).where(eq(payment.id, paymentId))
+			await db()
+				.update(registrationSlot)
+				.set({ status: RegistrationStatusChoices.AWAITING_PAYMENT })
+				.where(eq(registrationSlot.registrationId, registrationId))
+			await t.app.get(StripeWebhookService).handlePaymentIntentSucceeded({
+				id: "pi_1",
+				metadata: { registrationId: String(registrationId) },
+			} as unknown as Stripe.PaymentIntent)
+
+			expect(await memberships()).toEqual([
+				[1, 2027],
+				[1, 2027],
+			])
+		})
+
 		it("refuses a player already registered, or a start without room, writing nothing", async () => {
 			const { evt, me, hole: h } = await teesheet()
 			const others = [
@@ -454,6 +502,37 @@ describe("Event player management (admin)", () => {
 
 			const [row] = await db().select().from(player).where(eq(player.id, member.playerId))
 			expect(row.isMember).toBe(0)
+		})
+
+		it("puts last season back to the player's latest other season registration", async () => {
+			const season = (year: number) =>
+				createEvent({
+					canChoose: 0,
+					eventType: EventTypeChoices.SEASON_REGISTRATION,
+					season: year,
+					startDate: `${year}-04-01`,
+				})
+			const [returning, brandNew] = [await createUser(), await createUser()]
+			await createRegistration((await season(2025)).id, [returning])
+			await createRegistration((await season(2026)).id, [returning])
+			// Another kind of event doesn't count.
+			await createRegistration((await createEvent({ season: 2026 })).id, [brandNew])
+			const evt = await season(2027)
+			const reg = await createRegistration(evt.id, [returning, brandNew])
+			const ids = [returning.playerId, brandNew.playerId]
+			await db().update(player).set({ lastSeason: 2027 }).where(inArray(player.id, ids))
+
+			const res = await t
+				.http(admin)
+				.post(`/events/${evt.id}/groups/${reg.id}/drop`)
+				.send({ slotIds: reg.slotIds })
+
+			expect(res.status).toBe(201)
+			const rows = await db().select().from(player).where(inArray(player.id, ids))
+			expect(rows.map((p) => [p.isMember, p.lastSeason])).toEqual([
+				[0, 2026],
+				[0, null],
+			])
 		})
 
 		it("refuses to refund a fee not paid through Stripe, dropping nobody", async () => {

@@ -1,13 +1,14 @@
-import { and, asc, count, eq, inArray, like, or, sql, sum, type SQL } from "drizzle-orm"
+import { and, asc, count, eq, inArray, like, max, or, sql, sum, type SQL } from "drizzle-orm"
 import type { MySql2Database } from "drizzle-orm/mysql2"
 
 import { Inject, Injectable } from "@nestjs/common"
-import { RegistrationStatusChoices } from "@repo/domain/types"
+import { EventTypeChoices, RegistrationStatusChoices } from "@repo/domain/types"
 
 import { containing, type Paging } from "../../common"
 import {
 	course,
 	DrizzleService,
+	event,
 	eventFee,
 	feeType,
 	hole,
@@ -307,10 +308,27 @@ export class EventPlayerRepository {
 			.where(inArray(player.id, playerIds))
 	}
 
-	/** Takes club membership away (a dropped season registration). */
+	/**
+	 * Takes club membership away (a dropped season registration, whose slots are already freed). The
+	 * last season goes back to that of the player's latest remaining season registration, if any.
+	 */
 	async clearMembership(tx: MySql2Database, playerIds: number[]): Promise<void> {
 		if (playerIds.length === 0) return
-		await tx.update(player).set({ isMember: 0 }).where(inArray(player.id, playerIds))
+		const lastSeason = tx
+			.select({ season: max(event.season) })
+			.from(registrationSlot)
+			.innerJoin(event, eq(registrationSlot.eventId, event.id))
+			.where(
+				and(
+					eq(registrationSlot.playerId, player.id),
+					eq(registrationSlot.status, RegistrationStatusChoices.RESERVED),
+					eq(event.eventType, EventTypeChoices.SEASON_REGISTRATION),
+				),
+			)
+		await tx
+			.update(player)
+			.set({ isMember: 0, lastSeason: sql`(${lastSeason})` })
+			.where(inArray(player.id, playerIds))
 	}
 
 	async updateNotes(tx: MySql2Database, registrationId: number, notes: string | null) {

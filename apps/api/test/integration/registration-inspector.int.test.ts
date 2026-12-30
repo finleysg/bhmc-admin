@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm"
 import Stripe from "stripe"
 
 import {
+	EventTypeChoices,
 	RegistrationStatusChoices,
 	type InspectorSearchResult,
 	type Page,
@@ -13,6 +14,7 @@ import {
 	eventFee,
 	feeType,
 	payment,
+	player,
 	refund,
 	registration,
 	registrationChangeLog,
@@ -398,6 +400,29 @@ describe("Registration Inspector", () => {
 			expect(res.status).toBe(204)
 			expect((await slot(reg.slotIds[0])).status).toBe("R")
 			expect((await audits())[0].changes).toEqual({ status: { before: "P", after: "R" } })
+		})
+
+		it("makes the player a member when it reserves a season registration slot", async () => {
+			const admin = await createUser({ roles: ["event-admin"] })
+			const me = await createUser()
+			await db().update(player).set({ isMember: 0 }).where(eq(player.id, me.playerId))
+			const evt = await createEvent({
+				canChoose: 0,
+				eventType: EventTypeChoices.SEASON_REGISTRATION,
+			})
+			const reg = await createRegistration(evt.id, [me])
+			await db()
+				.update(registrationSlot)
+				.set({ status: RegistrationStatusChoices.PENDING })
+				.where(eq(registrationSlot.id, reg.slotIds[0]))
+
+			await t
+				.http(admin)
+				.put(`/registration-inspector/events/${evt.id}/slots/${reg.slotIds[0]}/status`)
+				.send({ status: "R" })
+
+			const [row] = await db().select().from(player).where(eq(player.id, me.playerId))
+			expect(row).toMatchObject({ isMember: 1, lastSeason: 2027 })
 		})
 
 		it("refuses Reserved for a slot without a player", async () => {
