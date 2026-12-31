@@ -1,6 +1,7 @@
 import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common"
 import { dummyHole } from "@repo/domain/functions"
 import {
+	type AddPlayersPayment,
 	RegistrationStatusValue,
 	CompleteRegistration,
 	CompletePayment,
@@ -32,12 +33,13 @@ export class AdminRegistrationService {
 		@Inject(MailService) private readonly mailService: MailService,
 	) {}
 
-	/** Send payment request email to user. */
+	/** Emails the players an admin added, with a payment link when payment is requested. */
 	async sendAdminRegistrationNotification(
 		eventId: number,
 		registrationId: number,
 		paymentId: number,
-		collectPayment: boolean,
+		payment: AddPlayersPayment,
+		returningPlayerIds: number[],
 	): Promise<void> {
 		const event = await this.events.getCompleteClubEventById(eventId, false)
 		const registrationRecord = await this.repository.findRegistrationFullById(registrationId)
@@ -95,7 +97,8 @@ export class AdminRegistrationService {
 			registrationComplete,
 			paymentId,
 			user.email,
-			collectPayment,
+			payment,
+			returningPlayerIds,
 		)
 	}
 

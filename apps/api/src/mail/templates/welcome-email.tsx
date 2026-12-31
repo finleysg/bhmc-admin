@@ -8,6 +8,8 @@ interface WelcomeEmailProps {
 	year: string
 	accountUrl: string
 	paymentUrl?: string
+	/** The dues are to be paid later, directly to the club. */
+	duesOwed?: boolean
 }
 
 const buttonStyle = {
@@ -19,7 +21,13 @@ const buttonStyle = {
 	textDecoration: "none",
 }
 
-export function WelcomeEmail({ firstName, year, accountUrl, paymentUrl }: WelcomeEmailProps) {
+export function WelcomeEmail({
+	firstName,
+	year,
+	accountUrl,
+	paymentUrl,
+	duesOwed,
+}: WelcomeEmailProps) {
 	return (
 		<EmailLayout>
 			<Heading as="h3" style={subheading}>
@@ -38,6 +46,11 @@ export function WelcomeEmail({ firstName, year, accountUrl, paymentUrl }: Welcom
 						Pay Dues
 					</Button>
 				</Section>
+			)}
+			{duesOwed && (
+				<Text style={paragraph}>
+					Your dues haven't been paid yet. Please arrange payment with the club.
+				</Text>
 			)}
 			<Text style={paragraph}>
 				If you are joining a club for the first time and do not yet have a ghin, we will register

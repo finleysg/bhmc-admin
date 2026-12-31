@@ -14,6 +14,8 @@ import {
 	course,
 	eventCourses,
 	eventFee,
+	eventSession,
+	eventSessionFee,
 	feeType,
 	payment,
 	hole,
@@ -153,7 +155,7 @@ describe("Event player management (admin)", () => {
 				.send({
 					players: players([a, b]),
 					start: { holeId: h.id, startingOrder: 1 },
-					collectPayment: false,
+					payment: "waived",
 					notes: "Guests of the pro",
 				})
 
@@ -195,7 +197,8 @@ describe("Event player management (admin)", () => {
 				expect.objectContaining({ id: registrationId }),
 				paymentId,
 				a.email,
-				false,
+				"waived",
+				[],
 			)
 		})
 
@@ -219,7 +222,7 @@ describe("Event player management (admin)", () => {
 				.send({
 					players: players([a], [skins.insertId]),
 					start: { holeId: h.id, startingOrder: 1 },
-					collectPayment: true,
+					payment: "request",
 					expiresHours: 48,
 				})
 
@@ -242,6 +245,74 @@ describe("Event player management (admin)", () => {
 			expect(Number(p.paymentAmount)).toBeGreaterThan(25)
 		})
 
+		it("records fees already paid outside the site, with how, reserving the slots", async () => {
+			const evt = await createEvent({ canChoose: 0 })
+			const a = await createUser()
+			const add = (body: object) =>
+				t
+					.http(admin)
+					.post(`/events/${evt.id}/players`)
+					.send({ players: players([a]), payment: "paid", ...body })
+
+			expect((await add({})).status).toBe(400)
+			expect(await db().select().from(payment)).toHaveLength(0)
+
+			const res = await add({ paidBy: "Check" })
+			expect(res.status).toBe(201)
+			const { registrationId, paymentId } = res.body as {
+				registrationId: number
+				paymentId: number
+			}
+			expect((await slotsOf(registrationId))[0]).toMatchObject({
+				status: RegistrationStatusChoices.RESERVED,
+			})
+			const p = await paymentOf(paymentId)
+			expect(p).toMatchObject({
+				paymentCode: "Check",
+				confirmed: 1,
+				paymentAmount: "15.00",
+				transactionFee: "0.00",
+			})
+			expect(p.confirmDate).not.toBeNull()
+			const [fee] = await db().select().from(registrationFee)
+			expect(fee).toMatchObject({ amount: "15.00", isPaid: 1 })
+		})
+
+		it("reserves the slots and leaves the fees owed when they are settled later", async () => {
+			const evt = await createEvent({ canChoose: 0 })
+			const a = await createUser()
+
+			const res = await t
+				.http(admin)
+				.post(`/events/${evt.id}/players`)
+				.send({ players: players([a]), payment: "later" })
+
+			expect(res.status).toBe(201)
+			const { registrationId, paymentId } = res.body as {
+				registrationId: number
+				paymentId: number
+			}
+			expect((await slotsOf(registrationId))[0]).toMatchObject({
+				status: RegistrationStatusChoices.RESERVED,
+			})
+			const [reg] = await db()
+				.select()
+				.from(registration)
+				.where(eq(registration.id, registrationId))
+			expect(reg.expires).toBeNull()
+			expect(await paymentOf(paymentId)).toMatchObject({
+				paymentCode: "Pay later",
+				confirmed: 0,
+				paymentAmount: "15.00",
+				transactionFee: "0.00",
+			})
+			const group = await t.http(admin).get(`/events/${evt.id}/groups/${registrationId}`)
+			expect((group.body as EventGroup).slots[0].fees[0]).toMatchObject({
+				isPaid: false,
+				isWaived: false,
+			})
+		})
+
 		it("creates the slots where players don't choose: Pending when payment is requested", async () => {
 			const evt = await createEvent({ canChoose: 0 })
 			const a = await createUser()
@@ -249,7 +320,7 @@ describe("Event player management (admin)", () => {
 			const res = await t
 				.http(admin)
 				.post(`/events/${evt.id}/players`)
-				.send({ players: players([a]), collectPayment: true })
+				.send({ players: players([a]), payment: "request" })
 
 			expect(res.status).toBe(201)
 			const [created] = await slotsOf((res.body as { registrationId: number }).registrationId)
@@ -270,10 +341,88 @@ describe("Event player management (admin)", () => {
 			await t
 				.http(admin)
 				.post(`/events/${evt.id}/players`)
-				.send({ players: players([a]), collectPayment: false })
+				.send({ players: players([a]), payment: "waived" })
 
 			const [row] = await db().select().from(player).where(eq(player.id, a.playerId))
 			expect(row).toMatchObject({ isMember: 1, lastSeason: 2027 })
+		})
+
+		it("charges team skins once per team", async () => {
+			const evt = await createEvent({ canChoose: 0, teamSize: 2, skinsType: "T" })
+			const [ft] = await db()
+				.insert(feeType)
+				.values({ name: "Skins", code: "S", payout: "Cash", restriction: "None" })
+			await db().insert(eventFee).values({
+				eventId: evt.id,
+				feeTypeId: ft.insertId,
+				amount: "10.00",
+				isRequired: 1,
+				displayOrder: 2,
+			})
+			const users = [await createUser(), await createUser(), await createUser()]
+
+			const res = await t
+				.http(admin)
+				.post(`/events/${evt.id}/players`)
+				.send({ players: players(users), payment: "paid", paidBy: "Cash" })
+
+			expect(res.status).toBe(201)
+			const { registrationId, paymentId } = res.body as {
+				registrationId: number
+				paymentId: number
+			}
+			// Three entry fees, and skins for the pair and for the third player.
+			expect((await paymentOf(paymentId)).paymentAmount).toBe("65.00")
+			const group = await t.http(admin).get(`/events/${evt.id}/groups/${registrationId}`)
+			expect((group.body as EventGroup).slots.map((s) => s.fees.length)).toEqual([2, 1, 2])
+		})
+
+		it("charges the session's amount, and refuses another event's session", async () => {
+			const evt = await createEvent({ canChoose: 0 })
+			const [fee] = await db().select().from(eventFee).where(eq(eventFee.eventId, evt.id))
+			const [session] = await db()
+				.insert(eventSession)
+				.values({ eventId: evt.id, name: "Morning", registrationLimit: 10, displayOrder: 1 })
+			await db()
+				.insert(eventSessionFee)
+				.values({ sessionId: session.insertId, eventFeeId: fee.id, amount: "20.00" })
+			const a = await createUser()
+			const add = (eventId: number) =>
+				t
+					.http(admin)
+					.post(`/events/${eventId}/players`)
+					.send({ players: players([a]), sessionId: session.insertId, payment: "later" })
+
+			expect((await add((await createEvent({ canChoose: 0 })).id)).status).toBe(400)
+			const res = await add(evt.id)
+			expect(res.status).toBe(201)
+			const { paymentId } = res.body as { paymentId: number }
+			expect((await paymentOf(paymentId)).paymentAmount).toBe("20.00")
+		})
+
+		it("welcomes a returning member who already paid as returning", async () => {
+			const evt = await createEvent({
+				canChoose: 0,
+				eventType: EventTypeChoices.SEASON_REGISTRATION,
+			})
+			const [a, b] = [await createUser(), await createUser()]
+			await db().update(player).set({ lastSeason: 2026 }).where(eq(player.id, a.playerId))
+
+			await t
+				.http(admin)
+				.post(`/events/${evt.id}/players`)
+				.send({ players: players([a, b]), payment: "paid", paidBy: "Cash" })
+
+			const [row] = await db().select().from(player).where(eq(player.id, a.playerId))
+			expect(row).toMatchObject({ isMember: 1, lastSeason: 2027 })
+			expect(t.mail.sendAdminRegistrationNotification).toHaveBeenCalledWith(
+				expect.anything(),
+				expect.anything(),
+				expect.any(Number),
+				a.email,
+				"paid",
+				[a.playerId],
+			)
 		})
 
 		it("makes players members only once a requested season payment is paid", async () => {
@@ -296,7 +445,7 @@ describe("Event player management (admin)", () => {
 			const res = await t
 				.http(admin)
 				.post(`/events/${evt.id}/players`)
-				.send({ players: players([a, b]), collectPayment: true })
+				.send({ players: players([a, b]), payment: "request" })
 
 			const { registrationId, paymentId } = res.body as {
 				registrationId: number
@@ -339,7 +488,7 @@ describe("Event player management (admin)", () => {
 				.send({
 					players: players([me]),
 					start: { holeId: h.id, startingOrder: 1 },
-					collectPayment: false,
+					payment: "waived",
 				})
 			expect(registered.status).toBe(409)
 
@@ -349,7 +498,7 @@ describe("Event player management (admin)", () => {
 				.send({
 					players: players([...others, await createUser()]),
 					start: { holeId: h.id, startingOrder: 1 },
-					collectPayment: false,
+					payment: "waived",
 				})
 			expect(tooMany.status).toBe(409)
 			expect(await audits()).toHaveLength(0)
@@ -361,7 +510,7 @@ describe("Event player management (admin)", () => {
 			const res = await t
 				.http(admin)
 				.post(`/events/${evt.id}/players`)
-				.send({ players: players([await createUser()]), collectPayment: false })
+				.send({ players: players([await createUser()]), payment: "waived" })
 			expect(res.status).toBe(400)
 		})
 	})
@@ -483,7 +632,7 @@ describe("Event player management (admin)", () => {
 					.post(`/events/${evt.id}/players`)
 					.send({
 						players: users.map((u) => ({ playerId: u.playerId, feeIds: [] })),
-						collectPayment: true,
+						payment: "request",
 						...(start ? { start } : {}),
 					})
 				expect(res.status).toBe(201)

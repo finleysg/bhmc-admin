@@ -3,11 +3,11 @@ import { eq } from "drizzle-orm"
 import request from "supertest"
 import type { App } from "supertest/types"
 
-import { adminAuditEntry, eventFee, feeType, registrationSlot } from "../../src/database"
+import { adminAuditEntry, eventFee, feeType, refund, registrationSlot } from "../../src/database"
 import { LibraryService } from "../../src/library"
 import { createTestApp, TestApp } from "./support/app"
 import { closeTestDb, resetDb, testDb } from "./support/db"
-import { createEvent, createRegistration, createUser, TestUser } from "./support/factories"
+import { createEvent, createRegistration, createUser, payFee, TestUser } from "./support/factories"
 
 const REDIRECT = "https://claude.ai/api/mcp/auth_callback"
 const PASSWORD = "fairway-2027"
@@ -199,6 +199,7 @@ describe("MCP over OAuth", () => {
 			"list_page_content",
 			"update_page_content",
 			"list_contact_messages",
+			"get_membership_report",
 			"find_players",
 			"list_aces",
 			"save_ace",
@@ -275,6 +276,80 @@ describe("MCP over OAuth", () => {
 		const wrong = (await connect(admin, "not-it")).signIn
 		expect(wrong.status).toBe(401)
 		expect(wrong.text).toContain("don&#39;t match")
+	})
+
+	it("reads a season's payments and each event report", async () => {
+		const user = await createUser({ roles: ["event-admin", "club-admin"], password: PASSWORD })
+		const { tokens } = await tokensFor(user)
+		const read = async (name: string, args: object) => {
+			const result = await callTool(tokens.access_token, name, args)
+			expect(result).toMatchObject({ isError: false })
+			return JSON.parse(result.text) as unknown
+		}
+		const [ev, empty] = [await createEvent({ teeTimeSplits: "8" }), await createEvent()]
+		await createEvent({ season: 2026 })
+		const signUp = await createEvent({ season: 2028, eventType: "R", teeTimeSplits: "8" })
+		const players = [await createUser(), await createUser(), await createUser()]
+		const { slotIds } = await createRegistration(ev.id, players)
+		await payFee(ev.id, players[0], slotIds[0])
+		const refunded = await payFee(ev.id, players[1], slotIds[1])
+		await payFee(ev.id, players[2], slotIds[2], { code: "Cash" })
+		await testDb()
+			.insert(refund)
+			.values(
+				["re_1", "pending-1"].map((refundCode) => ({
+					refundCode,
+					refundAmount: "15.74",
+					confirmed: 1,
+					refundDate: "2027-05-06 02:00:00",
+					issuerId: user.id,
+					paymentId: refunded.paymentId,
+				})),
+			)
+
+		const totals = {
+			onlinePayments: 2,
+			amountPaid: 30,
+			transactionFees: 1.48,
+			refunds: 1,
+			amountRefunded: 15.74,
+			otherPayments: 1,
+			amounts: { "15.00": 2 },
+		}
+		expect(await read("get_season_payments", { season: 2027 })).toMatchObject({
+			season: 2027,
+			totals,
+			events: [
+				{ eventId: ev.id, startDate: "2027-05-05", ...totals },
+				{ eventId: empty.id, onlinePayments: 0, amounts: {} },
+			],
+		})
+
+		expect(await read("get_event_payments", { eventId: ev.id, search: "cash" })).toMatchObject({
+			total: 1,
+			items: [{ paymentCode: "Cash", amountPaid: 15 }],
+		})
+		const finances = await read("get_event_finances", { eventId: ev.id })
+		expect(finances).toMatchObject({ eventId: ev.id })
+		expect(JSON.stringify(finances)).not.toContain("entries")
+		expect(await read("get_event_report", { eventId: ev.id })).toMatchObject({ total: 3 })
+		await createRegistration(signUp.id, [players[0]])
+		expect(await read("get_membership_report", { eventId: signUp.id })).toMatchObject({
+			total: 1,
+			items: [{ type: "New" }],
+		})
+		const weeknight = await callTool(tokens.access_token, "get_membership_report", {
+			eventId: ev.id,
+		})
+		expect(weeknight).toMatchObject({ isError: true })
+		expect(weeknight.text).toContain("not a season registration")
+		expect(await read("get_event_change_log", { eventId: ev.id })).toMatchObject({ total: 0 })
+		expect(await read("get_event_skins", { eventId: ev.id })).toEqual([])
+		expect(await read("get_event_notes", { eventId: ev.id })).toEqual([])
+
+		const missing = await callTool(tokens.access_token, "get_event_payments", { eventId: 999999 })
+		expect(missing).toMatchObject({ isError: true })
+		expect(missing.text).toContain("does not exist")
 	})
 
 	it("previews a season fee change without apply and audits the applied change as mcp", async () => {
@@ -356,7 +431,7 @@ describe("MCP over OAuth", () => {
 		const { tokens } = await tokensFor(user)
 		const ev = await createEvent({ canChoose: 0 })
 		const guest = await createUser()
-		const args = { eventId: ev.id, players: [{ playerId: guest.playerId }], collectPayment: false }
+		const args = { eventId: ev.id, players: [{ playerId: guest.playerId }], payment: "waived" }
 
 		const preview = await callTool(tokens.access_token, "add_event_players", args)
 		expect(preview.isError).toBe(false)

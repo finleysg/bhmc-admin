@@ -1,5 +1,6 @@
 import {
 	AmountDue,
+	ClubEvent,
 	EventFee,
 	FeeRestrictionChoices,
 	Player,
@@ -8,6 +9,7 @@ import {
 	EventTypeValue,
 	NotificationTypeChoices,
 	NotificationTypeValue,
+	SkinTypeChoices,
 } from "../types"
 import { getAge } from "./player"
 
@@ -99,6 +101,18 @@ export function getAmount(eventFee: EventFee, player: Player, eventDate?: Date):
 	}
 
 	return eventFee.amount
+}
+
+/** Whether one player pays the fee for the whole team. */
+export function isTeamFee(
+	event: Pick<ClubEvent, "teamSize" | "skinsType">,
+	feeTypeName: string,
+): boolean {
+	return (
+		(event.teamSize ?? 1) > 1 &&
+		/skins/i.test(feeTypeName) &&
+		(event.skinsType === SkinTypeChoices.TEAM || /^team\b/i.test(feeTypeName))
+	)
 }
 
 /**

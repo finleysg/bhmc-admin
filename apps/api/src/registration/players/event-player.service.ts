@@ -9,14 +9,22 @@ import {
 	Logger,
 	NotFoundException,
 } from "@nestjs/common"
-import { calculateAmountDue, getAmount, getStart, type SlotStart } from "@repo/domain/functions"
+import {
+	calculateAmountDue,
+	getAmount,
+	getStart,
+	isTeamFee,
+	type SlotStart,
+} from "@repo/domain/functions"
 import {
 	EventTypeChoices,
 	NotificationTypeChoices,
 	RegistrationStatusChoices,
 	type AddPlayersInput,
+	type AddPlayersPayment,
 	type AddPlayersPlan,
 	type AddPlayersResult,
+	type AmountDue,
 	type AvailableSlotGroup,
 	type ClubEvent,
 	type CompleteClubEvent,
@@ -85,6 +93,10 @@ const HELD: string[] = [
 	RegistrationStatusChoices.AWAITING_PAYMENT,
 ]
 const REQUESTED = "Requested"
+
+/** The code of a payment to be made at the event. Its fees are owed at check-in. */
+export const PAY_LATER = "Pay later"
+const PAYMENT_CODES = { request: "Requested", later: PAY_LATER, waived: "Waived" } as const
 
 const actorId = (actor: EventPlayerActor) =>
 	actor.kind === "admin" ? actor.audit.actorId : actor.userId
@@ -198,6 +210,7 @@ export class EventPlayerService {
 						feeTypeName,
 						amount: Number(fee.amount),
 						isPaid: Boolean(fee.isPaid),
+						isWaived: !fee.isPaid && paymentCode === PAYMENT_CODES.waived,
 						paymentId: fee.paymentId,
 						refundable: isRefundable(fee, paymentCode),
 					})),
@@ -629,10 +642,11 @@ export class EventPlayerService {
 	 * Adds players to the event as a new group, signed up by the admin. Each pays the event fees
 	 * given (required fees always). The registering user is the first player with an account.
 	 *
-	 * With collectPayment, they are emailed a payment request and their slots are held for
-	 * expiresHours: Awaiting payment where players choose slots, Pending otherwise. Without it,
-	 * payment is waived and the slots are Reserved. Adding to the season registration makes the
-	 * players members: now if payment is waived, otherwise when it is paid.
+	 * When payment is requested, they are emailed a request and their slots are held for
+	 * expiresHours: Awaiting payment where players choose slots, Pending otherwise. Otherwise the
+	 * slots are Reserved, and the fees are paid (outside Stripe), owed (an open payment, which
+	 * check-in collects), or waived. Adding to the season registration makes the players members:
+	 * when a requested payment is paid, otherwise now.
 	 */
 	async add(
 		eventId: number,
@@ -644,8 +658,10 @@ export class EventPlayerService {
 
 		const now = new Date()
 		const expires = new Date(now.getTime() + input.expiresHours * 3_600_000)
-		const held = input.collectPayment
+		const held = input.payment === "request"
+		const confirmed = input.payment === "paid" || input.payment === "waived"
 		const names = players.map(fullName)
+		const paymentAmount = amountOf(input.payment, amountDue)
 
 		const ids = await this.drizzle.db.transaction(async (tx) => {
 			for (const p of players) {
@@ -672,12 +688,15 @@ export class EventPlayerService {
 				notes: input.notes,
 			})
 			const paymentId = await this.repository.insertPayment(tx, {
-				paymentCode: held ? "Requested" : "Waived",
+				paymentCode: input.payment === "paid" ? input.paidBy! : PAYMENT_CODES[input.payment],
 				eventId,
 				userId: payerUserId,
-				paymentAmount: held ? amountDue.total.toFixed(2) : "0.00",
+				paymentAmount: paymentAmount.toFixed(2),
 				transactionFee: held ? amountDue.transactionFee.toFixed(2) : "0.00",
-				confirmed: held ? 0 : 1,
+				confirmed: confirmed ? 1 : 0,
+				...(input.payment === "paid"
+					? { paymentKey: "admin", paymentDate: toDbString(now), confirmDate: toDbString(now) }
+					: {}),
 				notificationType: held
 					? NotificationTypeChoices.SIGNUP_CONFIRMATION
 					: NotificationTypeChoices.ADMIN,
@@ -705,7 +724,7 @@ export class EventPlayerService {
 				await this.repository.insertFees(
 					tx,
 					charges[i].map((c) => ({
-						isPaid: 0,
+						isPaid: input.payment === "paid" ? 1 : 0,
 						eventFeeId: c.eventFeeId,
 						paymentId,
 						registrationSlotId: slotId,
@@ -723,7 +742,12 @@ export class EventPlayerService {
 				entityId: registrationId,
 				eventId,
 				before: { playerIds: [] },
-				after: { playerIds, collectPayment: held, amount: held ? amountDue.total : 0 },
+				after: {
+					playerIds,
+					payment: input.payment,
+					...(input.payment === "paid" ? { paidBy: input.paidBy } : {}),
+					amount: paymentAmount,
+				},
 			})
 			await this.changeLog.record(tx, {
 				eventId,
@@ -736,7 +760,9 @@ export class EventPlayerService {
 			return { registrationId, paymentId }
 		})
 
-		await this.notifier.added(eventId, ids.registrationId, ids.paymentId, held)
+		// Read before the add, which may have moved the players to this season.
+		const returning = players.filter((p) => p.lastSeason === event.season - 1).map((p) => p.id)
+		await this.notifier.added(eventId, ids.registrationId, ids.paymentId, input.payment, returning)
 		return ids
 	}
 
@@ -875,8 +901,8 @@ export class EventPlayerService {
 			})),
 			registeredTo: fullName(players.find((p) => p.userId === payerUserId)!),
 			start: start ? label(start) : null,
-			slotsBecome: input.collectPayment ? "held" : "reserved",
-			amountDue: input.collectPayment ? amountDue.total : 0,
+			slotsBecome: input.payment === "request" ? "held" : "reserved",
+			amountDue: input.payment === "paid" ? 0 : amountOf(input.payment, amountDue),
 			becomeMembers: event.eventType === EventTypeChoices.SEASON_REGISTRATION,
 			eventFees: event.eventFees.map((f) => ({
 				id: f.id,
@@ -1073,6 +1099,9 @@ export class EventPlayerService {
 	}
 
 	private async prepareAdd(eventId: number, input: AddPlayersInput) {
+		if (input.payment === "paid" && !input.paidBy) {
+			throw new BadRequestException("Say how the fees were paid")
+		}
 		const event = await this.events.getCompleteClubEventById(eventId, false)
 		const playerIds = input.players.map((p) => p.playerId)
 		if (new Set(playerIds).size !== playerIds.length) {
@@ -1091,14 +1120,29 @@ export class EventPlayerService {
 			)
 		}
 
-		// Each player's fees and amounts; required fees are always paid.
+		const session = event.sessions?.find((s) => s.id === input.sessionId)
+		if (input.sessionId && !event.canChoose && !session) {
+			throw new BadRequestException(`Session ${input.sessionId} is not a session of this event`)
+		}
+
+		// Each player's fees and amounts; required fees are always paid. One player pays a team fee:
+		// the first on the team (players in the order given) who has it.
 		const date = new Date(event.startDate)
 		const required = event.eventFees.filter((f) => f.isRequired).map((f) => f.id)
+		const teamFees = new Set<string>()
 		const charges = input.players.map(({ playerId, feeIds }, i) =>
-			[...new Set([...required, ...feeIds])].map((feeId) => {
+			[...new Set([...required, ...feeIds])].flatMap((feeId) => {
 				const fee = event.eventFees.find((f) => f.id === feeId)
 				if (!fee) throw new BadRequestException(`Fee ${feeId} is not a fee of this event`)
-				return { playerId, eventFeeId: fee.id, amount: getAmount(fee, toPlayer(players[i]), date) }
+				if (isTeamFee(event, fee.feeType?.name ?? "")) {
+					const key = `${Math.floor(i / event.teamSize)}-${feeId}`
+					if (teamFees.has(key)) return []
+					teamFees.add(key)
+				}
+				const amount =
+					session?.feeOverrides.find((o) => o.eventFeeId === feeId)?.amount ??
+					getAmount(fee, toPlayer(players[i]), date)
+				return [{ playerId, eventFeeId: fee.id, amount }]
 			}),
 		)
 		const amountDue = calculateAmountDue(charges.flat().map((c) => c.amount))
@@ -1217,6 +1261,12 @@ export class EventPlayerService {
 		const start = startOf(event, slot, course.holes)
 		return start ? { course: course.name, start } : { course: course.name }
 	}
+}
+
+/** The amount of an added group's payment: only a requested one has the online transaction fee. */
+function amountOf(payment: AddPlayersPayment, due: AmountDue): number {
+	if (payment === "waived") return 0
+	return payment === "request" ? due.total : due.subtotal
 }
 
 /** The replacement's greens fee less the original player's; null when the event has none. */

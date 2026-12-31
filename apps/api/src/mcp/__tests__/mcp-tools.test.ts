@@ -126,7 +126,12 @@ describe("McpTools", () => {
 		lowScores: jest.fn(),
 		champions: jest.fn(),
 	}
-	const reports = { getEventResultsReport: jest.fn(), getPointsReport: jest.fn() }
+	const reports = {
+		getEventResultsReport: jest.fn(),
+		getPointsReport: jest.fn(),
+		getPaymentReport: jest.fn(),
+		getFinanceReport: jest.fn(),
+	}
 	const resultsPdf = { layout: jest.fn(), post: jest.fn() }
 	const eventPlayers = {
 		list: jest.fn(),
@@ -625,6 +630,57 @@ describe("McpTools", () => {
 		})
 	})
 
+	describe("reports", () => {
+		const text = (result: { content: { text: string }[] }) =>
+			JSON.parse(result.content[0].text) as unknown
+
+		it("keeps the membership report for Club Admins and the rest for Event Admins", () => {
+			const names = (u: AuthUser) => tools.forUser(u).map((t) => t.name)
+			expect(names(user(["Event Admin"]))).toContain("get_season_payments")
+			expect(names(user(["Event Admin"]))).not.toContain("get_membership_report")
+			expect(names(user(["Club Admin"]))).toContain("get_membership_report")
+			expect(names(user(["Club Admin"]))).not.toContain("get_event_payments")
+		})
+
+		it("pages a report's rows, and searches their values but not their field names", async () => {
+			reports.getPaymentReport.mockResolvedValue(
+				Array.from({ length: 30 }, (_, i) => ({
+					paymentId: i + 1,
+					userName: "Sam Jones",
+					details: [{ player: i === 4 ? "Pat Smith" : "", eventFee: "Skins", isPaid: true }],
+					refunds: [{ refundCode: `re_${i + 1}x`, confirmed: true }],
+				})),
+			)
+			const second = await run("get_event_payments", { eventId: 721, page: 2 })
+			expect(text(second)).toMatchObject({ total: 30, page: 2, pageSize: 25 })
+			expect((text(second) as { items: unknown[] }).items).toHaveLength(5)
+
+			const found = await run("get_event_payments", { eventId: 721, search: "pat" })
+			expect(text(found)).toMatchObject({ total: 1, items: [{ paymentId: 5 }] })
+			const refunded = await run("get_event_payments", { eventId: 721, search: "RE_7x" })
+			expect(text(refunded)).toMatchObject({ total: 1, items: [{ paymentId: 7 }] })
+			for (const search of ["userName", "eventFee", "isPaid", "refundCode"]) {
+				const none = await run("get_event_payments", { eventId: 721, search })
+				expect(text(none)).toMatchObject({ total: 0, items: [] })
+			}
+		})
+
+		it("leaves the finance report's entries out unless asked", async () => {
+			const line = { label: "Skins", amount: 5 }
+			const report = {
+				eventId: 721,
+				sections: [{ title: "Collected", lines: [{ ...line, entries: [{ name: "Pat" }] }] }],
+				warnings: ["Check"],
+			}
+			reports.getFinanceReport.mockResolvedValue(report)
+			expect(text(await run("get_event_finances", { eventId: 721 }))).toEqual({
+				...report,
+				sections: [{ title: "Collected", lines: [line] }],
+			})
+			expect(text(await run("get_event_finances", { eventId: 721, entries: true }))).toEqual(report)
+		})
+	})
+
 	describe("event player management", () => {
 		const text = (result: { content: { text: string }[] }) =>
 			JSON.parse(result.content[0].text) as unknown
@@ -682,7 +738,7 @@ describe("McpTools", () => {
 		it("previews an add, then adds signed up by the operator", async () => {
 			eventPlayers.planAdd.mockResolvedValue({ registeredTo: "Ann Lee" })
 			eventPlayers.add.mockResolvedValue({ registrationId: 60, paymentId: 9 })
-			const args = { eventId: 721, players: [{ playerId: 11 }], collectPayment: false }
+			const args = { eventId: 721, players: [{ playerId: 11 }], payment: "waived" }
 
 			expect(text(await run("add_event_players", args))).toEqual({
 				dryRun: true,
@@ -695,7 +751,7 @@ describe("McpTools", () => {
 				721,
 				{
 					players: [{ playerId: 11, feeIds: [] }],
-					collectPayment: false,
+					payment: "waived",
 					expiresHours: 24,
 					notes: null,
 				},

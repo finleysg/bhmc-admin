@@ -1,6 +1,6 @@
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm"
 
-import { Inject, Injectable } from "@nestjs/common"
+import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common"
 import { toLocalDatetime } from "../common/datetime"
 import { getAge, getFullName, getPlayerStartName, getPlayerTeamName } from "@repo/domain/functions"
 import {
@@ -9,6 +9,7 @@ import {
 	EventResultsReport,
 	EventResultsReportRow,
 	EventResultsSection,
+	EventTypeChoices,
 	FinanceReport,
 	Hole,
 	MembershipReportRow,
@@ -55,6 +56,7 @@ import {
 	styleHeaderRow,
 } from "./excel.utils"
 import { buildFinanceReport } from "./finance-report"
+import { buildSeasonPayments, type SeasonPayments } from "./season-payments"
 
 const CURRENCY_FORMAT = "$#,##0.00"
 
@@ -105,12 +107,14 @@ export class ReportsService {
 	private async validateEvent(eventId: number): Promise<void> {
 		const exists = await this.events.exists(eventId)
 		if (!exists) {
-			throw new Error(`Event with id ${eventId} does not exist.`)
+			throw new NotFoundException(`Event with id ${eventId} does not exist.`)
 		}
 	}
 
 	async getPaymentReport(eventId: number): Promise<PaymentReportRow[]> {
 		await this.validateEvent(eventId)
+
+		const confirmed = and(eq(payment.eventId, eventId), eq(payment.confirmed, 1))
 
 		// Get confirmed payments for the event with user name
 		const payments = await this.drizzle.db
@@ -126,76 +130,122 @@ export class ReportsService {
 			})
 			.from(payment)
 			.innerJoin(authUser, eq(payment.userId, authUser.id))
-			.where(and(eq(payment.eventId, eventId), eq(payment.confirmed, 1)))
+			.where(confirmed)
+			.orderBy(payment.id)
 
-		const rows: PaymentReportRow[] = await Promise.all(
-			payments.map(async (p) => {
-				// Fetch registration fee details with player and fee type
-				const feeRows = await this.drizzle.db
-					.select({
-						firstName: player.firstName,
-						lastName: player.lastName,
-						feeTypeName: feeType.name,
-						amount: registrationFee.amount,
-						isPaid: registrationFee.isPaid,
-					})
-					.from(registrationFee)
-					.innerJoin(eventFee, eq(registrationFee.eventFeeId, eventFee.id))
-					.innerJoin(feeType, eq(eventFee.feeTypeId, feeType.id))
-					.leftJoin(registrationSlot, eq(registrationFee.registrationSlotId, registrationSlot.id))
-					.leftJoin(player, eq(registrationSlot.playerId, player.id))
-					.where(eq(registrationFee.paymentId, p.id))
+		// Fetch registration fee details with player and fee type
+		const feeRows = await this.drizzle.db
+			.select({
+				paymentId: registrationFee.paymentId,
+				firstName: player.firstName,
+				lastName: player.lastName,
+				feeTypeName: feeType.name,
+				amount: registrationFee.amount,
+				isPaid: registrationFee.isPaid,
+			})
+			.from(registrationFee)
+			.innerJoin(payment, eq(registrationFee.paymentId, payment.id))
+			.innerJoin(eventFee, eq(registrationFee.eventFeeId, eventFee.id))
+			.innerJoin(feeType, eq(eventFee.feeTypeId, feeType.id))
+			.leftJoin(registrationSlot, eq(registrationFee.registrationSlotId, registrationSlot.id))
+			.leftJoin(player, eq(registrationSlot.playerId, player.id))
+			.where(confirmed)
+			.orderBy(registrationFee.id)
 
-				const details: PaymentReportDetail[] = feeRows.map((f) => ({
-					player: f.firstName && f.lastName ? `${f.firstName} ${f.lastName}` : "",
-					eventFee: f.feeTypeName,
-					amount: parseFloat(f.amount.toString()),
-					isPaid: f.isPaid === 1,
-				}))
+		// Fetch refunds (confirmed and unconfirmed)
+		const refundRows = await this.drizzle.db
+			.select({
+				paymentId: refund.paymentId,
+				refundCode: refund.refundCode,
+				refundAmount: refund.refundAmount,
+				refundDate: refund.refundDate,
+				confirmed: refund.confirmed,
+				issuerFirstName: authUser.firstName,
+				issuerLastName: authUser.lastName,
+			})
+			.from(refund)
+			.innerJoin(payment, eq(refund.paymentId, payment.id))
+			.innerJoin(authUser, eq(refund.issuerId, authUser.id))
+			.where(confirmed)
+			.orderBy(refund.id)
 
-				// Fetch refunds (confirmed and unconfirmed)
-				const refundRows = await this.drizzle.db
-					.select({
-						refundCode: refund.refundCode,
-						refundAmount: refund.refundAmount,
-						refundDate: refund.refundDate,
-						confirmed: refund.confirmed,
-						issuerFirstName: authUser.firstName,
-						issuerLastName: authUser.lastName,
-					})
-					.from(refund)
-					.innerJoin(authUser, eq(refund.issuerId, authUser.id))
-					.where(eq(refund.paymentId, p.id))
+		const feesByPayment = groupByPayment(feeRows)
+		const refundsByPayment = groupByPayment(refundRows)
 
-				const refunds: PaymentReportRefund[] = refundRows.map((r) => ({
-					refundCode: r.refundCode,
-					refundAmount: parseFloat(r.refundAmount.toString()),
-					refundDate: r.refundDate ? toLocalDatetime(r.refundDate) : "",
-					confirmed: r.confirmed === 1,
-					issuedBy: `${r.issuerFirstName} ${r.issuerLastName}`,
-				}))
+		return payments.map((p): PaymentReportRow => {
+			const details: PaymentReportDetail[] = (feesByPayment.get(p.id) ?? []).map((f) => ({
+				player: f.firstName && f.lastName ? `${f.firstName} ${f.lastName}` : "",
+				eventFee: f.feeTypeName,
+				amount: parseFloat(f.amount.toString()),
+				isPaid: f.isPaid === 1,
+			}))
 
-				// A refund without a Stripe refund ID was never sent, or its outcome is unknown.
-				const amountRefunded = refunds
-					.filter((r) => isStripeRefundId(r.refundCode))
-					.reduce((sum, r) => sum + r.refundAmount, 0)
+			const refunds: PaymentReportRefund[] = (refundsByPayment.get(p.id) ?? []).map((r) => ({
+				refundCode: r.refundCode,
+				refundAmount: parseFloat(r.refundAmount.toString()),
+				refundDate: r.refundDate ? toLocalDatetime(r.refundDate) : "",
+				confirmed: r.confirmed === 1,
+				issuedBy: `${r.issuerFirstName} ${r.issuerLastName}`,
+			}))
 
-				return {
-					userName: `${p.firstName} ${p.lastName}`,
-					paymentId: p.id,
-					paymentCode: p.paymentCode,
-					paymentDate: p.paymentDate ? toLocalDatetime(p.paymentDate) : "",
-					confirmDate: p.confirmDate ? toLocalDatetime(p.confirmDate) : "",
-					amountPaid: parseFloat(p.paymentAmount.toString()),
-					transactionFee: parseFloat(p.transactionFee.toString()),
-					amountRefunded,
-					details,
-					refunds,
-				}
-			}),
-		)
+			// A refund without a Stripe refund ID was never sent, or its outcome is unknown.
+			const amountRefunded = refunds
+				.filter((r) => isStripeRefundId(r.refundCode))
+				.reduce((sum, r) => sum + r.refundAmount, 0)
 
-		return rows
+			return {
+				userName: `${p.firstName} ${p.lastName}`,
+				paymentId: p.id,
+				paymentCode: p.paymentCode,
+				paymentDate: p.paymentDate ? toLocalDatetime(p.paymentDate) : "",
+				confirmDate: p.confirmDate ? toLocalDatetime(p.confirmDate) : "",
+				amountPaid: parseFloat(p.paymentAmount.toString()),
+				transactionFee: parseFloat(p.transactionFee.toString()),
+				amountRefunded,
+				details,
+				refunds,
+			}
+		})
+	}
+
+	/** Every event of a season with its confirmed payments added up, in date order. */
+	async getSeasonPayments(season: number): Promise<SeasonPayments> {
+		const db = this.drizzle.db
+		const events = await db
+			.select({
+				eventId: event.id,
+				name: event.name,
+				eventType: event.eventType,
+				startDate: event.startDate,
+			})
+			.from(event)
+			.where(eq(event.season, season))
+			.orderBy(event.startDate, event.id)
+
+		const confirmed = and(eq(event.season, season), eq(payment.confirmed, 1))
+		const payments = await db
+			.select({
+				eventId: payment.eventId,
+				code: payment.paymentCode,
+				amount: payment.paymentAmount,
+				transactionFee: payment.transactionFee,
+			})
+			.from(payment)
+			.innerJoin(event, eq(payment.eventId, event.id))
+			.where(confirmed)
+
+		const refunds = await db
+			.select({
+				eventId: payment.eventId,
+				code: refund.refundCode,
+				amount: refund.refundAmount,
+			})
+			.from(refund)
+			.innerJoin(payment, eq(refund.paymentId, payment.id))
+			.innerJoin(event, eq(payment.eventId, event.id))
+			.where(confirmed)
+
+		return buildSeasonPayments(season, events, payments, refunds)
 	}
 
 	async getMembershipReport(season: number): Promise<MembershipReport> {
@@ -363,10 +413,16 @@ export class ReportsService {
 		await this.validateEvent(eventId)
 
 		const eventData = await this.drizzle.db
-			.select({ season: event.season })
+			.select({ season: event.season, eventType: event.eventType })
 			.from(event)
 			.where(eq(event.id, eventId))
 			.limit(1)
+
+		if (eventData[0].eventType !== EventTypeChoices.SEASON_REGISTRATION) {
+			throw new BadRequestException(
+				`Event ${eventId} is not a season registration, so it has no membership report.`,
+			)
+		}
 
 		const lastSeasonMemberIds = await this.getLastSeasonMemberIds(eventData[0].season)
 
@@ -1223,6 +1279,16 @@ export class ReportsService {
 
 		return generateBuffer(workbook)
 	}
+}
+
+function groupByPayment<T extends { paymentId: number }>(rows: T[]): Map<number, T[]> {
+	const groups = new Map<number, T[]>()
+	for (const row of rows) {
+		const group = groups.get(row.paymentId)
+		if (group) group.push(row)
+		else groups.set(row.paymentId, [row])
+	}
+	return groups
 }
 
 function formatLocation(details: Record<string, unknown>): string {

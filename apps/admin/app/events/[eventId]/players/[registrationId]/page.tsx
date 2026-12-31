@@ -81,7 +81,7 @@ export default async function GroupPage({
 												<li key={fee.id}>
 													<Badge variant={fee.isPaid ? "secondary" : "outline"}>
 														{fee.feeTypeName} {money(fee.amount)}
-														{fee.isPaid ? "" : " (unpaid)"}
+														{fee.isPaid ? "" : fee.isWaived ? " (waived)" : " (unpaid)"}
 													</Badge>
 												</li>
 											))}

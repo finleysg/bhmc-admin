@@ -1,3 +1,4 @@
+import { AddPlayersPayments, DirectPaymentMethods } from "@repo/domain/types"
 import { z } from "zod"
 
 import { searchTerm } from "../common"
@@ -82,7 +83,7 @@ export function playerTools({ eventPlayers, publicSite }: PlayerToolServices): M
 			name: "add_event_players",
 			title: "Add players",
 			description:
-				"Adds players (playerIds from find_players) to an event as a new group, signed up by the operator and registered to the first player with an account. Required fees are always charged; give optional fees by id (the dry run lists the event's fees and each player's charges). Where players choose a start, give one with room (from list_open_spots). With collectPayment, each player is emailed and the registered player's email has a payment link; the spots are held for expiresHours. Without it, payment is waived and the spots are reserved." +
+				"Adds players (playerIds from find_players) to an event as a new group, signed up by the operator and registered to the first player with an account. Required fees are always charged; give optional fees by id (the dry run lists the event's fees and each player's charges). Where players choose a start, give one with room (from list_open_spots). payment applies to every player added. request: the registered player's email has a payment link and the spots are held for expiresHours. The others reserve the spots: paid (already paid outside the site; say how in paidBy), later (owed, to be paid at the event; check-in shows it), waived (the club covers the fees). Each player is emailed." +
 				APPLY_NOTE,
 			roles: ["event-admin"],
 			annotations: WRITE,
@@ -101,7 +102,8 @@ export function playerTools({ eventPlayers, publicSite }: PlayerToolServices): M
 						"Each player may be added once",
 					),
 				start: z.object(start).optional().describe("Required where players choose a start"),
-				collectPayment: z.boolean().describe("Request payment, or waive it"),
+				payment: z.enum(AddPlayersPayments).describe("How the fees are settled"),
+				paidBy: z.enum(DirectPaymentMethods).optional().describe("Required when payment is paid"),
 				expiresHours: z.number().int().min(1).max(336).default(24),
 				notes: z.string().nullable().default(null),
 				apply,

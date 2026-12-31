@@ -90,7 +90,7 @@ describe("season registration with a required birth date", () => {
 		const added = await t
 			.http(eventAdmin)
 			.post(`/events/${season.id}/players`)
-			.send({ players: [{ playerId: member.playerId, feeIds: [] }], collectPayment: true })
+			.send({ players: [{ playerId: member.playerId, feeIds: [] }], payment: "request" })
 		expect(added.status).toBe(201)
 		const { registrationId, paymentId } = added.body as {
 			registrationId: number
