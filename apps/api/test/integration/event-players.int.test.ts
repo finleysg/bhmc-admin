@@ -474,6 +474,124 @@ describe("Event player management (admin)", () => {
 			expect((await changes())[0]).toMatchObject({ action: "drop", isAdmin: 1, actorId: admin.id })
 		})
 
+		describe("a player held for payment", () => {
+			/** Two players an admin added with a payment request. */
+			async function requested(evt: { id: number }, start?: object) {
+				const users = [await createUser(), await createUser()]
+				const res = await t
+					.http(admin)
+					.post(`/events/${evt.id}/players`)
+					.send({
+						players: users.map((u) => ({ playerId: u.playerId, feeIds: [] })),
+						collectPayment: true,
+						...(start ? { start } : {}),
+					})
+				expect(res.status).toBe(201)
+				const { registrationId, paymentId } = res.body as {
+					registrationId: number
+					paymentId: number
+				}
+				const slots = await db()
+					.select()
+					.from(registrationSlot)
+					.where(eq(registrationSlot.registrationId, registrationId))
+				const drop = (slotIds: number[], path = "drop") =>
+					t
+						.http(admin)
+						.post(`/events/${evt.id}/groups/${registrationId}/${path}`)
+						.send({ slotIds, refundFeeIds: [] })
+				return { users, registrationId, paymentId, slotIds: slots.map((s) => s.id), drop }
+			}
+			const paymentOf = async (id: number) =>
+				(await db().select().from(payment).where(eq(payment.id, id)))[0]
+			const expiresOf = async (id: number) =>
+				(await db().select().from(registration).where(eq(registration.id, id)))[0].expires
+
+			it("takes their fees off the request, which the others can still pay", async () => {
+				const { evt, hole: h } = await teesheet()
+				const { registrationId, paymentId, slotIds, drop } = await requested(evt, {
+					holeId: h.id,
+					startingOrder: 1,
+				})
+
+				const plan = await drop([slotIds[0]], "drop/preview")
+				expect(plan.body).toMatchObject({ refundTotal: 0, withdrawn: [{ amount: 15 }] })
+				expect(await slot(slotIds[0])).toMatchObject({ status: "X" })
+
+				expect((await drop([slotIds[0]])).status).toBe(201)
+				expect(await slot(slotIds[0])).toMatchObject({ status: "A", playerId: null })
+				expect(await slot(slotIds[1])).toMatchObject({ status: "X" })
+				expect(await paymentOf(paymentId)).toMatchObject({
+					paymentCode: "Requested",
+					paymentAmount: "15.00",
+				})
+				expect(await expiresOf(registrationId)).not.toBeNull()
+
+				expect((await drop([slotIds[1]])).status).toBe(201)
+				expect(await paymentOf(paymentId)).toBeUndefined()
+				expect(await db().select().from(registrationFee)).toHaveLength(0)
+				expect(await expiresOf(registrationId)).toBeNull()
+			})
+
+			it("cancels a payment they started online, and drops nobody when it was paid", async () => {
+				const evt = await createEvent({ canChoose: 0 })
+				const { paymentId, slotIds, drop } = await requested(evt)
+				await db().update(payment).set({ paymentCode: "pi_1" }).where(eq(payment.id, paymentId))
+
+				t.stripe.retrievePaymentIntent.mockResolvedValue({ status: "succeeded" })
+				expect((await drop([slotIds[0]])).status).toBe(409)
+				t.stripe.retrievePaymentIntent.mockRejectedValue(new Error("offline"))
+				expect((await drop([slotIds[0]])).status).toBe(502)
+				expect(await slot(slotIds[0])).toMatchObject({ status: "P" })
+				expect(t.stripe.cancelPaymentIntent).not.toHaveBeenCalled()
+
+				t.stripe.retrievePaymentIntent.mockResolvedValue({ status: "requires_payment_method" })
+				expect((await drop([slotIds[0]])).status).toBe(201)
+				expect(t.stripe.cancelPaymentIntent).toHaveBeenCalledWith("pi_1")
+				expect(await slot(slotIds[0])).toBeUndefined()
+				// The payment link works again for the player who is left.
+				expect(await paymentOf(paymentId)).toMatchObject({ paymentCode: "Requested" })
+			})
+
+			it("keeps a current member's membership when their new season isn't paid", async () => {
+				const evt = await createEvent({
+					canChoose: 0,
+					eventType: EventTypeChoices.SEASON_REGISTRATION,
+				})
+				const { users, slotIds, drop } = await requested(evt)
+				await db()
+					.update(player)
+					.set({ isMember: 1, lastSeason: 2026 })
+					.where(eq(player.id, users[0].playerId))
+
+				expect((await drop([slotIds[0]])).status).toBe(201)
+				const [row] = await db().select().from(player).where(eq(player.id, users[0].playerId))
+				expect(row).toMatchObject({ isMember: 1, lastSeason: 2026 })
+			})
+
+			it("refuses a member who is still signing up, or a member dropping them", async () => {
+				const { evt, me, reg } = await teesheet()
+				await db()
+					.update(registrationSlot)
+					.set({ status: "P" })
+					.where(eq(registrationSlot.registrationId, reg.id))
+				await db()
+					.update(registration)
+					.set({ expires: "2030-01-01 00:00:00" })
+					.where(eq(registration.id, reg.id))
+				const slotIds = [reg.slotIds[1]]
+
+				const res = await t
+					.http(admin)
+					.post(`/events/${evt.id}/groups/${reg.id}/drop`)
+					.send({ slotIds, refundFeeIds: [] })
+				expect(res.status).toBe(409)
+				const mine = await t.http(me).post(`/events/${evt.id}/my-group/drop`).send({ slotIds })
+				expect(mine.status).toBeGreaterThanOrEqual(400)
+				expect(await slot(slotIds[0])).toMatchObject({ status: "P" })
+			})
+		})
+
 		it("removes the slot where players don't choose slots", async () => {
 			const evt = await createEvent({ canChoose: 0 })
 			const reg = await createRegistration(evt.id, [await createUser(), await createUser()])

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 
-import type { EventGroupSlot } from "@repo/domain/types"
+import { RegistrationStatusChoices, type EventGroupSlot } from "@repo/domain/types"
 
 import { useFormAction } from "@/components/forms/use-form-action"
 import { Alert, AlertDescription } from "@/components/shadcn/alert"
@@ -71,6 +71,12 @@ export function DropForm({
 												{slot.playerName}
 											</FieldLabel>
 										</Field>
+										{slot.status !== RegistrationStatusChoices.RESERVED && (
+											<p className="ml-7 text-sm text-muted-foreground">
+												Not paid yet. Their fees come off the payment request, so there is nothing
+												to refund.
+											</p>
+										)}
 										{paid.length > 0 && (
 											<ul className="ml-7 space-y-1 text-sm">
 												{paid.map((fee) =>

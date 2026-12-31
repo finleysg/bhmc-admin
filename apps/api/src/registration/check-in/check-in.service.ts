@@ -38,6 +38,7 @@ import {
 } from "../../database"
 import { EventsService } from "../../events"
 import { StripeService } from "../../stripe/stripe.service"
+import { closePaymentIntent } from "../close-payment-intent"
 import { feeAmountFor } from "../fee-amount"
 import { InspectorRepository } from "../inspector/inspector.repository"
 import { isPaymentIntentId } from "../inspector/stripe-check"
@@ -641,12 +642,7 @@ export class CheckInService {
 	/** Cancels an unfinished PaymentIntent, or refuses when it has been paid. */
 	private async closeOnlinePayment(code: string): Promise<void> {
 		try {
-			const { status } = await this.stripe.retrievePaymentIntent(code)
-			if (status === "canceled") return
-			if (status !== "succeeded" && status !== "processing") {
-				await this.stripe.cancelPaymentIntent(code)
-				return
-			}
+			if (await closePaymentIntent(this.stripe, code)) return
 		} catch (error) {
 			this.logger.error(`Could not close online payment ${code}`, error)
 			throw new BadGatewayException(

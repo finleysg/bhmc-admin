@@ -37,7 +37,7 @@ A member managing the group they are in (`players/member-group.controller.ts`). 
 | POST   | `/events/:eventId/players`                        | Add players as a new group (payment requested or waived)          |
 | GET    | `/events/:eventId/groups/:registrationId`         | A group: slots, players, fees (refundable or not), notes          |
 | GET    | `/events/:eventId/open-spots`                     | Starts on a course with room (`courseId`, `players`)              |
-| POST   | `/events/:eventId/groups/:registrationId/drop`    | Drop players, refunding the given Stripe fees first               |
+| POST   | `/events/:eventId/groups/:registrationId/drop`    | Drop players (held ones too), refunding Stripe fees first         |
 | POST   | `/events/:eventId/groups/:registrationId/move`    | Move players to a start with room (a new group on another course) |
 | POST   | `/events/:eventId/groups/:registrationId/replace` | Put another player in a slot                                      |
 | PUT    | `/events/:eventId/groups/:registrationId/notes`   | Set the group's notes                                             |
