@@ -1,5 +1,6 @@
 import {
 	BadRequestException,
+	ConflictException,
 	ForbiddenException,
 	Inject,
 	Injectable,
@@ -24,6 +25,7 @@ import { EventsService } from "../../events"
 import { StripeService } from "../../stripe/stripe.service"
 
 import { OrphanedRegistrationError, PaymentNotFoundError } from "../errors/registration.errors"
+import { isPaymentIntentId } from "../inspector/stripe-check"
 import { toPayment, toPaymentWithDetails, toRegistrationFee } from "../mappers"
 import { PaymentsRepository } from "../repositories/payments.repository"
 import { RegistrationRepository } from "../repositories/registration.repository"
@@ -217,7 +219,8 @@ export class PaymentsService {
 	}
 
 	/**
-	 * Create a Stripe PaymentIntent and transition to AWAITING_PAYMENT.
+	 * Create a Stripe PaymentIntent and transition to AWAITING_PAYMENT. A payment already started
+	 * and not finished (a declined card, say) keeps its PaymentIntent, so it can't be paid twice.
 	 */
 	async createPaymentIntent(
 		paymentId: number,
@@ -229,6 +232,9 @@ export class PaymentsService {
 			throw new PaymentNotFoundError(paymentId)
 		}
 
+		const canRetry =
+			isPaymentIntentId(payment.paymentCode) && (await this.canStillBePaid(payment.paymentCode))
+
 		const event = await this.events.getCompleteClubEventById(eventId, false)
 		const { amountCents, amountDue } = await this.getStripeAmount(paymentId)
 
@@ -237,6 +243,12 @@ export class PaymentsService {
 			paymentAmount: amountDue.subtotal.toFixed(2),
 			transactionFee: amountDue.transactionFee.toFixed(2),
 		})
+
+		if (canRetry) {
+			const intent = await this.stripe.updatePaymentIntentAmount(payment.paymentCode, amountCents)
+			await this.paymentProcessing(registrationId, eventId)
+			return intent
+		}
 
 		// Get user for description and player for Stripe customer
 		let userName = "Unknown"
@@ -277,16 +289,38 @@ export class PaymentsService {
 		)
 
 		// Store payment intent ID
-		await this.paymentRepository.updatePaymentIntent(
+		const saved = await this.paymentRepository.updatePaymentIntent(
 			paymentId,
+			payment.paymentCode,
 			result.id,
 			result.client_secret!, // This was validated in the `createPaymentIntent` call
 		)
+		if (!saved) {
+			await this.stripe.cancelPaymentIntent(result.id)
+			throw new ConflictException("This payment was just started in another window. Try again.")
+		}
 
 		// Transition slots to AWAITING_PAYMENT
 		await this.paymentProcessing(registrationId, eventId)
 
 		return result
+	}
+
+	/**
+	 * Whether a started PaymentIntent can still be paid. False when it was canceled; throws when it
+	 * was paid, or the payment is being processed.
+	 */
+	private async canStillBePaid(paymentIntentId: string): Promise<boolean> {
+		const { status } = await this.stripe.retrievePaymentIntent(paymentIntentId)
+		if (status === "succeeded") {
+			throw new BadRequestException("This payment has already been made")
+		}
+		if (status === "processing") {
+			throw new BadRequestException(
+				"This payment is being processed. There is no need to pay again.",
+			)
+		}
+		return status !== "canceled"
 	}
 
 	/**
@@ -416,7 +450,8 @@ export class PaymentsService {
 	}
 
 	/**
-	 * Validate and return admin payment details for the standalone payment flow.
+	 * Validate and return admin payment details for the standalone payment flow. A payment that
+	 * was started stays available until Stripe has the money.
 	 */
 	async getAdminPaymentDetails(
 		paymentId: number,
@@ -438,7 +473,8 @@ export class PaymentsService {
 			throw new ForbiddenException("This payment is not associated with your account")
 		}
 
-		if (payment.paymentCode.toLowerCase() !== "requested") {
+		const started = isPaymentIntentId(payment.paymentCode)
+		if (!started && payment.paymentCode.toLowerCase() !== "requested") {
 			throw new BadRequestException("This payment has already been processed or is not available")
 		}
 
@@ -456,6 +492,8 @@ export class PaymentsService {
 				"This registration has expired. Please contact an administrator.",
 			)
 		}
+
+		if (started) await this.canStillBePaid(payment.paymentCode)
 
 		const event = await this.events.getEventById(reg.eventId)
 

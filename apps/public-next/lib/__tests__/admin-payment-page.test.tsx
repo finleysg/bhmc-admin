@@ -190,7 +190,10 @@ test("handles payment intent fetch failure", async () => {
 	mockUseStripe.mockReturnValue({ confirmPayment: jest.fn() })
 	mockUseElements.mockReturnValue({ submit: mockSubmit })
 
-	globalThis.fetch = jest.fn().mockResolvedValue({ ok: false })
+	globalThis.fetch = jest.fn().mockResolvedValue({
+		ok: false,
+		json: () => Promise.reject(new Error("not JSON")),
+	})
 
 	const { default: AdminPaymentPage } =
 		await import("@/app/registration/[registrationId]/payment/[paymentId]/page")
@@ -201,6 +204,27 @@ test("handles payment intent fetch failure", async () => {
 
 	await waitFor(() => {
 		expect(screen.getByText(/failed to create payment intent/i)).toBeTruthy()
+	})
+})
+
+test("shows why a payment can't be started", async () => {
+	mockUseStripe.mockReturnValue({ confirmPayment: jest.fn() })
+	mockUseElements.mockReturnValue({ submit: jest.fn().mockResolvedValue({}) })
+
+	globalThis.fetch = jest.fn().mockResolvedValue({
+		ok: false,
+		json: () => Promise.resolve({ message: "This payment has already been made" }),
+	})
+
+	const { default: AdminPaymentPage } =
+		await import("@/app/registration/[registrationId]/payment/[paymentId]/page")
+
+	render(<AdminPaymentPage />)
+
+	fireEvent.click(screen.getByRole("button", { name: /submit payment/i }))
+
+	await waitFor(() => {
+		expect(screen.getByText(/already been made/i)).toBeTruthy()
 	})
 })
 

@@ -92,7 +92,7 @@ export default function AdminPaymentCompletePage() {
 								Your payment method was declined. Please return to the payment page and try a
 								different payment method.
 							</p>
-							<Link href="../" className="text-sm font-medium text-primary underline">
+							<Link href="./" className="text-sm font-medium text-primary underline">
 								Try Again
 							</Link>
 						</>

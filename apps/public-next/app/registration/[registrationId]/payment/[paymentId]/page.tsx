@@ -44,7 +44,8 @@ export default function AdminPaymentPage() {
 			})
 
 			if (!intentResponse.ok) {
-				setError("Failed to create payment intent")
+				const body = (await intentResponse.json().catch(() => ({}))) as { message?: string }
+				setError(body.message ?? "Failed to create payment intent")
 				return
 			}
 

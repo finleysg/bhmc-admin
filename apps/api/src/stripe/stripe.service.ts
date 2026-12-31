@@ -126,6 +126,14 @@ export class StripeService {
 		return paymentIntent
 	}
 
+	/** Sets the amount of an unfinished PaymentIntent, before another try at paying it. */
+	async updatePaymentIntentAmount(
+		paymentIntentId: string,
+		amountCents: number,
+	): Promise<Stripe.PaymentIntent> {
+		return this.stripe.paymentIntents.update(paymentIntentId, { amount: amountCents })
+	}
+
 	/** The PaymentIntent's page in the Stripe dashboard, in test or live mode to match the key. */
 	paymentDashboardUrl(paymentIntentId: string): string {
 		return `https://dashboard.stripe.com${this.testMode ? "/test" : ""}/payments/${paymentIntentId}`

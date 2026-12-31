@@ -94,6 +94,7 @@ const createMockEventsService = () => ({
 
 const createMockStripeService = () => ({
 	createPaymentIntent: jest.fn(),
+	retrievePaymentIntent: jest.fn(),
 	createCustomer: jest.fn(),
 	createCustomerSession: jest.fn(),
 })
@@ -140,6 +141,7 @@ function createService() {
 		paymentsRepo,
 		registrationRepo,
 		eventsService,
+		stripeService,
 	}
 }
 
@@ -182,12 +184,39 @@ describe("PaymentsService.getAdminPaymentDetails", () => {
 		await expect(service.getAdminPaymentDetails(1, 1, 10)).rejects.toThrow(ForbiddenException)
 	})
 
-	it("throws BadRequestException when paymentCode is not Requested", async () => {
+	it("throws BadRequestException when payment was not requested or started", async () => {
 		const { service, paymentsRepo } = createService()
-		paymentsRepo.findPaymentById.mockResolvedValue(createPaymentRow({ paymentCode: "pi_abc123" }))
+		paymentsRepo.findPaymentById.mockResolvedValue(createPaymentRow({ paymentCode: "Cash" }))
 
 		await expect(service.getAdminPaymentDetails(1, 1, 10)).rejects.toThrow(BadRequestException)
 	})
+
+	const startedPayment = (status: string) => {
+		const mocks = createService()
+		mocks.paymentsRepo.findPaymentById.mockResolvedValue(createPaymentRow({ paymentCode: "pi_1" }))
+		mocks.registrationRepo.findRegistrationById.mockResolvedValue(createRegistrationRow())
+		mocks.eventsService.getEventById.mockResolvedValue(createClubEvent())
+		mocks.stripeService.retrievePaymentIntent.mockResolvedValue({ status })
+		return mocks.service
+	}
+
+	it.each(["requires_payment_method", "requires_action", "canceled"])(
+		"returns payment details for a started payment that is %s",
+		async (status) => {
+			await expect(startedPayment(status).getAdminPaymentDetails(1, 1, 10)).resolves.toMatchObject({
+				paymentId: 1,
+			})
+		},
+	)
+
+	it.each(["succeeded", "processing"])(
+		"throws BadRequestException for a started payment that is %s",
+		async (status) => {
+			await expect(startedPayment(status).getAdminPaymentDetails(1, 1, 10)).rejects.toThrow(
+				BadRequestException,
+			)
+		},
+	)
 
 	it("throws BadRequestException when payment is already confirmed", async () => {
 		const { service, paymentsRepo } = createService()

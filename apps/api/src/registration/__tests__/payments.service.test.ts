@@ -1,3 +1,5 @@
+import { BadRequestException, ConflictException } from "@nestjs/common"
+
 import {
 	EventTypeChoices,
 	NotificationTypeChoices,
@@ -175,6 +177,9 @@ const createMockEventsService = () => ({
 
 const createMockStripeService = () => ({
 	createPaymentIntent: jest.fn(),
+	retrievePaymentIntent: jest.fn(),
+	updatePaymentIntentAmount: jest.fn(),
+	cancelPaymentIntent: jest.fn(),
 	createCustomer: jest.fn(),
 	createCustomerSession: jest.fn(),
 })
@@ -545,7 +550,7 @@ describe("PaymentsService", () => {
 				createRegistrationFeeRow({ amount: "100.00" }),
 			])
 			paymentsRepo.updatePayment.mockResolvedValue(undefined)
-			paymentsRepo.updatePaymentIntent.mockResolvedValue(undefined)
+			paymentsRepo.updatePaymentIntent.mockResolvedValue(true)
 			eventsService.getCompleteClubEventById.mockResolvedValue(createClubEvent())
 			registrationRepo.findPlayerByUserId.mockResolvedValue(createPlayerRow())
 			registrationRepo.findSlotsWithStatusByRegistration.mockResolvedValue([])
@@ -584,7 +589,7 @@ describe("PaymentsService", () => {
 				createRegistrationFeeRow({ amount: "25.00" }),
 			])
 			paymentsRepo.updatePayment.mockResolvedValue(undefined)
-			paymentsRepo.updatePaymentIntent.mockResolvedValue(undefined)
+			paymentsRepo.updatePaymentIntent.mockResolvedValue(true)
 			eventsService.getCompleteClubEventById.mockResolvedValue(createClubEvent())
 			registrationRepo.findPlayerByUserId.mockResolvedValue(
 				createPlayerRow({ stripeCustomerId: "cus_existing" }),
@@ -624,7 +629,7 @@ describe("PaymentsService", () => {
 				createRegistrationFeeRow({ amount: "25.00" }),
 			])
 			paymentsRepo.updatePayment.mockResolvedValue(undefined)
-			paymentsRepo.updatePaymentIntent.mockResolvedValue(undefined)
+			paymentsRepo.updatePaymentIntent.mockResolvedValue(true)
 			eventsService.getCompleteClubEventById.mockResolvedValue(createClubEvent())
 			registrationRepo.findPlayerByUserId.mockResolvedValue(createPlayerRow())
 			registrationRepo.findSlotsWithStatusByRegistration.mockResolvedValue([])
@@ -640,6 +645,7 @@ describe("PaymentsService", () => {
 
 			expect(paymentsRepo.updatePaymentIntent).toHaveBeenCalledWith(
 				1,
+				"pending",
 				"pi_12345",
 				"pi_12345_secret_abc",
 			)
@@ -660,7 +666,7 @@ describe("PaymentsService", () => {
 				createRegistrationFeeRow({ amount: "25.00" }),
 			])
 			paymentsRepo.updatePayment.mockResolvedValue(undefined)
-			paymentsRepo.updatePaymentIntent.mockResolvedValue(undefined)
+			paymentsRepo.updatePaymentIntent.mockResolvedValue(true)
 			eventsService.getCompleteClubEventById.mockResolvedValue(
 				createClubEvent({ name: "Weekly Event" }),
 			)
@@ -703,7 +709,7 @@ describe("PaymentsService", () => {
 				createRegistrationFeeRow({ amount: "25.00" }),
 			])
 			paymentsRepo.updatePayment.mockResolvedValue(undefined)
-			paymentsRepo.updatePaymentIntent.mockResolvedValue(undefined)
+			paymentsRepo.updatePaymentIntent.mockResolvedValue(true)
 			eventsService.getCompleteClubEventById.mockResolvedValue(createClubEvent())
 			eventsService.getEventById.mockResolvedValue(createClubEvent())
 			registrationRepo.findPlayerByUserId.mockResolvedValue(createPlayerRow())
@@ -723,6 +729,71 @@ describe("PaymentsService", () => {
 			expect(registrationRepo.updateRegistrationSlots).toHaveBeenCalledWith([1, 2], {
 				status: RegistrationStatusChoices.AWAITING_PAYMENT,
 			})
+		})
+	})
+
+	describe("createPaymentIntent for a payment already started", () => {
+		const setup = (status: string, paymentCode = "pi_old") => {
+			const mocks = createService()
+			mocks.paymentsRepo.findPaymentById.mockResolvedValue(createPaymentRow({ paymentCode }))
+			mocks.paymentsRepo.findPaymentDetailsByPayment.mockResolvedValue([
+				createRegistrationFeeRow({ amount: "100.00" }),
+			])
+			mocks.paymentsRepo.updatePaymentIntent.mockResolvedValue(true)
+			mocks.eventsService.getCompleteClubEventById.mockResolvedValue(createClubEvent())
+			mocks.registrationRepo.findSlotsWithStatusByRegistration.mockResolvedValue([])
+			mocks.stripeService.retrievePaymentIntent.mockResolvedValue({ id: paymentCode, status })
+			mocks.stripeService.updatePaymentIntentAmount.mockResolvedValue({ id: paymentCode })
+			mocks.stripeService.createPaymentIntent.mockResolvedValue({
+				id: "pi_new",
+				client_secret: "pi_new_secret",
+			})
+			return mocks
+		}
+
+		it.each(["requires_payment_method", "requires_confirmation", "requires_action"])(
+			"keeps the intent when Stripe says %s",
+			async (status) => {
+				const { service, stripeService, paymentsRepo } = setup(status)
+
+				await expect(service.createPaymentIntent(1, 100, 1)).resolves.toEqual({ id: "pi_old" })
+
+				expect(stripeService.updatePaymentIntentAmount).toHaveBeenCalledWith("pi_old", 10320)
+				expect(stripeService.createPaymentIntent).not.toHaveBeenCalled()
+				expect(paymentsRepo.updatePaymentIntent).not.toHaveBeenCalled()
+			},
+		)
+
+		it.each(["succeeded", "processing"])("refuses when Stripe says %s", async (status) => {
+			const { service, stripeService, paymentsRepo } = setup(status)
+
+			await expect(service.createPaymentIntent(1, 100, 1)).rejects.toThrow(BadRequestException)
+
+			expect(stripeService.updatePaymentIntentAmount).not.toHaveBeenCalled()
+			expect(stripeService.createPaymentIntent).not.toHaveBeenCalled()
+			expect(paymentsRepo.updatePayment).not.toHaveBeenCalled()
+		})
+
+		it("creates a new intent when the old one was canceled", async () => {
+			const { service, paymentsRepo } = setup("canceled")
+
+			await service.createPaymentIntent(1, 100, 1)
+
+			expect(paymentsRepo.updatePaymentIntent).toHaveBeenCalledWith(
+				1,
+				"pi_old",
+				"pi_new",
+				"pi_new_secret",
+			)
+		})
+
+		it("cancels its new intent when another window started paying first", async () => {
+			const { service, stripeService, paymentsRepo } = setup("", "Requested")
+			paymentsRepo.updatePaymentIntent.mockResolvedValue(false)
+
+			await expect(service.createPaymentIntent(1, 100, 1)).rejects.toThrow(ConflictException)
+
+			expect(stripeService.cancelPaymentIntent).toHaveBeenCalledWith("pi_new")
 		})
 	})
 

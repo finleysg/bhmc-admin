@@ -80,15 +80,21 @@ export class PaymentsRepository {
 		await this.drizzle.db.update(payment).set(data).where(eq(payment.id, paymentId))
 	}
 
+	/**
+	 * Saves a new intent on its payment. False, saving nothing, when the payment's code is no longer
+	 * the one it replaces (another window started paying, say).
+	 */
 	async updatePaymentIntent(
 		paymentId: number,
+		replacedCode: string,
 		paymentCode: string,
 		paymentKey: string,
-	): Promise<void> {
-		await this.drizzle.db
+	): Promise<boolean> {
+		const [result] = await this.drizzle.db
 			.update(payment)
 			.set({ paymentCode, paymentKey })
-			.where(eq(payment.id, paymentId))
+			.where(and(eq(payment.id, paymentId), eq(payment.paymentCode, replacedCode)))
+		return result.affectedRows === 1
 	}
 
 	// TODO: turn this into a soft delete
