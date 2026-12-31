@@ -31,7 +31,7 @@ export function reportTools(reports: ReportsService): McpTool[] {
 			name: "get_season_payments",
 			title: "Season payments",
 			description:
-				"A season's confirmed payments added up, for the season and for each event (season sign-up is an event too): how many online (Stripe) payments, the amount paid, the transaction fees charged to payers, refunds sent, and how many payments were made another way, such as cash. amounts counts the online payments of each amount, enough to work out payment sizes or what any card fee formula would cost, exactly, without reading each payment. From 2026 on, amounts leave out the transaction fee; before 2026 they include it. Start here for questions about payments across events, then use get_event_payments or get_event_finances for one event's detail.",
+				"A season's confirmed payments added up, for the season and for each event (season sign-up is an event too): how many online (Stripe) payments, the amount paid, the transaction fees charged to payers, refunds sent, and how many payments were made another way, such as cash. amounts maps each amount, in dollars, to how many online payments were made of it: enough to work out payment sizes or what any card fee formula would cost, exactly, without reading each payment. From 2026 on, amounts leave out the transaction fee; before 2026 they include it. Start here for questions about payments across events, then use get_event_payments or get_event_finances for one event's detail.",
 			roles: ["event-admin"],
 			annotations: READ,
 			inputSchema: z.object({ season: z.number().int().min(2000).max(2100) }),

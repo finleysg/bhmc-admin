@@ -12,8 +12,8 @@ interface PaymentTotals {
 	amountRefunded: number
 	/** Payments made another way (cash at check-in, a check, ...). */
 	otherPayments: number
-	/** How many online payments were made of each amount, smallest first. */
-	amounts: { amount: number; payments: number }[]
+	/** How many online payments were made of each amount, by dollars ("15.00"), smallest first. */
+	amounts: Record<string, number>
 }
 
 interface SeasonEvent {
@@ -56,9 +56,11 @@ function addUp(payments: SeasonPayment[], refunds: SeasonRefund[]): PaymentTotal
 		refunds: sent.length,
 		amountRefunded: sent.reduce((sum, r) => sum + toCents(r.amount), 0) / 100,
 		otherPayments: payments.length - online.length,
-		amounts: [...byCents]
-			.sort(([a], [b]) => a - b)
-			.map(([cents, count]) => ({ amount: cents / 100, payments: count })),
+		amounts: Object.fromEntries(
+			[...byCents]
+				.sort(([a], [b]) => a - b)
+				.map(([cents, count]) => [(cents / 100).toFixed(2), count]),
+		),
 	}
 }
 

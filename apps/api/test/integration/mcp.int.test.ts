@@ -313,14 +313,14 @@ describe("MCP over OAuth", () => {
 			refunds: 1,
 			amountRefunded: 15.74,
 			otherPayments: 1,
-			amounts: [{ amount: 15, payments: 2 }],
+			amounts: { "15.00": 2 },
 		}
 		expect(await read("get_season_payments", { season: 2027 })).toMatchObject({
 			season: 2027,
 			totals,
 			events: [
 				{ eventId: ev.id, startDate: "2027-05-05", ...totals },
-				{ eventId: empty.id, onlinePayments: 0, amounts: [] },
+				{ eventId: empty.id, onlinePayments: 0, amounts: {} },
 			],
 		})
 
