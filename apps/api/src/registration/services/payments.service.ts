@@ -264,7 +264,8 @@ export class PaymentsService {
 
 		if (canRetry) {
 			const intent = await this.stripe.updatePaymentIntentAmount(payment.paymentCode, amountCents)
-			await this.paymentProcessing(registrationId, eventId, { paymentId })
+			// The first try ended a member's own time limit already; a payment request still has its own.
+			await this.paymentProcessing(registrationId, eventId, { paymentId, keepExpiry: true })
 			return intent
 		}
 

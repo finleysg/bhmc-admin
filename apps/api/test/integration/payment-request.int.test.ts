@@ -89,6 +89,23 @@ describe("paying an emailed payment request", () => {
 		expect(retry.body).toEqual({ id: "pi_1", client_secret: "pi_1_secret" })
 		expect(t.stripe.createPaymentIntent).toHaveBeenCalledTimes(1)
 		expect(await savedCode()).toBe("pi_1")
+		const [reg] = await testDb()
+			.select()
+			.from(registration)
+			.where(eq(registration.id, registrationId))
+		expect(reg.expires).toContain("2099-01-01")
+	})
+
+	it("doesn't retry for a spot that was released", async () => {
+		await pay().expect(201)
+		t.stripe.retrievePaymentIntent.mockResolvedValue({ status: "requires_payment_method" })
+		await testDb()
+			.update(registrationSlot)
+			.set({ status: "A", registrationId: null, playerId: null })
+			.where(eq(registrationSlot.registrationId, registrationId))
+
+		await pay().expect(409)
+		expect(t.stripe.updatePaymentIntentAmount).not.toHaveBeenCalled()
 	})
 
 	it("starts a new Stripe payment when the earlier one was left at the bank's check", async () => {
