@@ -64,6 +64,9 @@ function setup(event: ClubEvent) {
 		{} as never,
 		{} as never,
 		{} as never,
+		{} as never,
+		{} as never,
+		{} as never,
 	)
 	return service
 }

@@ -288,7 +288,7 @@ export class PaymentsService {
 			email,
 		)
 
-		// Store payment intent ID
+		// Store payment intent ID, unless the payment changed while Stripe created the intent
 		const saved = await this.paymentRepository.updatePaymentIntent(
 			paymentId,
 			payment.paymentCode,
@@ -296,8 +296,15 @@ export class PaymentsService {
 			result.client_secret!, // This was validated in the `createPaymentIntent` call
 		)
 		if (!saved) {
-			await this.stripe.cancelPaymentIntent(result.id)
-			throw new ConflictException("This payment was just started in another window. Try again.")
+			try {
+				await this.stripe.cancelPaymentIntent(result.id)
+			} catch (error) {
+				// Nobody has its client secret, so it can't be paid.
+				this.logger.error(`Could not cancel unused payment intent ${result.id}`, error)
+			}
+			throw new ConflictException(
+				"This payment just changed. Reload the page and try again, or contact the club.",
+			)
 		}
 
 		// Transition slots to AWAITING_PAYMENT
