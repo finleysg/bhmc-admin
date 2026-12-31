@@ -641,6 +641,7 @@ export class MailService {
 			eventDate: string
 			registrationDate: string
 			registrationId: number
+			players: string[]
 			paymentCode: string | null
 		},
 	): Promise<void> {

@@ -9,6 +9,7 @@ process.chdir(__dirname)
 process.env.DATABASE_URL = workerUrl(process.env.JEST_WORKER_ID!)
 process.env.NODE_ENV = "test"
 process.env.MAIL_FROM = "test@example.com"
+process.env.ADMIN_NOTIFICATION_EMAIL = "admin@example.com"
 process.env.MAIL_HOST = "localhost"
 process.env.MAIL_PORT = "1025"
 process.env.MAILGUN_API_KEY = "fake_api_key"
