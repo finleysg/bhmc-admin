@@ -36,6 +36,8 @@ export interface FeeChoice {
 	id: number
 	name: string
 	isRequired: boolean
+	/** How many players, in order, one payment of it covers: more than 1 for a team fee. */
+	teamSize: number
 	amounts: Record<number, number>
 }
 
@@ -86,11 +88,16 @@ export function AddPlayersForm({
 		addPlayers.bind(null, eventId, canChoose),
 	)
 	const errors = (state.fieldErrors ?? {}) as Partial<Record<AddPlayersField, string>>
+	/** Who pays the fee for the player at an index: the first on their team who has it. */
+	const payerOf = (index: number, f: FeeChoice) => {
+		const first = index - (index % f.teamSize)
+		return players.slice(first, first + f.teamSize).find((p) => chosen.includes(`${p.id}-${f.id}`))
+	}
 	const total = players.reduce(
-		(sum, p) =>
+		(sum, p, i) =>
 			sum +
 			fees
-				.filter((f) => chosen.includes(`${p.id}-${f.id}`))
+				.filter((f) => payerOf(i, f)?.id === p.id)
 				.reduce((s, f) => s + (f.amounts[p.id] ?? 0), 0),
 		0,
 	)
@@ -133,32 +140,36 @@ export function AddPlayersForm({
 						<Field>
 							<FieldLabel>Fees</FieldLabel>
 							<ul className="divide-y">
-								{players.map((p) => (
+								{players.map((p, i) => (
 									<li key={p.id} className="space-y-1 py-2 first:pt-0">
 										<div className="font-medium">{p.name}</div>
 										{fees.map((f) => {
 											const key = `${p.id}-${f.id}`
+											const payer = payerOf(i, f)
+											const covered = payer !== undefined && payer.id !== p.id
 											return (
 												<Field key={f.id} orientation="horizontal">
 													<Checkbox
 														id={`fee-${key}`}
 														name={`fee-${p.id}`}
 														value={String(f.id)}
-														checked={chosen.includes(key)}
+														checked={!covered && chosen.includes(key)}
 														onCheckedChange={(c) =>
 															setChosen(
 																c === true ? [...chosen, key] : chosen.filter((x) => x !== key),
 															)
 														}
-														disabled={f.isRequired || isPending}
+														disabled={f.isRequired || covered || isPending}
 													/>
 													{/* A disabled checkbox isn't submitted; required fees are always paid. */}
-													{f.isRequired && (
+													{f.isRequired && !covered && (
 														<input type="hidden" name={`fee-${p.id}`} value={f.id} />
 													)}
 													<FieldLabel htmlFor={`fee-${key}`} className="font-normal">
 														{f.name} {money(f.amounts[p.id] ?? 0)}
-														{f.isRequired && " (required)"}
+														{covered
+															? ` (paid for the team by ${payer.name})`
+															: f.isRequired && " (required)"}
 													</FieldLabel>
 												</Field>
 											)

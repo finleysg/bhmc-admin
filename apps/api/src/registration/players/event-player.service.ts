@@ -7,7 +7,13 @@ import {
 	Injectable,
 	NotFoundException,
 } from "@nestjs/common"
-import { calculateAmountDue, getAmount, getStart, type SlotStart } from "@repo/domain/functions"
+import {
+	calculateAmountDue,
+	getAmount,
+	getStart,
+	isTeamFee,
+	type SlotStart,
+} from "@repo/domain/functions"
 import {
 	EventTypeChoices,
 	NotificationTypeChoices,
@@ -967,14 +973,29 @@ export class EventPlayerService {
 			)
 		}
 
-		// Each player's fees and amounts; required fees are always paid.
+		const session = event.sessions?.find((s) => s.id === input.sessionId)
+		if (input.sessionId && !event.canChoose && !session) {
+			throw new BadRequestException(`Session ${input.sessionId} is not a session of this event`)
+		}
+
+		// Each player's fees and amounts; required fees are always paid. One player pays a team fee:
+		// the first on the team (players in the order given) who has it.
 		const date = new Date(event.startDate)
 		const required = event.eventFees.filter((f) => f.isRequired).map((f) => f.id)
+		const teamFees = new Set<string>()
 		const charges = input.players.map(({ playerId, feeIds }, i) =>
-			[...new Set([...required, ...feeIds])].map((feeId) => {
+			[...new Set([...required, ...feeIds])].flatMap((feeId) => {
 				const fee = event.eventFees.find((f) => f.id === feeId)
 				if (!fee) throw new BadRequestException(`Fee ${feeId} is not a fee of this event`)
-				return { playerId, eventFeeId: fee.id, amount: getAmount(fee, toPlayer(players[i]), date) }
+				if (isTeamFee(event, fee.feeType?.name ?? "")) {
+					const key = `${Math.floor(i / event.teamSize)}-${feeId}`
+					if (teamFees.has(key)) return []
+					teamFees.add(key)
+				}
+				const amount =
+					session?.feeOverrides.find((o) => o.eventFeeId === feeId)?.amount ??
+					getAmount(fee, toPlayer(players[i]), date)
+				return [{ playerId, eventFeeId: fee.id, amount }]
 			}),
 		)
 		const amountDue = calculateAmountDue(charges.flat().map((c) => c.amount))

@@ -375,6 +375,18 @@ describe("check-in", () => {
 		])
 	})
 
+	it("leaves the rest owed when a player pays only some of what they settle later", async () => {
+		const open = await openPayment("Pay later", [annSlot])
+		await record(annSlot, [entryFeeId], 15).expect(204)
+		expect(await states(ann)).toEqual(["paid", "owed"])
+		const [left] = await testDb().select().from(payment).where(eq(payment.id, open))
+		expect(left).toMatchObject({ paymentCode: "Pay later", paymentAmount: "10.00", confirmed: 0 })
+
+		await record(annSlot, [skinsId], 10).expect(204)
+		expect(await states(ann)).toEqual(["paid", "paid"])
+		expect(await testDb().select().from(payment).where(eq(payment.id, open))).toHaveLength(0)
+	})
+
 	describe("greens and cart fees", () => {
 		let greensId: number
 
@@ -452,6 +464,13 @@ describe("check-in", () => {
 			// The entry fee is each player's own.
 			expect((await playerOf(bob)).fees[0].state).toBe("owed")
 			await record(bobSlot, [entryFeeId], 15).expect(204)
+		})
+
+		it("are waived for the team when waived for one player", async () => {
+			const open = await openPayment("Waived", [annSlot])
+			await testDb().update(payment).set({ confirmed: 1 }).where(eq(payment.id, open))
+			expect(await skinsOf(bob)).toMatchObject({ state: "waived" })
+			await record(bobSlot, [skinsId], 10).expect(409)
 		})
 
 		it("record once when both teammates pay at the same time", async () => {
