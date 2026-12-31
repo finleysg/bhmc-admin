@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from "@nestjs/common"
-import type { ClubEvent, Player } from "@repo/domain/types"
+import type { AddPlayersPayment, ClubEvent, Player } from "@repo/domain/types"
 
 import { MailService } from "../../mail/mail.service"
 import { toCompleteRegistration } from "../mappers"
@@ -30,12 +30,13 @@ export class EventPlayerNotifier {
 		this.broadcast.notifyChange(eventId)
 	}
 
-	/** Emails the group's registering user: a payment request, or (payment waived) a confirmation. */
+	/** Emails the added players; when payment is requested, the registering user gets its link. */
 	async added(
 		eventId: number,
 		registrationId: number,
 		paymentId: number,
-		collectPayment: boolean,
+		payment: AddPlayersPayment,
+		returningPlayerIds: number[],
 	): Promise<void> {
 		this.changed(eventId)
 		await this.send("registration", () =>
@@ -43,7 +44,8 @@ export class EventPlayerNotifier {
 				eventId,
 				registrationId,
 				paymentId,
-				collectPayment,
+				payment,
+				returningPlayerIds,
 			),
 		)
 	}

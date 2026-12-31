@@ -342,6 +342,39 @@ describe("check-in", () => {
 		})
 	})
 
+	it("takes cash for players an admin added to pay later, whoever pays first", async () => {
+		const admin = await createUser({ roles: ["event-admin"] })
+		const [cal, dee] = [await createUser(), await createUser()]
+		await testDb().update(event).set({ canChoose: 0 }).where(eq(event.id, eventId))
+		await t
+			.http(admin)
+			.post(`/events/${eventId}/players`)
+			.send({
+				players: [cal, dee].map((u) => ({ playerId: u.playerId, feeIds: [skinsId] })),
+				payment: "later",
+			})
+			.expect(201)
+		expect(await states(cal)).toEqual(["owed", "owed"])
+
+		await record((await playerOf(cal)).slotId!, [entryFeeId, skinsId], 25).expect(204)
+		expect(await states(cal)).toEqual(["paid", "paid"])
+		expect(await states(dee)).toEqual(["owed", "owed"])
+		expect(await testDb().select().from(payment)).toEqual([
+			expect.objectContaining({
+				paymentCode: "Pay later",
+				paymentAmount: "25.00",
+				transactionFee: "0.00",
+			}),
+			expect.objectContaining({ paymentCode: "Cash", paymentAmount: "25.00" }),
+		])
+
+		await record((await playerOf(dee)).slotId!, [entryFeeId, skinsId], 25).expect(204)
+		expect((await testDb().select().from(payment)).map((p) => p.paymentCode)).toEqual([
+			"Cash",
+			"Cash",
+		])
+	})
+
 	describe("greens and cart fees", () => {
 		let greensId: number
 

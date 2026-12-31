@@ -682,7 +682,7 @@ describe("McpTools", () => {
 		it("previews an add, then adds signed up by the operator", async () => {
 			eventPlayers.planAdd.mockResolvedValue({ registeredTo: "Ann Lee" })
 			eventPlayers.add.mockResolvedValue({ registrationId: 60, paymentId: 9 })
-			const args = { eventId: 721, players: [{ playerId: 11 }], collectPayment: false }
+			const args = { eventId: 721, players: [{ playerId: 11 }], payment: "waived" }
 
 			expect(text(await run("add_event_players", args))).toEqual({
 				dryRun: true,
@@ -695,7 +695,7 @@ describe("McpTools", () => {
 				721,
 				{
 					players: [{ playerId: 11, feeIds: [] }],
-					collectPayment: false,
+					payment: "waived",
 					expiresHours: 24,
 					notes: null,
 				},

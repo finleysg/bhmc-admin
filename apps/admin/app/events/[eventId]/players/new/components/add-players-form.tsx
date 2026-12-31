@@ -2,6 +2,8 @@
 
 import { useState } from "react"
 
+import { DirectPaymentMethods, type AddPlayersPayment } from "@repo/domain/types"
+
 import { useFormAction } from "@/components/forms/use-form-action"
 import { Alert, AlertDescription } from "@/components/shadcn/alert"
 import { Button } from "@/components/shadcn/button"
@@ -9,6 +11,7 @@ import { Card, CardContent } from "@/components/shadcn/card"
 import { Checkbox } from "@/components/shadcn/checkbox"
 import { Field, FieldError, FieldLabel } from "@/components/shadcn/field"
 import { Input } from "@/components/shadcn/input"
+import { RadioGroup, RadioGroupItem } from "@/components/shadcn/radio-group"
 import {
 	Select,
 	SelectContent,
@@ -36,6 +39,29 @@ export interface FeeChoice {
 	amounts: Record<number, number>
 }
 
+const PAYMENTS: { value: AddPlayersPayment; label: string; detail: string }[] = [
+	{
+		value: "request",
+		label: "Not paid, email a payment request",
+		detail: "The spots are held until it is paid online.",
+	},
+	{
+		value: "paid",
+		label: "Already paid",
+		detail: "Paid outside the website. The spots are reserved.",
+	},
+	{
+		value: "later",
+		label: "Not paid, settle later",
+		detail: "The spots are reserved, and check-in shows the fees as not paid.",
+	},
+	{
+		value: "waived",
+		label: "Not paid, covered by the club",
+		detail: "The fees are waived and the spots are reserved.",
+	},
+]
+
 /** The start (where players choose one), each player's fees, payment, and notes. */
 export function AddPlayersForm({
 	eventId,
@@ -55,7 +81,7 @@ export function AddPlayersForm({
 	const [chosen, setChosen] = useState<string[]>(() =>
 		players.flatMap((p) => fees.filter((f) => f.isRequired).map((f) => `${p.id}-${f.id}`)),
 	)
-	const [collect, setCollect] = useState(true)
+	const [payment, setPayment] = useState<AddPlayersPayment>("request")
 	const { state, error, isPending, onSubmit } = useFormAction(
 		addPlayers.bind(null, eventId, canChoose),
 	)
@@ -141,24 +167,54 @@ export function AddPlayersForm({
 								))}
 							</ul>
 							<p className="text-sm text-muted-foreground">
-								Fees total {money(total)}, before the online transaction fee.
+								Fees total {money(total)}
+								{payment === "request" && ", before the online transaction fee"}.
 							</p>
 						</Field>
 					)}
 
-					<Field orientation="horizontal">
-						<Checkbox
-							id="add-collect"
-							name="collectPayment"
-							checked={collect}
-							onCheckedChange={(c) => setCollect(c === true)}
+					<Field data-invalid={!!errors.payment}>
+						<FieldLabel id="add-payment">Payment</FieldLabel>
+						<RadioGroup
+							name="payment"
+							aria-labelledby="add-payment"
+							value={payment}
+							onValueChange={(v) => setPayment(v as AddPlayersPayment)}
 							disabled={isPending}
-						/>
-						<FieldLabel htmlFor="add-collect" className="font-normal">
-							Email a payment request (otherwise payment is waived and the spots are reserved)
-						</FieldLabel>
+						>
+							{PAYMENTS.map((p) => (
+								<Field key={p.value} orientation="horizontal">
+									<RadioGroupItem id={`add-payment-${p.value}`} value={p.value} />
+									<FieldLabel htmlFor={`add-payment-${p.value}`} className="font-normal">
+										<span>
+											{p.label}
+											<span className="block text-muted-foreground">{p.detail}</span>
+										</span>
+									</FieldLabel>
+								</Field>
+							))}
+						</RadioGroup>
+						<FieldError>{errors.payment}</FieldError>
 					</Field>
-					{collect && (
+					{payment === "paid" && (
+						<Field data-invalid={!!errors.paidBy}>
+							<FieldLabel htmlFor="add-paid-by">How it was paid</FieldLabel>
+							<Select name="paidBy" disabled={isPending}>
+								<SelectTrigger id="add-paid-by" className="w-48" aria-invalid={!!errors.paidBy}>
+									<SelectValue placeholder="Choose" />
+								</SelectTrigger>
+								<SelectContent>
+									{DirectPaymentMethods.map((m) => (
+										<SelectItem key={m} value={m}>
+											{m}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+							<FieldError>{errors.paidBy}</FieldError>
+						</Field>
+					)}
+					{payment === "request" && (
 						<Field data-invalid={!!errors.expiresHours}>
 							<FieldLabel htmlFor="add-expires">Hold the spots for (hours)</FieldLabel>
 							<Input

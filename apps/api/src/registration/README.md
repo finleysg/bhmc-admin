@@ -31,17 +31,17 @@ A member managing the group they are in (`players/member-group.controller.ts`). 
 
 `players/event-players.controller.ts`, backed by `EventPlayerService`. Each change validates and writes against locked rows in one transaction, with its audit entry and change log entry; Stripe refunds run before it and emails and broadcasts after. Each change also has a `…/preview` (`POST`) with the same checks, changing nothing, for the CLI. The MCP tools call the same service.
 
-| Method | Path                                              | Description                                                       |
-| ------ | ------------------------------------------------- | ----------------------------------------------------------------- |
-| GET    | `/events/:eventId/players`                        | The event's players (paged, `q`)                                  |
-| POST   | `/events/:eventId/players`                        | Add players as a new group (payment requested or waived)          |
-| GET    | `/events/:eventId/groups/:registrationId`         | A group: slots, players, fees (refundable or not), notes          |
-| GET    | `/events/:eventId/open-spots`                     | Starts on a course with room (`courseId`, `players`)              |
-| POST   | `/events/:eventId/groups/:registrationId/drop`    | Drop players, refunding the given Stripe fees first               |
-| POST   | `/events/:eventId/groups/:registrationId/move`    | Move players to a start with room (a new group on another course) |
-| POST   | `/events/:eventId/groups/:registrationId/replace` | Put another player in a slot                                      |
-| PUT    | `/events/:eventId/groups/:registrationId/notes`   | Set the group's notes                                             |
-| POST   | `/events/:eventId/swap`                           | Swap the players of two slots in different groups                 |
+| Method | Path                                              | Description                                                         |
+| ------ | ------------------------------------------------- | ------------------------------------------------------------------- |
+| GET    | `/events/:eventId/players`                        | The event's players (paged, `q`)                                    |
+| POST   | `/events/:eventId/players`                        | Add players as a new group (payment requested, paid, later, waived) |
+| GET    | `/events/:eventId/groups/:registrationId`         | A group: slots, players, fees (refundable or not), notes            |
+| GET    | `/events/:eventId/open-spots`                     | Starts on a course with room (`courseId`, `players`)                |
+| POST   | `/events/:eventId/groups/:registrationId/drop`    | Drop players, refunding the given Stripe fees first                 |
+| POST   | `/events/:eventId/groups/:registrationId/move`    | Move players to a start with room (a new group on another course)   |
+| POST   | `/events/:eventId/groups/:registrationId/replace` | Put another player in a slot                                        |
+| PUT    | `/events/:eventId/groups/:registrationId/notes`   | Set the group's notes                                               |
+| POST   | `/events/:eventId/swap`                           | Swap the players of two slots in different groups                   |
 
 Audit operations: `registration.players.add`, `.players.drop`, `.players.move`, `.player.replace`, `.players.swap`, and `registration.notes.update`.
 

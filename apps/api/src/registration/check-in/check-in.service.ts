@@ -42,6 +42,7 @@ import { feeAmountFor } from "../fee-amount"
 import { InspectorRepository } from "../inspector/inspector.repository"
 import { isPaymentIntentId } from "../inspector/stripe-check"
 import { EventPlayerRepository } from "../players/event-player.repository"
+import { PAY_LATER } from "../players/event-player.service"
 import { RegistrationBroadcastService } from "../services/registration-broadcast.service"
 
 import { CheckInRepository } from "./check-in.repository"
@@ -51,6 +52,8 @@ import { teamsOf } from "./teams"
 export const CHECK_IN_KEY = "check-in"
 const CASH = "Cash"
 const REQUESTED = "Requested"
+/** Unpaid payments the club asked for, rather than ones a player started. */
+const ASKED = [REQUESTED, PAY_LATER]
 const HELD: string[] = [
 	RegistrationStatusChoices.PENDING,
 	RegistrationStatusChoices.AWAITING_PAYMENT,
@@ -109,7 +112,7 @@ export function feeState(
 	}
 	const open = rows.filter((r) => !r.payment.confirmed)
 	if (isRequired || (open.length > 0 && held)) return "owed"
-	if (open.some((r) => r.payment.paymentCode === REQUESTED)) return "owed"
+	if (open.some((r) => ASKED.includes(r.payment.paymentCode))) return "owed"
 	return open.length > 0 ? "started" : "none"
 }
 
@@ -465,7 +468,7 @@ export class CheckInService {
 				)
 				await this.repository.updatePayment(tx, p.id, {
 					paymentAmount: due.subtotal.toFixed(2),
-					transactionFee: due.transactionFee.toFixed(2),
+					transactionFee: p.paymentCode === PAY_LATER ? "0.00" : due.transactionFee.toFixed(2),
 					...(isPaymentIntentId(p.paymentCode)
 						? { paymentCode: leftHeld ? REQUESTED : "pending", paymentKey: null }
 						: {}),

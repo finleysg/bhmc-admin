@@ -1,4 +1,5 @@
 import { ConfigService } from "@nestjs/config"
+import { render } from "@react-email/render"
 import {
 	ClubEvent,
 	CompletePayment,
@@ -11,7 +12,7 @@ import {
 	RegistrationStatusChoices,
 } from "@repo/domain/types"
 
-import { MailService } from "../mail.service"
+import { MailService, type SendEmailOptions } from "../mail.service"
 
 // =============================================================================
 // Test Fixtures
@@ -134,7 +135,7 @@ describe("MailService", () => {
 				startDate: "2025-01-15",
 			})
 
-			it("sends WelcomeHonoraryEmail when collectPayment is false", async () => {
+			it("sends WelcomeHonoraryEmail when payment is waived", async () => {
 				const registration = createRegistration()
 
 				await service.sendAdminRegistrationNotification(
@@ -142,7 +143,8 @@ describe("MailService", () => {
 					registration,
 					1,
 					"john@example.com",
-					false,
+					"waived",
+					[],
 				)
 
 				expect(sendEmailSpy).toHaveBeenCalledTimes(1)
@@ -154,12 +156,11 @@ describe("MailService", () => {
 				)
 			})
 
-			it("sends WelcomeBackEmail with paymentUrl for returning member when collectPayment is true", async () => {
-				const currentYear = new Date().getFullYear()
+			it("sends WelcomeBackEmail with paymentUrl for returning member when payment is requested", async () => {
 				const registration = createRegistration({
 					slots: [
 						createSlot({
-							player: createPlayer({ lastSeason: currentYear - 1 }),
+							player: createPlayer({ id: 7 }),
 						}),
 					],
 				})
@@ -169,7 +170,8 @@ describe("MailService", () => {
 					registration,
 					1,
 					"john@example.com",
-					true,
+					"request",
+					[7],
 				)
 
 				expect(sendEmailSpy).toHaveBeenCalledTimes(1)
@@ -181,7 +183,7 @@ describe("MailService", () => {
 				)
 			})
 
-			it("sends WelcomeEmail with paymentUrl for new member when collectPayment is true", async () => {
+			it("sends WelcomeEmail with paymentUrl for new member when payment is requested", async () => {
 				const registration = createRegistration({
 					slots: [
 						createSlot({
@@ -195,7 +197,8 @@ describe("MailService", () => {
 					registration,
 					1,
 					"john@example.com",
-					true,
+					"request",
+					[],
 				)
 
 				expect(sendEmailSpy).toHaveBeenCalledTimes(1)
@@ -226,7 +229,8 @@ describe("MailService", () => {
 					registration,
 					1,
 					"player1@example.com",
-					true,
+					"request",
+					[],
 				)
 
 				expect(sendEmailSpy).toHaveBeenCalledTimes(2)
@@ -246,7 +250,8 @@ describe("MailService", () => {
 					registration,
 					1,
 					"john@example.com",
-					true,
+					"request",
+					[],
 				)
 
 				expect(sendEmailSpy).toHaveBeenCalledTimes(1)
@@ -258,7 +263,31 @@ describe("MailService", () => {
 				)
 			})
 
-			it("includes paymentUrl only for payment user when collectPayment is true", async () => {
+			it.each([
+				["paid", "These fees have been paid."],
+				["later", "These fees haven't been paid yet."],
+				["waived", "The club is covering these fees."],
+			] as const)(
+				"says where payment stands when it is %s, with no link",
+				async (payment, note) => {
+					await service.sendAdminRegistrationNotification(
+						weeknightEvent,
+						createRegistration(),
+						1,
+						"john@example.com",
+						payment,
+						[],
+					)
+
+					const { template } = sendEmailSpy.mock.calls[0][0] as SendEmailOptions
+					const text = (await render(template, { plainText: true })).replace(/\s+/g, " ")
+					expect(text).toContain(note)
+					expect(text).not.toContain("Complete Payment")
+					expect(text).not.toContain("Transaction Fees")
+				},
+			)
+
+			it("includes paymentUrl only for payment user when payment is requested", async () => {
 				const registration = createRegistration({
 					slots: [
 						createSlot({
@@ -277,7 +306,8 @@ describe("MailService", () => {
 					registration,
 					1,
 					"player1@example.com",
-					true,
+					"request",
+					[],
 				)
 
 				expect(sendEmailSpy).toHaveBeenCalledTimes(2)

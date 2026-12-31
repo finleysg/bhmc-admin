@@ -10,6 +10,7 @@ import {
 } from "@repo/domain/functions"
 import { wrapError } from "../common/errors"
 import {
+	type AddPlayersPayment,
 	ClubEvent,
 	CompletePayment,
 	AuthUser,
@@ -40,6 +41,13 @@ import {
 } from "./templates"
 import { WelcomeBackEmail } from "./templates/welcome-back-email"
 import { WelcomeHonoraryEmail } from "./templates/welcome-honorary-email"
+
+/** What players an admin adds are told when no online payment is requested. */
+const PAYMENT_NOTES: Record<Exclude<AddPlayersPayment, "request">, string> = {
+	paid: "These fees have been paid. You don't owe anything for them.",
+	later: "These fees haven't been paid yet. Please be ready to pay them at the event.",
+	waived: "The club is covering these fees. You don't owe anything for them.",
+}
 
 export interface SendEmailOptions {
 	to: string | string[]
@@ -347,27 +355,33 @@ export class MailService {
 		registration: CompleteRegistration,
 		paymentId: number,
 		paymentUserEmail: string,
-		collectPayment: boolean,
+		payment: AddPlayersPayment,
+		returningPlayerIds: number[],
 	): Promise<void> {
 		const websiteUrl = this.configService.getOrThrow<string>("WEBSITE_URL")
 		const paymentUrl = `${websiteUrl}/registration/${registration.id}/payment/${paymentId}`
 		const accountUrl = `${websiteUrl}/my-account`
 
 		this.logger.log(
-			`Preparing email notification with paymentUrl: ${paymentUrl}, collecting payment = ${collectPayment}.`,
+			`Preparing email notification with paymentUrl: ${paymentUrl}, payment = ${payment}.`,
 		)
+
+		const requested = payment === "request"
 
 		// SEASON_REGISTRATION: send welcome emails
 		if (event.eventType === EventTypeChoices.SEASON_REGISTRATION) {
 			const year = new Date(event.startDate).getFullYear().toString()
-			const currentYear = new Date().getFullYear()
+			const dues = {
+				paymentUrl: requested ? paymentUrl : undefined,
+				duesOwed: payment === "later",
+			}
 
 			for (const slot of registration.slots) {
 				const player = slot.player
-				const isReturning = player.lastSeason === currentYear - 1
+				const isReturning = returningPlayerIds.includes(player.id)
 
 				try {
-					if (!collectPayment) {
+					if (payment === "waived") {
 						// Honorary/board member - no payment required
 						this.logger.log(`Sending honorary welcome email to ${player.email}.`)
 						await this.sendEmail({
@@ -381,7 +395,7 @@ export class MailService {
 							}),
 						})
 					} else if (isReturning) {
-						// Returning member with payment
+						// Returning member
 						this.logger.log(`Sending returning member welcome email to ${player.email}.`)
 						await this.sendEmail({
 							to: player.email,
@@ -390,11 +404,11 @@ export class MailService {
 								firstName: player.firstName,
 								year,
 								accountUrl,
-								paymentUrl,
+								...dues,
 							}),
 						})
 					} else {
-						// New member with payment
+						// New member
 						this.logger.log(`Sending new member welcome email to ${player.email}.`)
 						await this.sendEmail({
 							to: player.email,
@@ -403,7 +417,7 @@ export class MailService {
 								firstName: player.firstName,
 								year,
 								accountUrl,
-								paymentUrl,
+								...dues,
 							}),
 						})
 					}
@@ -444,7 +458,8 @@ export class MailService {
 			0,
 		)
 		const totalFees = requiredFees + optionalFees
-		const transactionFee = totalFees * 0.03
+		// Only an online payment has a transaction fee.
+		const transactionFee = requested ? totalFees * 0.03 : 0
 
 		const emailProps = {
 			eventName: event.name,
@@ -458,8 +473,9 @@ export class MailService {
 			eventHoleOrStart,
 			requiredFees: formatCurrency(requiredFees),
 			optionalFees: formatCurrency(optionalFees),
-			transactionFees: formatCurrency(transactionFee),
+			transactionFees: requested ? formatCurrency(transactionFee) : undefined,
 			totalFees: formatCurrency(totalFees + transactionFee),
+			paymentNote: requested ? undefined : PAYMENT_NOTES[payment],
 			players,
 		}
 
@@ -477,7 +493,7 @@ export class MailService {
 					template: AdminRegistrationNotificationEmail({
 						...emailProps,
 						recipientName,
-						paymentUrl: isPaymentPlayer && collectPayment ? paymentUrl : undefined,
+						paymentUrl: isPaymentPlayer && requested ? paymentUrl : undefined,
 					}),
 				})
 			} catch (error) {

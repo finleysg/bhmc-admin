@@ -45,7 +45,7 @@ describe("addPlayers", () => {
 				["fee-11", "2"],
 				["fee-12", "1"],
 				["start", "19:5"],
-				["collectPayment", "on"],
+				["payment", "request"],
 				["expiresHours", "48"],
 				["notes", "  Guests "],
 			]),
@@ -57,28 +57,59 @@ describe("addPlayers", () => {
 				{ playerId: 12, feeIds: [1] },
 			],
 			start: { holeId: 19, startingOrder: 5 },
-			collectPayment: true,
+			payment: "request",
 			expiresHours: 48,
 			notes: "Guests",
 		})
 		expect(redirect).toHaveBeenCalledWith("/events/7/players/60")
 	})
 
-	it("waives payment when the box is unticked, with no start where players don't choose", async () => {
+	it("waives payment when the club covers it, with no start where players don't choose", async () => {
 		fetchMock.mockReturnValue(respond(201, { registrationId: 60, paymentId: 9 }))
 
-		await addPlayers(7, false, idle, form([["playerId", "11"]]))
+		await addPlayers(
+			7,
+			false,
+			idle,
+			form([
+				["playerId", "11"],
+				["payment", "waived"],
+			]),
+		)
 
 		expect(body()).toEqual({
 			players: [{ playerId: 11, feeIds: [] }],
-			collectPayment: false,
+			payment: "waived",
 			expiresHours: 24,
 			notes: null,
 		})
 	})
 
+	it("sends how the fees were paid, and asks when it is missing", async () => {
+		fetchMock.mockReturnValue(respond(201, { registrationId: 60, paymentId: 9 }))
+		const paid: [string, string][] = [
+			["playerId", "11"],
+			["payment", "paid"],
+		]
+
+		const result = await addPlayers(7, false, idle, form(paid))
+		expect(result.fieldErrors).toEqual({ paidBy: "Choose how they were paid" })
+		expect(fetchMock).not.toHaveBeenCalled()
+
+		await addPlayers(7, false, idle, form([...paid, ["paidBy", "Venmo"]]))
+		expect(body()).toMatchObject({ payment: "paid", paidBy: "Venmo" })
+	})
+
 	it("asks for a start where players choose one, calling nothing", async () => {
-		const result = await addPlayers(7, true, idle, form([["playerId", "11"]]))
+		const result = await addPlayers(
+			7,
+			true,
+			idle,
+			form([
+				["playerId", "11"],
+				["payment", "waived"],
+			]),
+		)
 
 		expect(result.fieldErrors).toEqual({ start: "Choose a start" })
 		expect(fetchMock).not.toHaveBeenCalled()
@@ -89,7 +120,15 @@ describe("addPlayers", () => {
 			respond(409, { message: "Ann Lee is already registered for this event" }),
 		)
 
-		const result = await addPlayers(7, false, idle, form([["playerId", "11"]]))
+		const result = await addPlayers(
+			7,
+			false,
+			idle,
+			form([
+				["playerId", "11"],
+				["payment", "waived"],
+			]),
+		)
 
 		expect(result).toEqual({
 			status: "error",
