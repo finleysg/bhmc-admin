@@ -28,6 +28,8 @@ import {
 	CleanupService,
 	EventRosterService,
 	StalePaymentService,
+	SignUpConfirmationService,
+	FreeSignUpService,
 	InspectorController,
 	InspectorRepository,
 	InspectorService,
@@ -74,6 +76,7 @@ import { PlayersController } from "./controllers/players.controller"
 		ChangeLogService,
 		CleanupService,
 		EventRosterService,
+		FreeSignUpService,
 		InspectorRepository,
 		InspectorService,
 		PaymentsRepository,
@@ -85,6 +88,7 @@ import { PlayersController } from "./controllers/players.controller"
 		RegistrationDataService,
 		RegistrationRepository,
 		RegistrationService,
+		SignUpConfirmationService,
 		StalePaymentCron,
 		StalePaymentService,
 	],
@@ -101,6 +105,7 @@ import { PlayersController } from "./controllers/players.controller"
 		RefundService,
 		RegistrationBroadcastService,
 		RegistrationService,
+		SignUpConfirmationService,
 	],
 })
 export class RegistrationModule {}

@@ -6,14 +6,15 @@ Handles event registration, slot reservations, payments, and real-time updates.
 
 ### Registration
 
-| Method | Path                            | Description                       |
-| ------ | ------------------------------- | --------------------------------- |
-| POST   | `/registration`                 | Reserve slots for an event        |
-| GET    | `/registration/:id`             | Get registration by ID            |
-| PUT    | `/registration/:id/cancel`      | Cancel registration               |
-| PATCH  | `/registration/:id`             | Update notes                      |
-| PATCH  | `/registration/slots/:id`       | Update slot player assignment     |
-| PUT    | `/registration/:id/add-players` | Add players to registration group |
+| Method | Path                                | Description                        |
+| ------ | ----------------------------------- | ---------------------------------- |
+| POST   | `/registration`                     | Reserve slots for an event         |
+| GET    | `/registration/:id`                 | Get registration by ID             |
+| PUT    | `/registration/:id/cancel`          | Cancel registration                |
+| PATCH  | `/registration/:id`                 | Update notes                       |
+| PATCH  | `/registration/slots/:id`           | Update slot player assignment      |
+| PUT    | `/registration/:id/add-players`     | Add players to registration group  |
+| PUT    | `/registration/:id/release-players` | Release added players not paid for |
 
 ### My Group
 
@@ -54,6 +55,7 @@ Player lookups for admin pickers stay at `GET /registration/players` and `GET|PA
 | POST   | `/payments`                    | Create payment record          |
 | PUT    | `/payments/:id`                | Update payment details         |
 | POST   | `/payments/:id/payment-intent` | Create Stripe PaymentIntent    |
+| POST   | `/payments/:id/complete-free`  | Complete a $0 sign-up          |
 | POST   | `/payments/customer-session`   | Create Stripe customer session |
 | GET    | `/payments/:id/stripe-amount`  | Get amount in cents with fees  |
 

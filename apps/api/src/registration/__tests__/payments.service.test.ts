@@ -166,7 +166,7 @@ const createMockRegistrationRepository = () => ({
 	updateRegistrationSlots: jest.fn(),
 	updateRegistration: jest.fn(),
 	findRegistrationById: jest.fn(),
-	findRegistrationSlotsByRegistrationId: jest.fn(),
+	findRegistrationSlotsByRegistrationId: jest.fn().mockResolvedValue([{ id: 1, status: "P" }]),
 })
 
 const createMockEventsService = () => ({
@@ -742,6 +742,9 @@ describe("PaymentsService", () => {
 			mocks.paymentsRepo.updatePaymentIntent.mockResolvedValue(true)
 			mocks.eventsService.getCompleteClubEventById.mockResolvedValue(createClubEvent())
 			mocks.registrationRepo.findSlotsWithStatusByRegistration.mockResolvedValue([])
+			mocks.registrationRepo.findRegistrationSlotsByRegistrationId.mockResolvedValue([
+				createRegistrationSlotRow(),
+			])
 			mocks.stripeService.retrievePaymentIntent.mockResolvedValue({ id: paymentCode, status })
 			mocks.stripeService.updatePaymentIntentAmount.mockResolvedValue({ id: paymentCode })
 			mocks.stripeService.createPaymentIntent.mockResolvedValue({
