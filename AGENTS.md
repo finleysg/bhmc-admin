@@ -13,6 +13,12 @@ This project uses TypeScript with strict mode. Always handle possibly-undefined 
 - The NestJS API owns the MySQL database and its schema: change it with a Drizzle migration in `apps/api/drizzle` (see `apps/api/src/database/README.md`).
 - `docs/database-schema.drawio` is the maintained diagram of that schema. Any change that adds, removes or alters a table, column or foreign key must update the diagram in the same pull request: the table on its area page, and the overview page if a table or a link between areas changes.
 
+## Registration Flows
+
+- `docs/registration-sequences.drawio` has sequence diagrams of the public site's registration flows: sign-up, payment, cancel and expire, the live tee sheet, and a member managing their group.
+- `docs/admin-registration-sequences.drawio` has the admin side: adding, dropping, moving, replacing and swapping players, check-in cash, the registration inspector's repairs, and how the admin site, CLI and MCP make a change.
+- Read the page for a flow before changing it. A change to a flow's steps (an endpoint, a status change, a Stripe call, an email, a scheduled job) must update its page in the same pull request, and the overview page if the slot status changes do.
+
 ## Build & Development
 
 When the UI package (`packages/ui` or similar) is modified, it must be rebuilt (check for a build/compile step that outputs to `dist/`) before changes will appear in the consuming app. Always rebuild UI packages after editing them.
