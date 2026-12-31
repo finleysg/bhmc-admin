@@ -657,30 +657,41 @@ describe("Event player management (admin)", () => {
 			const expiresOf = async (id: number) =>
 				(await db().select().from(registration).where(eq(registration.id, id)))[0].expires
 
-			it("takes their fees off the request, which the others can still pay", async () => {
+			it("drops everyone on the request, and deletes it", async () => {
 				const { evt, hole: h } = await teesheet()
 				const { registrationId, paymentId, slotIds, drop } = await requested(evt, {
 					holeId: h.id,
 					startingOrder: 1,
 				})
 
-				const plan = await drop([slotIds[0]], "drop/preview")
-				expect(plan.body).toMatchObject({ refundTotal: 0, withdrawn: [{ amount: 15 }] })
+				const plan = await drop(slotIds, "drop/preview")
+				expect(plan.body).toMatchObject({
+					refundTotal: 0,
+					withdrawn: [{ amount: 15 }, { amount: 15 }],
+				})
 				expect(await slot(slotIds[0])).toMatchObject({ status: "X" })
 
-				expect((await drop([slotIds[0]])).status).toBe(201)
+				expect((await drop(slotIds)).status).toBe(201)
 				expect(await slot(slotIds[0])).toMatchObject({ status: "A", playerId: null })
-				expect(await slot(slotIds[1])).toMatchObject({ status: "X" })
-				expect(await paymentOf(paymentId)).toMatchObject({
-					paymentCode: "Requested",
-					paymentAmount: "15.00",
-				})
-				expect(await expiresOf(registrationId)).not.toBeNull()
-
-				expect((await drop([slotIds[1]])).status).toBe(201)
+				expect(await slot(slotIds[1])).toMatchObject({ status: "A", playerId: null })
 				expect(await paymentOf(paymentId)).toBeUndefined()
 				expect(await db().select().from(registrationFee)).toHaveLength(0)
 				expect(await expiresOf(registrationId)).toBeNull()
+			})
+
+			it("refuses to drop only some of them", async () => {
+				const evt = await createEvent({ canChoose: 0 })
+				const { paymentId, slotIds, drop } = await requested(evt)
+				const before = await paymentOf(paymentId)
+
+				expect((await drop([slotIds[0]], "drop/preview")).status).toBe(400)
+				const res = await drop([slotIds[0]])
+
+				expect(res.status).toBe(400)
+				expect((res.body as { message: string }).message).toMatch(/dropped together/)
+				expect(await slot(slotIds[0])).toMatchObject({ status: "P" })
+				expect(await paymentOf(paymentId)).toEqual(before)
+				expect(await db().select().from(registrationFee)).toHaveLength(2)
 			})
 
 			it("cancels a payment they started online, and drops nobody when it was paid", async () => {
@@ -689,86 +700,16 @@ describe("Event player management (admin)", () => {
 				await db().update(payment).set({ paymentCode: "pi_1" }).where(eq(payment.id, paymentId))
 
 				t.stripe.retrievePaymentIntent.mockResolvedValue({ status: "succeeded" })
-				expect((await drop([slotIds[0]])).status).toBe(409)
+				expect((await drop(slotIds)).status).toBe(409)
 				t.stripe.retrievePaymentIntent.mockRejectedValue(new Error("offline"))
-				expect((await drop([slotIds[0]])).status).toBe(502)
+				expect((await drop(slotIds)).status).toBe(502)
 				expect(await slot(slotIds[0])).toMatchObject({ status: "P" })
 				expect(t.stripe.cancelPaymentIntent).not.toHaveBeenCalled()
 
 				t.stripe.retrievePaymentIntent.mockResolvedValue({ status: "requires_payment_method" })
-				expect((await drop([slotIds[0]])).status).toBe(201)
+				expect((await drop(slotIds)).status).toBe(201)
 				expect(t.stripe.cancelPaymentIntent).toHaveBeenCalledWith("pi_1")
 				expect(await slot(slotIds[0])).toBeUndefined()
-				// The payment link works again for the player who is left.
-				expect(await paymentOf(paymentId)).toMatchObject({ paymentCode: "Requested" })
-			})
-
-			it("passes the request on when the player asked to pay is dropped", async () => {
-				const evt = await createEvent({ canChoose: 0 })
-				const { users, registrationId, paymentId, slotIds, drop } = await requested(evt)
-				const link = `/payments/${paymentId}/admin-payment/${registrationId}`
-				await t.http(users[1]).get(link).expect(403)
-				t.mail.sendAdminRegistrationNotification.mockClear()
-
-				expect((await drop([slotIds[0]])).status).toBe(201)
-
-				await t.http(users[1]).get(link).expect(200)
-				expect(t.mail.sendAdminRegistrationNotification).toHaveBeenCalledTimes(1)
-				expect(t.mail.sendAdminRegistrationNotification).toHaveBeenCalledWith(
-					expect.anything(),
-					expect.objectContaining({ id: registrationId, slots: [expect.anything()] }),
-					paymentId,
-					users[1].email,
-					"request",
-					[],
-				)
-			})
-
-			it("keeps the request as it is when another player is dropped", async () => {
-				const evt = await createEvent({ canChoose: 0 })
-				const { users, registrationId, paymentId, slotIds, drop } = await requested(evt)
-				t.mail.sendAdminRegistrationNotification.mockClear()
-
-				expect((await drop([slotIds[1]])).status).toBe(201)
-
-				await t
-					.http(users[0])
-					.get(`/payments/${paymentId}/admin-payment/${registrationId}`)
-					.expect(200)
-				expect(t.mail.sendAdminRegistrationNotification).not.toHaveBeenCalled()
-			})
-
-			/** An event for pairs whose only fee is a required team skins fee. */
-			async function teamSkins() {
-				const evt = await createEvent({ canChoose: 0, teamSize: 2, skinsType: "T" })
-				const [ft] = await db()
-					.insert(feeType)
-					.values({ name: "Skins", code: "S", payout: "Cash", restriction: "None" })
-				await db()
-					.update(eventFee)
-					.set({ feeTypeId: ft.insertId })
-					.where(eq(eventFee.eventId, evt.id))
-				return evt
-			}
-
-			it.each([0, 1])("leaves a team fee with the teammate (dropping player %i)", async (i) => {
-				const evt = await teamSkins()
-				const { users, registrationId, paymentId, slotIds, drop } = await requested(evt)
-
-				const plan = await drop([slotIds[i]], "drop/preview")
-				expect(plan.body).toMatchObject({ withdrawn: [] })
-				expect((await drop([slotIds[i]])).status).toBe(201)
-
-				expect(await db().select().from(registrationFee)).toEqual([
-					expect.objectContaining({ registrationSlotId: slotIds[1 - i], paymentId, isPaid: 0 }),
-				])
-				expect(await paymentOf(paymentId)).toMatchObject({ paymentAmount: "15.00" })
-				await t
-					.http(users[1 - i])
-					.get(`/payments/${paymentId}/admin-payment/${registrationId}`)
-					.expect(200)
-
-				expect((await drop([slotIds[1 - i]])).status).toBe(201)
 				expect(await paymentOf(paymentId)).toBeUndefined()
 			})
 
@@ -776,12 +717,11 @@ describe("Event player management (admin)", () => {
 				const checkout = (u: TestUser, eventId: number, registrationId: number, id: number) =>
 					t.http(u).post(`/payments/${id}/payment-intent`).send({ eventId, registrationId })
 
-				it.each([1, 2])("refuses a checkout begun before %i were dropped", async (count) => {
+				it("refuses a checkout begun before they were dropped", async () => {
 					const evt = await createEvent({ canChoose: 0 })
 					const { users, registrationId, paymentId, slotIds, drop } = await requested(evt)
 					t.stripe.createPaymentIntent.mockImplementationOnce(async () => {
-						// The second player, so that the payer stays when one is dropped.
-						expect((await drop(slotIds.slice(-count))).status).toBe(201)
+						expect((await drop(slotIds)).status).toBe(201)
 						return { id: "pi_old", client_secret: "secret" }
 					})
 
@@ -789,24 +729,7 @@ describe("Event player management (admin)", () => {
 
 					expect(res.status).toBe(409)
 					expect(t.stripe.cancelPaymentIntent).toHaveBeenCalledWith("pi_old")
-					if (count === 2) {
-						expect(await paymentOf(paymentId)).toBeUndefined()
-						return
-					}
-					expect(await paymentOf(paymentId)).toMatchObject({
-						paymentCode: "Requested",
-						paymentAmount: "15.00",
-					})
-					t.stripe.createPaymentIntent.mockResolvedValueOnce({ id: "pi_new", client_secret: "s" })
-					expect((await checkout(users[0], evt.id, registrationId, paymentId)).status).toBe(201)
-					expect(t.stripe.createPaymentIntent).toHaveBeenLastCalledWith(
-						1574,
-						expect.anything(),
-						expect.anything(),
-						undefined,
-						users[0].email,
-					)
-					expect(await paymentOf(paymentId)).toMatchObject({ paymentCode: "pi_new" })
+					expect(await paymentOf(paymentId)).toBeUndefined()
 				})
 
 				it("drops nobody when the payment is confirmed during the drop", async () => {
@@ -826,7 +749,7 @@ describe("Event player management (admin)", () => {
 						return read(...args)
 					})
 
-					const res = await drop([slotIds[0]])
+					const res = await drop(slotIds)
 					spy.mockRestore()
 
 					expect(res.status).toBe(409)
@@ -846,7 +769,7 @@ describe("Event player management (admin)", () => {
 					.set({ isMember: 1, lastSeason: 2026 })
 					.where(eq(player.id, users[0].playerId))
 
-				expect((await drop([slotIds[0]])).status).toBe(201)
+				expect((await drop(slotIds)).status).toBe(201)
 				const [row] = await db().select().from(player).where(eq(player.id, users[0].playerId))
 				expect(row).toMatchObject({ isMember: 1, lastSeason: 2026 })
 			})

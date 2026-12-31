@@ -40,6 +40,12 @@ export function DropForm({
 	)
 	const toggle = (list: number[], id: number, on: boolean) =>
 		on ? [...list, id] : list.filter((x) => x !== id)
+	// Players who haven't paid yet share one payment request, so they are dropped together.
+	const unpaid = players
+		.filter((s) => s.status !== RegistrationStatusChoices.RESERVED)
+		.map((s) => s.id)
+	const toggleDrop = (id: number, on: boolean) =>
+		(unpaid.includes(id) ? unpaid : [id]).reduce((list, x) => toggle(list, x, on), dropping)
 
 	const refunds = players
 		.filter((s) => dropping.includes(s.id))
@@ -64,7 +70,7 @@ export function DropForm({
 												name="slotId"
 												value={String(slot.id)}
 												checked={on}
-												onCheckedChange={(c) => setDropping(toggle(dropping, slot.id, c === true))}
+												onCheckedChange={(c) => setDropping(toggleDrop(slot.id, c === true))}
 												disabled={isPending}
 											/>
 											<FieldLabel htmlFor={`drop-${slot.id}`} className="font-medium">
@@ -73,8 +79,8 @@ export function DropForm({
 										</Field>
 										{slot.status !== RegistrationStatusChoices.RESERVED && (
 											<p className="ml-7 text-sm text-muted-foreground">
-												Not paid yet, so there is nothing to refund. Their own fees come off the
-												payment request.
+												Not paid yet, so there is nothing to refund.
+												{unpaid.length > 1 && " Dropped together with the others not paid yet."}
 											</p>
 										)}
 										{paid.length > 0 && (

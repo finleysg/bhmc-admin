@@ -233,6 +233,12 @@ export class PaymentsService {
 		const event = await this.events.getCompleteClubEventById(eventId, false)
 		const { amountCents, amountDue } = await this.getStripeAmount(paymentId)
 
+		// Update payment with calculated amounts
+		await this.paymentRepository.updatePayment(paymentId, {
+			paymentAmount: amountDue.subtotal.toFixed(2),
+			transactionFee: amountDue.transactionFee.toFixed(2),
+		})
+
 		// Get user for description and player for Stripe customer
 		let userName = "Unknown"
 		let email: string | undefined
@@ -271,12 +277,11 @@ export class PaymentsService {
 			email,
 		)
 
-		// Store payment intent ID, unless what is owed changed while Stripe created the intent
-		const saved = await this.paymentRepository.savePaymentIntent(
-			registrationId,
+		// Store payment intent ID, unless the payment went away while Stripe created the intent
+		const saved = await this.paymentRepository.updatePaymentIntent(
 			paymentId,
-			amountDue,
-			{ id: result.id, clientSecret: result.client_secret! }, // Validated in `createPaymentIntent`
+			result.id,
+			result.client_secret!, // This was validated in the `createPaymentIntent` call
 		)
 		if (!saved) {
 			try {
@@ -285,7 +290,9 @@ export class PaymentsService {
 				// Nobody has its client secret, so it can't be paid.
 				this.logger.error(`Could not cancel unused payment intent ${result.id}`, error)
 			}
-			throw new ConflictException("What you owe just changed. Reload the page and try again.")
+			throw new ConflictException(
+				"This payment is no longer open. Reload the page, or contact the club.",
+			)
 		}
 
 		// Transition slots to AWAITING_PAYMENT

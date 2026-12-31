@@ -64,7 +64,7 @@ const createMockPaymentsRepository = () => ({
 	findPaymentsForRegistration: jest.fn(),
 	createPayment: jest.fn(),
 	updatePayment: jest.fn(),
-	savePaymentIntent: jest.fn(),
+	updatePaymentIntent: jest.fn(),
 	deletePaymentDetailsByPayment: jest.fn(),
 	createPaymentDetail: jest.fn(),
 	findPaymentDetailsByPayment: jest.fn(),

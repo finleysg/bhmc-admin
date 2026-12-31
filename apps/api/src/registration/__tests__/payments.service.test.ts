@@ -145,7 +145,7 @@ const createMockPaymentsRepository = () => ({
 	findPaymentsForRegistration: jest.fn(),
 	createPayment: jest.fn(),
 	updatePayment: jest.fn(),
-	savePaymentIntent: jest.fn(),
+	updatePaymentIntent: jest.fn(),
 	deletePaymentDetailsByPayment: jest.fn(),
 	createPaymentDetail: jest.fn(),
 	findPaymentDetailsByPayment: jest.fn(),
@@ -545,7 +545,7 @@ describe("PaymentsService", () => {
 				createRegistrationFeeRow({ amount: "100.00" }),
 			])
 			paymentsRepo.updatePayment.mockResolvedValue(undefined)
-			paymentsRepo.savePaymentIntent.mockResolvedValue(true)
+			paymentsRepo.updatePaymentIntent.mockResolvedValue(true)
 			eventsService.getCompleteClubEventById.mockResolvedValue(createClubEvent())
 			registrationRepo.findPlayerByUserId.mockResolvedValue(createPlayerRow())
 			registrationRepo.findSlotsWithStatusByRegistration.mockResolvedValue([])
@@ -584,7 +584,7 @@ describe("PaymentsService", () => {
 				createRegistrationFeeRow({ amount: "25.00" }),
 			])
 			paymentsRepo.updatePayment.mockResolvedValue(undefined)
-			paymentsRepo.savePaymentIntent.mockResolvedValue(true)
+			paymentsRepo.updatePaymentIntent.mockResolvedValue(true)
 			eventsService.getCompleteClubEventById.mockResolvedValue(createClubEvent())
 			registrationRepo.findPlayerByUserId.mockResolvedValue(
 				createPlayerRow({ stripeCustomerId: "cus_existing" }),
@@ -624,7 +624,7 @@ describe("PaymentsService", () => {
 				createRegistrationFeeRow({ amount: "25.00" }),
 			])
 			paymentsRepo.updatePayment.mockResolvedValue(undefined)
-			paymentsRepo.savePaymentIntent.mockResolvedValue(true)
+			paymentsRepo.updatePaymentIntent.mockResolvedValue(true)
 			eventsService.getCompleteClubEventById.mockResolvedValue(createClubEvent())
 			registrationRepo.findPlayerByUserId.mockResolvedValue(createPlayerRow())
 			registrationRepo.findSlotsWithStatusByRegistration.mockResolvedValue([])
@@ -638,11 +638,10 @@ describe("PaymentsService", () => {
 
 			await service.createPaymentIntent(1, 100, 1)
 
-			expect(paymentsRepo.savePaymentIntent).toHaveBeenCalledWith(
+			expect(paymentsRepo.updatePaymentIntent).toHaveBeenCalledWith(
 				1,
-				1,
-				expect.objectContaining({ subtotal: 25 }),
-				{ id: "pi_12345", clientSecret: "pi_12345_secret_abc" },
+				"pi_12345",
+				"pi_12345_secret_abc",
 			)
 		})
 
@@ -661,7 +660,7 @@ describe("PaymentsService", () => {
 				createRegistrationFeeRow({ amount: "25.00" }),
 			])
 			paymentsRepo.updatePayment.mockResolvedValue(undefined)
-			paymentsRepo.savePaymentIntent.mockResolvedValue(true)
+			paymentsRepo.updatePaymentIntent.mockResolvedValue(true)
 			eventsService.getCompleteClubEventById.mockResolvedValue(
 				createClubEvent({ name: "Weekly Event" }),
 			)
@@ -704,7 +703,7 @@ describe("PaymentsService", () => {
 				createRegistrationFeeRow({ amount: "25.00" }),
 			])
 			paymentsRepo.updatePayment.mockResolvedValue(undefined)
-			paymentsRepo.savePaymentIntent.mockResolvedValue(true)
+			paymentsRepo.updatePaymentIntent.mockResolvedValue(true)
 			eventsService.getCompleteClubEventById.mockResolvedValue(createClubEvent())
 			eventsService.getEventById.mockResolvedValue(createClubEvent())
 			registrationRepo.findPlayerByUserId.mockResolvedValue(createPlayerRow())

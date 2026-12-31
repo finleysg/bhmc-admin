@@ -3,15 +3,11 @@ import type { MySql2Database } from "drizzle-orm/mysql2"
 
 import { Inject, Injectable } from "@nestjs/common"
 
-import { calculateAmountDue } from "@repo/domain/functions"
-import type { AmountDue } from "@repo/domain/types"
-
 import {
 	DrizzleService,
 	payment,
 	PaymentRowWithDetails,
 	refund,
-	registration,
 	registrationFee,
 	registrationSlot,
 	type PaymentInsert,
@@ -84,46 +80,17 @@ export class PaymentsRepository {
 		await this.drizzle.db.update(payment).set(data).where(eq(payment.id, paymentId))
 	}
 
-	/**
-	 * Saves an intent on its payment, with the amounts it was created for. False, saving nothing,
-	 * when the payment is gone, was paid, or its fees no longer come to that amount (a player was
-	 * dropped meanwhile, say). Locks in the order a drop does.
-	 */
-	async savePaymentIntent(
-		registrationId: number,
+	/** False, saving nothing, when the payment is gone or was paid (its players were dropped, say). */
+	async updatePaymentIntent(
 		paymentId: number,
-		amountDue: AmountDue,
-		intent: { id: string; clientSecret: string },
+		paymentCode: string,
+		paymentKey: string,
 	): Promise<boolean> {
-		return this.drizzle.db.transaction(async (tx) => {
-			await tx
-				.select({ id: registration.id })
-				.from(registration)
-				.where(eq(registration.id, registrationId))
-				.for("update")
-			const fees = await tx
-				.select({ amount: registrationFee.amount })
-				.from(registrationFee)
-				.where(eq(registrationFee.paymentId, paymentId))
-				.for("update")
-			const [row] = await tx
-				.select({ confirmed: payment.confirmed })
-				.from(payment)
-				.where(eq(payment.id, paymentId))
-				.for("update")
-			const now = calculateAmountDue(fees.map((f) => Number(f.amount)))
-			if (!row || row.confirmed || now.total !== amountDue.total) return false
-			await tx
-				.update(payment)
-				.set({
-					paymentAmount: amountDue.subtotal.toFixed(2),
-					transactionFee: amountDue.transactionFee.toFixed(2),
-					paymentCode: intent.id,
-					paymentKey: intent.clientSecret,
-				})
-				.where(eq(payment.id, paymentId))
-			return true
-		})
+		const [result] = await this.drizzle.db
+			.update(payment)
+			.set({ paymentCode, paymentKey })
+			.where(and(eq(payment.id, paymentId), eq(payment.confirmed, 0)))
+		return result.affectedRows > 0
 	}
 
 	// TODO: turn this into a soft delete

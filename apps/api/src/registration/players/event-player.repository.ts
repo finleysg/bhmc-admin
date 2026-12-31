@@ -331,21 +331,6 @@ export class EventPlayerRepository {
 			.where(inArray(player.id, playerIds))
 	}
 
-	/** Makes someone else the registering user, and the one an open payment is asked of. */
-	async changePayer(
-		tx: MySql2Database,
-		registrationId: number,
-		paymentId: number,
-		userId: number,
-	): Promise<void> {
-		await tx.update(registration).set({ userId }).where(eq(registration.id, registrationId))
-		await tx.update(payment).set({ userId }).where(eq(payment.id, paymentId))
-	}
-
-	async setExpiry(tx: MySql2Database, registrationId: number, expires: string): Promise<void> {
-		await tx.update(registration).set({ expires }).where(eq(registration.id, registrationId))
-	}
-
 	async updateNotes(tx: MySql2Database, registrationId: number, notes: string | null) {
 		await tx.update(registration).set({ notes }).where(eq(registration.id, registrationId))
 	}
