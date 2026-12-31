@@ -671,6 +671,7 @@ describe("MailService", () => {
 				eventDate: "Wednesday, June 15, 2026",
 				registrationDate: "6/15/2026, 8:00:00 AM",
 				registrationId: 42,
+				players: ["John Smith"],
 				paymentCode: "pi_abc123",
 			})
 
@@ -689,6 +690,7 @@ describe("MailService", () => {
 				eventDate: "Wednesday, June 15, 2026",
 				registrationDate: "6/15/2026, 8:00:00 AM",
 				registrationId: 42,
+				players: ["John Smith"],
 				paymentCode: "pi_abc123",
 			})
 

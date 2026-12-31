@@ -12,6 +12,7 @@ import {
 } from "../../src/database"
 import { CleanupService } from "../../src/registration/services/cleanup.service"
 import { PaymentsService } from "../../src/registration/services/payments.service"
+import { StalePaymentService } from "../../src/registration/services/stale-payment.service"
 import { createTestApp, TestApp } from "./support/app"
 import { closeTestDb, resetDb, testDb } from "./support/db"
 import {
@@ -222,6 +223,57 @@ describe("Players a member adds to their group", () => {
 
 		expect(await slotOf(guest)).toMatchObject({ status: PENDING })
 		expect((await group(reg.id)).expires).not.toBeNull()
+	})
+
+	it("keep their time limit when players another member added are paid for", async () => {
+		const { evt, me, partner, reg } = await paidGroup()
+		const [mine, theirs] = [await createUser(), await createUser()]
+		await add(me, reg.id, [mine])
+		await add(partner, reg.id, [theirs])
+		const id = await savePayment(evt.id, me, [(await slotOf(mine)).id])
+		expect((await startPaying(evt.id, me, reg.id, id)).status).toBe(201)
+
+		await t.app.get(PaymentsService).paymentConfirmed(reg.id, id)
+
+		expect(await slotOf(mine)).toMatchObject({ status: RESERVED })
+		expect(await slotOf(theirs)).toMatchObject({ status: PENDING })
+		expect((await group(reg.id)).expires).not.toBeNull()
+	})
+
+	it("are released when their payment is started and abandoned", async () => {
+		const { evt, me, partner, reg, paid } = await paidGroup()
+		const owed = await payFee(evt.id, partner, reg.slotIds[1], { code: "Pay later" })
+		await db()
+			.update(payment)
+			.set({ confirmed: 0, paymentDate: null })
+			.where(eq(payment.id, owed.paymentId))
+		const guest = await createUser()
+		await add(me, reg.id, [guest])
+		const id = await savePayment(evt.id, me, [(await slotOf(guest)).id])
+		expect((await startPaying(evt.id, me, reg.id, id)).status).toBe(201)
+		await db()
+			.update(registration)
+			.set({ createdDate: at(-120) })
+		await db()
+			.update(payment)
+			.set({ paymentDate: at(-120) })
+			.where(eq(payment.id, id))
+		t.stripe.retrievePaymentIntent.mockResolvedValue({
+			status: "requires_payment_method",
+			created: Date.now() / 1000 - 7200,
+		})
+
+		expect(await t.app.get(StalePaymentService).notifyStalePayments()).toBe(1)
+		expect(t.stripe.cancelPaymentIntent.mock.calls).toEqual([[`pi_${id}`]])
+		expect(await timeRunsOut(reg.id)).toBe(1)
+
+		expect(await slotOf(guest)).toBeUndefined()
+		expect(await slotOf(me)).toMatchObject({ status: RESERVED })
+		expect(await slotOf(partner)).toMatchObject({ status: RESERVED })
+		expect(await group(reg.id)).toMatchObject({ userId: me.id, expires: null })
+		const payments = (await db().select().from(payment)).map((p) => p.id)
+		expect(payments).toEqual(expect.arrayContaining([paid.paymentId, owed.paymentId]))
+		expect(payments).not.toContain(id)
 	})
 
 	it("can't be paid for once their spot is released", async () => {

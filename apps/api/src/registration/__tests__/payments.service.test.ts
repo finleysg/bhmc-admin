@@ -545,7 +545,7 @@ describe("PaymentsService", () => {
 				createRegistrationFeeRow({ amount: "100.00" }),
 			])
 			paymentsRepo.updatePayment.mockResolvedValue(undefined)
-			paymentsRepo.updatePaymentIntent.mockResolvedValue(undefined)
+			paymentsRepo.updatePaymentIntent.mockResolvedValue(true)
 			eventsService.getCompleteClubEventById.mockResolvedValue(createClubEvent())
 			registrationRepo.findPlayerByUserId.mockResolvedValue(createPlayerRow())
 			registrationRepo.findSlotsWithStatusByRegistration.mockResolvedValue([])
@@ -584,7 +584,7 @@ describe("PaymentsService", () => {
 				createRegistrationFeeRow({ amount: "25.00" }),
 			])
 			paymentsRepo.updatePayment.mockResolvedValue(undefined)
-			paymentsRepo.updatePaymentIntent.mockResolvedValue(undefined)
+			paymentsRepo.updatePaymentIntent.mockResolvedValue(true)
 			eventsService.getCompleteClubEventById.mockResolvedValue(createClubEvent())
 			registrationRepo.findPlayerByUserId.mockResolvedValue(
 				createPlayerRow({ stripeCustomerId: "cus_existing" }),
@@ -624,7 +624,7 @@ describe("PaymentsService", () => {
 				createRegistrationFeeRow({ amount: "25.00" }),
 			])
 			paymentsRepo.updatePayment.mockResolvedValue(undefined)
-			paymentsRepo.updatePaymentIntent.mockResolvedValue(undefined)
+			paymentsRepo.updatePaymentIntent.mockResolvedValue(true)
 			eventsService.getCompleteClubEventById.mockResolvedValue(createClubEvent())
 			registrationRepo.findPlayerByUserId.mockResolvedValue(createPlayerRow())
 			registrationRepo.findSlotsWithStatusByRegistration.mockResolvedValue([])
@@ -660,7 +660,7 @@ describe("PaymentsService", () => {
 				createRegistrationFeeRow({ amount: "25.00" }),
 			])
 			paymentsRepo.updatePayment.mockResolvedValue(undefined)
-			paymentsRepo.updatePaymentIntent.mockResolvedValue(undefined)
+			paymentsRepo.updatePaymentIntent.mockResolvedValue(true)
 			eventsService.getCompleteClubEventById.mockResolvedValue(
 				createClubEvent({ name: "Weekly Event" }),
 			)
@@ -703,7 +703,7 @@ describe("PaymentsService", () => {
 				createRegistrationFeeRow({ amount: "25.00" }),
 			])
 			paymentsRepo.updatePayment.mockResolvedValue(undefined)
-			paymentsRepo.updatePaymentIntent.mockResolvedValue(undefined)
+			paymentsRepo.updatePaymentIntent.mockResolvedValue(true)
 			eventsService.getCompleteClubEventById.mockResolvedValue(createClubEvent())
 			eventsService.getEventById.mockResolvedValue(createClubEvent())
 			registrationRepo.findPlayerByUserId.mockResolvedValue(createPlayerRow())

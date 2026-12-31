@@ -1,149 +1,147 @@
 import { ConfigService } from "@nestjs/config"
 
 import { MailService } from "../../mail"
+import { StripeService } from "../../stripe/stripe.service"
+import { PaymentsRepository } from "../repositories/payments.repository"
 import { RegistrationRepository } from "../repositories/registration.repository"
 import { StalePaymentService } from "../services/stale-payment.service"
 
-const createMockRepository = () => ({
-	findStalePaymentProcessingRegistrations: jest.fn(),
-	resetStaleRegistrations: jest.fn().mockResolvedValue(undefined),
+const HOUR = 3_600_000
+const hoursAgo = (hours: number) => new Date(Date.now() - hours * HOUR)
+const dbTime = (date: Date) => date.toISOString().slice(0, 19).replace("T", " ")
+
+const stale = (registrationId: number, paymentUserEmail = "john@example.com") => ({
+	registrationId,
+	eventName: `Event ${registrationId}`,
+	eventDate: "2026-06-15",
+	paymentUserEmail,
+	createdDate: "2026-06-15 08:00:00",
+	players: ["John Smith"],
 })
 
-const createMockMailService = () => ({
-	sendStalePaymentNotification: jest.fn().mockResolvedValue(undefined),
+const openPayment = (overrides = {}) => ({
+	id: 1,
+	paymentCode: "pi_abc123",
+	confirmed: 0,
+	paymentDate: dbTime(hoursAgo(2)),
+	...overrides,
 })
 
-const createMockConfigService = () => ({
-	getOrThrow: jest.fn().mockImplementation((key: string) => {
-		if (key === "ADMIN_NOTIFICATION_EMAIL") return "admin@bhmc.org"
-		return ""
-	}),
+const intent = (status: string, startedHoursAgo = 2) => ({
+	status,
+	created: Math.floor(hoursAgo(startedHoursAgo).getTime() / 1000),
 })
 
 describe("StalePaymentService", () => {
+	const repository = {
+		findStalePaymentProcessingRegistrations: jest.fn(),
+		expireAwaitingSlots: jest.fn(),
+	}
+	const payments = { findPaymentsForRegistration: jest.fn() }
+	const stripe = { retrievePaymentIntent: jest.fn(), cancelPaymentIntent: jest.fn() }
+	const mail = { sendStalePaymentNotification: jest.fn() }
+	const config = { getOrThrow: () => "admin@bhmc.org" }
 	let service: StalePaymentService
-	let mockRepository: ReturnType<typeof createMockRepository>
-	let mockMailService: ReturnType<typeof createMockMailService>
-	let mockConfigService: ReturnType<typeof createMockConfigService>
 
 	beforeEach(() => {
-		mockRepository = createMockRepository()
-		mockMailService = createMockMailService()
-		mockConfigService = createMockConfigService()
+		jest.clearAllMocks()
+		repository.findStalePaymentProcessingRegistrations.mockResolvedValue([stale(1)])
+		repository.expireAwaitingSlots.mockResolvedValue(true)
+		payments.findPaymentsForRegistration.mockResolvedValue([openPayment()])
+		stripe.retrievePaymentIntent.mockResolvedValue(intent("requires_payment_method"))
 		service = new StalePaymentService(
-			mockRepository as unknown as RegistrationRepository,
-			mockMailService as unknown as MailService,
-			mockConfigService as unknown as ConfigService,
+			repository as unknown as RegistrationRepository,
+			payments as unknown as PaymentsRepository,
+			stripe as unknown as StripeService,
+			mail as unknown as MailService,
+			config as unknown as ConfigService,
 		)
 	})
 
-	it("returns 0 and sends no emails when no stale registrations found", async () => {
-		mockRepository.findStalePaymentProcessingRegistrations.mockResolvedValue([])
+	const expectNothingDone = async () => {
+		expect(await service.notifyStalePayments()).toBe(0)
+		expect(stripe.cancelPaymentIntent).not.toHaveBeenCalled()
+		expect(repository.expireAwaitingSlots).not.toHaveBeenCalled()
+		expect(mail.sendStalePaymentNotification).not.toHaveBeenCalled()
+	}
 
-		const count = await service.notifyStalePayments()
-
-		expect(count).toBe(0)
-		expect(mockMailService.sendStalePaymentNotification).not.toHaveBeenCalled()
-		expect(mockRepository.resetStaleRegistrations).not.toHaveBeenCalled()
+	it("does nothing when no stale registrations are found", async () => {
+		repository.findStalePaymentProcessingRegistrations.mockResolvedValue([])
+		await expectNothingDone()
 	})
 
-	it("sends notification for each stale registration", async () => {
-		mockRepository.findStalePaymentProcessingRegistrations.mockResolvedValue([
-			{
-				registrationId: 1,
-				eventName: "Wednesday Event",
-				eventDate: "2026-06-15",
-				paymentUserEmail: "john@example.com",
-				createdDate: "2026-06-15 08:00:00",
+	it("cancels the payment, expires the hold, and emails the admin and the member", async () => {
+		expect(await service.notifyStalePayments()).toBe(1)
+		expect(stripe.cancelPaymentIntent).toHaveBeenCalledWith("pi_abc123")
+		expect(repository.expireAwaitingSlots).toHaveBeenCalledWith(1)
+		expect(mail.sendStalePaymentNotification).toHaveBeenCalledWith(
+			["admin@bhmc.org", "john@example.com"],
+			expect.objectContaining({
+				eventName: "Event 1",
+				players: ["John Smith"],
 				paymentCode: "pi_abc123",
-			},
-			{
-				registrationId: 2,
-				eventName: "Saturday Major",
-				eventDate: "2026-06-20",
-				paymentUserEmail: "jane@example.com",
-				createdDate: "2026-06-20 09:30:00",
-				paymentCode: null,
-			},
-		])
-
-		const count = await service.notifyStalePayments()
-
-		expect(count).toBe(2)
-		expect(mockMailService.sendStalePaymentNotification).toHaveBeenCalledTimes(2)
-		expect(mockRepository.resetStaleRegistrations).toHaveBeenCalledWith([1, 2])
+			}),
+		)
 	})
 
-	it("deduplicates recipients when payment user email matches admin email", async () => {
-		mockRepository.findStalePaymentProcessingRegistrations.mockResolvedValue([
-			{
-				registrationId: 1,
-				eventName: "Wednesday Event",
-				eventDate: "2026-06-15",
-				paymentUserEmail: "admin@bhmc.org",
-				createdDate: "2026-06-15 08:00:00",
-				paymentCode: "pi_xyz789",
-			},
+	it("emails once when the member is the admin", async () => {
+		repository.findStalePaymentProcessingRegistrations.mockResolvedValue([
+			stale(1, "admin@bhmc.org"),
 		])
-
 		await service.notifyStalePayments()
-
-		expect(mockMailService.sendStalePaymentNotification).toHaveBeenCalledWith(
+		expect(mail.sendStalePaymentNotification).toHaveBeenCalledWith(
 			["admin@bhmc.org"],
 			expect.any(Object),
 		)
 	})
 
-	it("includes both admin and payment user emails as recipients", async () => {
-		mockRepository.findStalePaymentProcessingRegistrations.mockResolvedValue([
-			{
-				registrationId: 1,
-				eventName: "Wednesday Event",
-				eventDate: "2026-06-15",
-				paymentUserEmail: "john@example.com",
-				createdDate: "2026-06-15 08:00:00",
-				paymentCode: "pi_def456",
-			},
-		])
-
-		await service.notifyStalePayments()
-
-		expect(mockMailService.sendStalePaymentNotification).toHaveBeenCalledWith(
-			["admin@bhmc.org", "john@example.com"],
-			expect.objectContaining({
-				eventName: "Wednesday Event",
-			}),
-		)
+	it("doesn't cancel a payment that is canceled already", async () => {
+		stripe.retrievePaymentIntent.mockResolvedValue(intent("canceled"))
+		expect(await service.notifyStalePayments()).toBe(1)
+		expect(stripe.cancelPaymentIntent).not.toHaveBeenCalled()
 	})
 
-	it("continues sending when one notification fails", async () => {
-		mockRepository.findStalePaymentProcessingRegistrations.mockResolvedValue([
-			{
-				registrationId: 1,
-				eventName: "Event 1",
-				eventDate: "2026-06-15",
-				paymentUserEmail: "john@example.com",
-				createdDate: "2026-06-15 08:00:00",
-				paymentCode: "pi_fail123",
-			},
-			{
-				registrationId: 2,
-				eventName: "Event 2",
-				eventDate: "2026-06-20",
-				paymentUserEmail: "jane@example.com",
-				createdDate: "2026-06-20 09:30:00",
-				paymentCode: null,
-			},
+	it.each([
+		["was paid", intent("succeeded")],
+		["is being processed", intent("processing")],
+		["was started within the hour", intent("requires_payment_method", 0.5)],
+	])("leaves a payment that %s", async (_, found) => {
+		stripe.retrievePaymentIntent.mockResolvedValue(found)
+		await expectNothingDone()
+	})
+
+	it("leaves a group with another payment begun within the hour", async () => {
+		payments.findPaymentsForRegistration.mockResolvedValue([
+			openPayment(),
+			openPayment({ id: 2, paymentCode: "pending", paymentDate: dbTime(hoursAgo(0.5)) }),
 		])
+		await expectNothingDone()
+	})
 
-		mockMailService.sendStalePaymentNotification
-			.mockRejectedValueOnce(new Error("SMTP error"))
-			.mockResolvedValueOnce(undefined)
+	it("leaves a registration whose payment is confirmed", async () => {
+		payments.findPaymentsForRegistration.mockResolvedValue([
+			openPayment({ paymentCode: "Waived", confirmed: 1 }),
+		])
+		await expectNothingDone()
+	})
 
-		const count = await service.notifyStalePayments()
+	it("sends no email when the slots were just paid for", async () => {
+		repository.expireAwaitingSlots.mockResolvedValue(false)
+		expect(await service.notifyStalePayments()).toBe(0)
+		expect(mail.sendStalePaymentNotification).not.toHaveBeenCalled()
+	})
 
-		expect(count).toBe(2)
-		expect(mockMailService.sendStalePaymentNotification).toHaveBeenCalledTimes(2)
-		expect(mockRepository.resetStaleRegistrations).toHaveBeenCalledWith([1, 2])
+	it("goes on to the next registration when Stripe or an email fails", async () => {
+		repository.findStalePaymentProcessingRegistrations.mockResolvedValue([
+			stale(1),
+			stale(2),
+			stale(3),
+		])
+		stripe.cancelPaymentIntent.mockRejectedValueOnce(new Error("Stripe is down"))
+		mail.sendStalePaymentNotification.mockRejectedValueOnce(new Error("SMTP error"))
+
+		expect(await service.notifyStalePayments()).toBe(2)
+		expect(repository.expireAwaitingSlots.mock.calls).toEqual([[2], [3]])
+		expect(mail.sendStalePaymentNotification).toHaveBeenCalledTimes(2)
 	})
 })

@@ -1,5 +1,6 @@
 import {
 	BadRequestException,
+	ConflictException,
 	ForbiddenException,
 	Inject,
 	Injectable,
@@ -288,15 +289,29 @@ export class PaymentsService {
 			email,
 		)
 
-		// Store payment intent ID
-		await this.paymentRepository.updatePaymentIntent(
+		// Store payment intent ID, unless the payment went away while Stripe created the intent
+		const saved = await this.paymentRepository.updatePaymentIntent(
 			paymentId,
 			result.id,
 			result.client_secret!, // This was validated in the `createPaymentIntent` call
 		)
+		if (!saved) {
+			try {
+				await this.stripe.cancelPaymentIntent(result.id)
+			} catch (error) {
+				// Nobody has its client secret, so it can't be paid.
+				this.logger.error(`Could not cancel unused payment intent ${result.id}`, error)
+			}
+			throw new ConflictException(
+				"This payment is no longer open. Reload the page, or contact the club.",
+			)
+		}
 
 		// Transition slots to AWAITING_PAYMENT
-		await this.paymentProcessing(registrationId, eventId, { paymentId })
+		await this.paymentProcessing(registrationId, eventId, {
+			paymentId,
+			keepExpiry: payment.paymentCode.toLowerCase() === "requested",
+		})
 
 		return result
 	}
@@ -362,12 +377,13 @@ export class PaymentsService {
 	}
 
 	/**
-	 * Transition slots from PENDING to AWAITING_PAYMENT: those `paymentId` pays for, when given.
+	 * Transition slots from PENDING to AWAITING_PAYMENT: those `paymentId` pays for, when given. A
+	 * payment request keeps the time limit the admin gave it (`keepExpiry`).
 	 */
 	async paymentProcessing(
 		registrationId: number,
 		eventId?: number,
-		{ paymentId }: { paymentId?: number } = {},
+		{ paymentId, keepExpiry = false }: { paymentId?: number; keepExpiry?: boolean } = {},
 	): Promise<void> {
 		const pending = await this.registrationRepository.findSlotsWithStatusByRegistration(
 			registrationId,
@@ -389,8 +405,9 @@ export class PaymentsService {
 			status: RegistrationStatusChoices.AWAITING_PAYMENT,
 		})
 
-		// Clear expiry since payment is in progress, unless players it doesn't pay for are still held
-		if (slots.length === pending.length) {
+		// Clear expiry since payment is in progress, unless players it doesn't pay for are still held.
+		// StalePaymentService releases it if abandoned.
+		if (!keepExpiry && slots.length === pending.length) {
 			await this.registrationRepository.updateRegistration(registrationId, { expires: null })
 		}
 
@@ -445,6 +462,14 @@ export class PaymentsService {
 			await this.registrationRepository.updateRegistrationSlots(slotIds, {
 				status: RegistrationStatusChoices.RESERVED,
 			})
+			// The hold is over, unless players this didn't pay for are still held. A payment request
+			// still has its time limit.
+			const stillHeld = slots.some(
+				(s) => s.status === RegistrationStatusChoices.PENDING && s.playerId,
+			)
+			if (!stillHeld) {
+				await this.registrationRepository.updateRegistration(registrationId, { expires: null })
+			}
 		}
 
 		// Mark payment as confirmed

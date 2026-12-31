@@ -91,15 +91,17 @@ export class PaymentsRepository {
 		await this.drizzle.db.update(payment).set(data).where(eq(payment.id, paymentId))
 	}
 
+	/** False, saving nothing, when the payment is gone or was paid (its players were dropped, say). */
 	async updatePaymentIntent(
 		paymentId: number,
 		paymentCode: string,
 		paymentKey: string,
-	): Promise<void> {
-		await this.drizzle.db
+	): Promise<boolean> {
+		const [result] = await this.drizzle.db
 			.update(payment)
 			.set({ paymentCode, paymentKey })
-			.where(eq(payment.id, paymentId))
+			.where(and(eq(payment.id, paymentId), eq(payment.confirmed, 0)))
+		return result.affectedRows > 0
 	}
 
 	// TODO: turn this into a soft delete
