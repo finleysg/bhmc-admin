@@ -122,7 +122,7 @@ export function playerTools({ eventPlayers, publicSite }: PlayerToolServices): M
 			name: "drop_players",
 			title: "Drop players",
 			description:
-				"Drops players from their group. refundFeeIds are refunded through Stripe first (refundable fees on the dropped players, from get_event_group); if a refund fails nobody is dropped. Fees paid outside Stripe are not refunded here. Where players choose slots the slots open up; otherwise they are removed. Dropping from the season registration ends membership. A player whose payment request is still open can be dropped too: their unpaid fees come off the request (listed as withdrawn). The dry run lists the refunds and the paid fees that won't be refunded." +
+				"Drops players from their group. refundFeeIds are refunded through Stripe first (refundable fees on the dropped players, from get_event_group); if a refund fails nobody is dropped. Fees paid outside Stripe are not refunded here. Where players choose slots the slots open up; otherwise they are removed. Dropping from the season registration ends membership. A player whose payment request is still open can be dropped too: their unpaid fees come off the request (listed as withdrawn). When the player asked to pay is dropped, the first one left with an account is emailed the request instead. The dry run lists the refunds and the paid fees that won't be refunded." +
 				APPLY_NOTE,
 			roles: ["event-admin"],
 			annotations: WRITE,

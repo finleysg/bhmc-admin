@@ -73,8 +73,8 @@ export function DropForm({
 										</Field>
 										{slot.status !== RegistrationStatusChoices.RESERVED && (
 											<p className="ml-7 text-sm text-muted-foreground">
-												Not paid yet. Their fees come off the payment request, so there is nothing
-												to refund.
+												Not paid yet, so there is nothing to refund. Their own fees come off the
+												payment request.
 											</p>
 										)}
 										{paid.length > 0 && (

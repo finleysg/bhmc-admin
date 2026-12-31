@@ -64,6 +64,7 @@ import {
 import { EventsService } from "../../events"
 import { StripeService } from "../../stripe/stripe.service"
 import { CheckInRepository } from "../check-in/check-in.repository"
+import { teamsOf } from "../check-in/teams"
 import { closePaymentIntent } from "../close-payment-intent"
 import { EventRegistrationWaveError } from "../errors/registration.errors"
 import { InspectorRepository } from "../inspector/inspector.repository"
@@ -93,6 +94,11 @@ const HELD: string[] = [
 	RegistrationStatusChoices.AWAITING_PAYMENT,
 ]
 const REQUESTED = "Requested"
+/** How long players are held again when a payment they had started is canceled. */
+const REOPENED_HOLD_HOURS = 24
+
+const heldPlayers = (slots: RegistrationSlotRow[]) =>
+	slots.filter((s) => HELD.includes(s.status) && s.playerId !== null)
 
 /** The code of a payment to be made at the event. Its fees are owed at check-in. */
 export const PAY_LATER = "Pay later"
@@ -272,6 +278,7 @@ export class EventPlayerService {
 	 *
 	 * An admin can also drop a player held for payment: their unpaid fees come off the open payment
 	 * (a payment started online is canceled at Stripe first), and anyone left on it can still pay.
+	 * When the player asked to pay is dropped, someone left is emailed the request instead.
 	 */
 	async drop(
 		eventId: number,
@@ -279,13 +286,15 @@ export class EventPlayerService {
 		input: DropPlayersInput,
 		actor: EventPlayerActor,
 	): Promise<DropPlayersResult> {
-		const { event, players, toRefund, names, heldSlotIds } = await this.prepareDrop(
+		const { event, groupSlots, players, toRefund, names, heldSlotIds } = await this.prepareDrop(
 			eventId,
 			registrationId,
 			input,
 			actor.kind === "admin",
 		)
-		const closed = await this.closeOpenPayments(heldSlotIds)
+		const closed = heldSlotIds.length
+			? await this.closeOpenPayments(heldPlayers(groupSlots.map((s) => s.slot)).map((s) => s.id))
+			: new Set<string>()
 
 		const issued = toRefund.size
 			? await this.refunds.refundFees([...toRefund.keys()], actorId(actor))
@@ -298,10 +307,14 @@ export class EventPlayerService {
 			)
 		}
 
+		let handedOver = null as { paymentId: number; returning: number[] } | null
 		try {
 			await this.drizzle.db.transaction(async (tx) => {
 				await this.repository.lockRegistrations(tx, [registrationId])
 				const locked = await this.repository.lockSlotsOfRegistration(tx, registrationId)
+				if (locked.some((s) => heldSlotIds.includes(s.id) && s.status === RESERVED)) {
+					throw new ConflictException("The player was just paid for. Reload the group.")
+				}
 				const dropping = this.assertDroppable(locked, input.slotIds, heldSlotIds)
 				this.assertMember(actor, locked)
 				const fees = await this.repository.lockFeesOfSlots(tx, input.slotIds)
@@ -313,22 +326,48 @@ export class EventPlayerService {
 				) {
 					throw new ConflictException("A player in the group changed. Reload the group.")
 				}
-				const held = dropping.filter((s) => HELD.includes(s.status)).map((s) => s.id)
-				const withdrawn = await this.withdrawFees(tx, held, locked, closed)
+				const { settled, requests } = await this.withdrawFees(
+					tx,
+					event,
+					input.slotIds,
+					locked,
+					closed,
+				)
 				await this.repository.detachFees(
 					tx,
-					fees.filter((f) => !withdrawn.has(f.id)).map((f) => f.id),
+					fees.filter((f) => !settled.has(f.id)).map((f) => f.id),
 				)
-				if (held.length) {
-					// Once no player is held, the hold is over, and slots nobody took are released.
-					const rest = locked.filter(
-						(s) => HELD.includes(s.status) && !input.slotIds.includes(s.id),
-					)
-					if (rest.every((s) => s.playerId === null)) {
-						const empty = rest.map((s) => s.id)
+				if (heldSlotIds.length) {
+					const stillHeld = heldPlayers(locked).filter((s) => !input.slotIds.includes(s.id))
+					if (stillHeld.length === 0) {
+						// The hold is over, and slots nobody took are released.
+						const empty = locked
+							.filter((s) => HELD.includes(s.status) && s.playerId === null)
+							.map((s) => s.id)
 						if (event.canChoose) await this.repository.freeSlots(tx, empty)
 						else await this.repository.deleteSlots(tx, empty)
 						await this.checkIn.clearExpiry(tx, registrationId)
+					} else if (closed.size) {
+						// Starting to pay had ended the hold's time limit.
+						const expires = new Date(Date.now() + REOPENED_HOLD_HOURS * 3_600_000)
+						await this.repository.setExpiry(tx, registrationId, toDbString(expires))
+					}
+					// Only the payer can open the payment link, so when they are dropped, the first
+					// player left with an account takes the request over.
+					const people = await this.repository.findPlayers(
+						heldPlayers(locked).map((s) => s.playerId!),
+					)
+					const userIdOf = (s: RegistrationSlotRow) =>
+						people.find((p) => p.id === s.playerId)?.userId ?? null
+					const droppedUsers = dropping.map(userIdOf)
+					const heir = stillHeld.map(userIdOf).find((id) => id !== null)
+					const request = requests.find((p) => droppedUsers.includes(p.userId))
+					if (heir && request) {
+						await this.repository.changePayer(tx, registrationId, request.id, heir)
+						handedOver = {
+							paymentId: request.id,
+							returning: people.filter((p) => p.lastSeason === event.season - 1).map((p) => p.id),
+						}
 					}
 				}
 				if (event.canChoose) {
@@ -372,7 +411,12 @@ export class EventPlayerService {
 			throw error
 		}
 
-		this.notifier.changed(eventId)
+		if (handedOver) {
+			const { paymentId, returning } = handedOver
+			await this.notifier.added(eventId, registrationId, paymentId, "request", returning)
+		} else {
+			this.notifier.changed(eventId)
+		}
 		return {
 			droppedCount: input.slotIds.length,
 			refunds: issued.map((r) => ({ paymentId: r.paymentId, amount: r.amount })),
@@ -775,11 +819,13 @@ export class EventPlayerService {
 		registrationId: number,
 		input: DropPlayersInput,
 	): Promise<DropPlayersPlan> {
-		const { event, groupSlots, toRefund, names, fees, heldSlotIds } = await this.prepareDrop(
-			eventId,
-			registrationId,
-			input,
-			true,
+		const { event, groupSlots, toRefund, names, groupFees, fees, heldSlotIds } =
+			await this.prepareDrop(eventId, registrationId, input, true)
+		const passedOn = this.teamFeesToPassOn(
+			event,
+			input.slotIds,
+			groupSlots.map((s) => s.slot),
+			groupFees.map((f) => f.fee),
 		)
 		const nameOf = (slotId: number | null) =>
 			fullName(groupSlots.find((s) => s.slot.id === slotId) ?? { firstName: "", lastName: "" })
@@ -801,7 +847,12 @@ export class EventPlayerService {
 			refundTotal: refunds.reduce((sum, f) => sum + f.amount, 0),
 			notRefunded: fees.filter((f) => f.fee.isPaid && !toRefund.has(f.fee.id)).map(planned),
 			withdrawn: fees
-				.filter((f) => !f.fee.isPaid && heldSlotIds.includes(f.fee.registrationSlotId!))
+				.filter(
+					(f) =>
+						!f.fee.isPaid &&
+						(heldSlotIds.includes(f.fee.registrationSlotId!) || f.paymentCode === PAY_LATER) &&
+						!passedOn.has(f.fee.id),
+				)
 				.map(planned),
 		}
 	}
@@ -940,17 +991,17 @@ export class EventPlayerService {
 				heldSlotIds,
 			).map((s) => [s.id, s.playerId]),
 		)
-		const fees = await this.repository.findFeesOfSlots(input.slotIds)
+		const groupFees = await this.repository.findFeesOfSlots(groupSlots.map((s) => s.slot.id))
+		const fees = groupFees.filter((f) => input.slotIds.includes(f.fee.registrationSlotId!))
 		if (registration.expires !== null && registration.expires > toDbString(new Date())) {
-			// Without a payment request or a started payment, a member is still signing up.
-			const signingUp = heldSlotIds.some(
-				(id) =>
-					!fees.some(
-						(f) =>
-							f.fee.registrationSlotId === id &&
-							(f.paymentCode === REQUESTED || isPaymentIntentId(f.paymentCode)),
-					),
-			)
+			// Without a payment request or a started payment, a member is still signing up. A player
+			// with no fees of their own (a teammate has the team's) goes by the group's payment.
+			const signingUp = heldSlotIds.some((id) => {
+				const own = fees.filter((f) => f.fee.registrationSlotId === id)
+				return !(own.length ? own : groupFees).some(
+					(f) => !f.fee.isPaid && (f.paymentCode === REQUESTED || isPaymentIntentId(f.paymentCode)),
+				)
+			})
 			if (signingUp) {
 				throw new ConflictException(
 					"The player is still signing up. Their hold ends by itself if they don't finish.",
@@ -959,10 +1010,10 @@ export class EventPlayerService {
 		}
 		const toRefund = this.feesToRefund(input, fees)
 		const names = groupSlots.filter((s) => input.slotIds.includes(s.slot.id)).map(fullName)
-		return { event, groupSlots, players, fees, toRefund, names, heldSlotIds }
+		return { event, groupSlots, players, groupFees, fees, toRefund, names, heldSlotIds }
 	}
 
-	/** Cancels the online payments started for held slots, returning their codes. */
+	/** Cancels the online payments started for a group's held slots, returning their codes. */
 	private async closeOpenPayments(slotIds: number[]): Promise<Set<string>> {
 		const closed = new Set<string>()
 		for (const slotId of slotIds) {
@@ -989,48 +1040,101 @@ export class EventPlayerService {
 	}
 
 	/**
-	 * Takes the fees of held slots off their open payments, returning the fees' ids. A payment left
-	 * with no fees is deleted; otherwise the others on it can still pay, for the lower amount.
+	 * Takes the unpaid fees of dropped players off the group's payment request, or off what they
+	 * were to settle later. A required team fee passes to a teammate instead. A payment left with
+	 * no fees is deleted; otherwise the others on it can still pay, for the lower amount. Returns
+	 * the ids of the fees it dealt with, and the requests of the players still held.
 	 */
 	private async withdrawFees(
 		tx: MySql2Database,
+		event: ClubEvent,
 		slotIds: number[],
 		groupSlots: RegistrationSlotRow[],
 		closed: Set<string>,
-	): Promise<Set<number>> {
-		const withdrawn = new Set<number>()
+	): Promise<{ settled: Set<number>; requests: PaymentRow[] }> {
+		const settled = new Set<number>()
+		const requests: PaymentRow[] = []
+		const heldIds = heldPlayers(groupSlots).map((s) => s.id)
+		const droppingHeld = heldIds.some((id) => slotIds.includes(id))
+		const stillHeld = heldIds.some((id) => !slotIds.includes(id))
 		const payments = new Map<number, PaymentRow>()
-		for (const id of slotIds) {
-			for (const p of await this.inspector.findPaymentsOfSlot(tx, id, true)) payments.set(p.id, p)
+		for (const id of new Set([...slotIds, ...(droppingHeld ? heldIds : [])])) {
+			for (const p of await this.inspector.findPaymentsOfSlot(tx, id, true)) {
+				if (heldIds.includes(id) || p.paymentCode === PAY_LATER) payments.set(p.id, p)
+			}
 		}
 		for (const p of payments.values()) {
-			if (p.confirmed) continue
+			if (p.confirmed) {
+				throw new ConflictException("The player was just paid for. Reload the group.")
+			}
 			const started = isPaymentIntentId(p.paymentCode)
 			if (started && !closed.has(p.paymentCode)) {
 				throw new ConflictException("The player just started paying online. Reload the group.")
 			}
 			const fees = await this.checkIn.feesOfPayment(tx, p.id)
+			const passedOn = this.teamFeesToPassOn(event, slotIds, groupSlots, fees)
+			for (const [feeId, slotId] of passedOn) {
+				await this.repository.setFeesSlot(tx, [feeId], slotId)
+				settled.add(feeId)
+			}
 			const isDropped = (f: (typeof fees)[number]) =>
-				f.registrationSlotId !== null && slotIds.includes(f.registrationSlotId)
+				!f.isPaid &&
+				!passedOn.has(f.id) &&
+				f.registrationSlotId !== null &&
+				slotIds.includes(f.registrationSlotId)
 			const dropped = fees.filter(isDropped).map((f) => f.id)
 			await this.checkIn.deleteFees(tx, dropped)
-			dropped.forEach((id) => withdrawn.add(id))
+			dropped.forEach((id) => settled.add(id))
 			const left = fees.filter((f) => !isDropped(f))
 			if (left.length === 0) {
 				await this.checkIn.deletePayment(tx, p.id)
 				continue
 			}
 			const due = calculateAmountDue(left.map((f) => Number(f.amount)))
-			const leftHeld = groupSlots.some(
-				(s) => HELD.includes(s.status) && left.some((f) => f.registrationSlotId === s.id),
-			)
+			const paymentCode = started ? (stillHeld ? REQUESTED : "pending") : p.paymentCode
 			await this.checkIn.updatePayment(tx, p.id, {
 				paymentAmount: due.subtotal.toFixed(2),
-				transactionFee: due.transactionFee.toFixed(2),
-				...(started ? { paymentCode: leftHeld ? REQUESTED : "pending", paymentKey: null } : {}),
+				transactionFee: p.paymentCode === PAY_LATER ? "0.00" : due.transactionFee.toFixed(2),
+				...(started ? { paymentCode, paymentKey: null } : {}),
 			})
+			if (stillHeld && paymentCode === REQUESTED) requests.push(p)
 		}
-		return withdrawn
+		return { settled, requests }
+	}
+
+	/**
+	 * The unpaid required team fees of players being dropped that a teammate takes over: each fee's
+	 * id, with the teammate's slot.
+	 */
+	private teamFeesToPassOn(
+		event: ClubEvent,
+		droppedSlotIds: number[],
+		groupSlots: RegistrationSlotRow[],
+		fees: { id: number; eventFeeId: number; registrationSlotId: number | null; isPaid: number }[],
+	): Map<number, number> {
+		const passedOn = new Map<number, number>()
+		const members = groupSlots.flatMap((s) =>
+			s.playerId === null
+				? []
+				: [{ slotId: s.id, registrationId: s.registrationId!, slot: s.slot, playerId: s.playerId }],
+		)
+		const heldIds = heldPlayers(groupSlots).map((s) => s.id)
+		const teams = teamsOf(members, [], event.teamSize ?? 1)
+		for (const fee of fees) {
+			const slotId = fee.registrationSlotId
+			if (fee.isPaid || slotId === null || !droppedSlotIds.includes(slotId)) continue
+			const eventFee = event.eventFees?.find((f) => f.id === fee.eventFeeId)
+			if (!eventFee?.isRequired || !isTeamFee(event, eventFee.feeType?.name ?? "")) continue
+			const teammate = teams
+				.get(slotId)
+				?.find(
+					(m) =>
+						!droppedSlotIds.includes(m.slotId) &&
+						heldIds.includes(m.slotId) === heldIds.includes(slotId),
+				)
+			if (teammate) passedOn.set(fee.id, teammate.slotId)
+		}
+		return passedOn
 	}
 
 	private async prepareMove(eventId: number, registrationId: number, input: MovePlayersInput) {

@@ -121,7 +121,7 @@ export interface DropPlayersPlan {
 	refundTotal: number
 	/** Paid fees on the dropped players that won't be refunded: not chosen, $0, or paid outside Stripe (settle those directly). */
 	notRefunded: PlannedFee[]
-	/** Unpaid fees of players held for payment: they come off the open payment request. */
+	/** Unpaid fees that come off the open payment request, or off what was to be settled later. */
 	withdrawn: PlannedFee[]
 }
 
