@@ -8,6 +8,17 @@ import { id, listInput, pagingOf, READ, tool, type McpTool } from "./mcp-tool"
 const eventInput = z.object({ eventId: id })
 const pagedInput = z.object({ eventId: id, ...listInput })
 
+/** Whether the value, or any value inside it, contains the term. Field names don't count. */
+function matches(value: unknown, term: string): boolean {
+	if (typeof value === "object" && value !== null) {
+		return Object.values(value).some((v) => matches(v, term))
+	}
+	return (
+		(typeof value === "string" || typeof value === "number") &&
+		String(value).toLowerCase().includes(term)
+	)
+}
+
 /** One page of a report's rows, only those with a value matching the search. */
 function pageOf<T extends object>(
 	rows: T[],
@@ -15,9 +26,7 @@ function pageOf<T extends object>(
 ) {
 	const { offset, pageSize, page } = pagingOf(paging)
 	const term = searchTerm(search)?.toLowerCase()
-	const found = term
-		? rows.filter((row) => JSON.stringify(Object.values(row)).toLowerCase().includes(term))
-		: rows
+	const found = term ? rows.filter((row) => matches(row, term)) : rows
 	return toPage(found.slice(offset, offset + pageSize), found.length, { page, pageSize, offset })
 }
 
@@ -31,7 +40,7 @@ export function reportTools(reports: ReportsService): McpTool[] {
 			name: "get_season_payments",
 			title: "Season payments",
 			description:
-				"A season's confirmed payments added up, for the season and for each event (season sign-up is an event too): how many online (Stripe) payments, the amount paid, the transaction fees charged to payers, refunds sent, and how many payments were made another way, such as cash. amounts maps each amount, in dollars, to how many online payments were made of it: enough to work out payment sizes or what any card fee formula would cost, exactly, without reading each payment. From 2026 on, amounts leave out the transaction fee; before 2026 they include it. Start here for questions about payments across events, then use get_event_payments or get_event_finances for one event's detail.",
+				"A season's confirmed payments added up, for the season and for each event (season sign-up is an event too): how many online (Stripe) payments, the amount paid, the transaction fees charged to payers, refunds sent, and how many payments were made another way, such as cash (waived payments are left out). amounts maps each amount, in dollars, to how many online payments were made of it: enough to work out payment sizes or what any card fee formula would cost, exactly, without reading each payment. From 2026 on, amounts leave out the transaction fee; before 2026 they include it. Start here for questions about payments across events, then use get_event_payments or get_event_finances for one event's detail.",
 			roles: ["event-admin"],
 			annotations: READ,
 			inputSchema: z.object({ season: z.number().int().min(2000).max(2100) }),
@@ -88,7 +97,7 @@ export function reportTools(reports: ReportsService): McpTool[] {
 			name: "get_membership_report",
 			title: "Membership report",
 			description:
-				"The membership report of a season sign-up event (paged): each member's GHIN, age, tee, email, who signed them up and when, whether they are New or Returning from last season, notes, and the amount paid for each fee. search matches any of it.",
+				"The membership report of a season sign-up event, not any other event (paged): each member's GHIN, age, tee, email, who signed them up and when, whether they are New or Returning from last season, notes, and the amount paid for each fee. search matches any of it.",
 			roles: ["club-admin"],
 			annotations: READ,
 			inputSchema: pagedInput,

@@ -288,6 +288,7 @@ describe("MCP over OAuth", () => {
 		}
 		const [ev, empty] = [await createEvent({ teeTimeSplits: "8" }), await createEvent()]
 		await createEvent({ season: 2026 })
+		const signUp = await createEvent({ season: 2028, eventType: "R", teeTimeSplits: "8" })
 		const players = [await createUser(), await createUser(), await createUser()]
 		const { slotIds } = await createRegistration(ev.id, players)
 		await payFee(ev.id, players[0], slotIds[0])
@@ -332,7 +333,16 @@ describe("MCP over OAuth", () => {
 		expect(finances).toMatchObject({ eventId: ev.id })
 		expect(JSON.stringify(finances)).not.toContain("entries")
 		expect(await read("get_event_report", { eventId: ev.id })).toMatchObject({ total: 3 })
-		expect(await read("get_membership_report", { eventId: ev.id })).toMatchObject({ total: 3 })
+		await createRegistration(signUp.id, [players[0]])
+		expect(await read("get_membership_report", { eventId: signUp.id })).toMatchObject({
+			total: 1,
+			items: [{ type: "New" }],
+		})
+		const weeknight = await callTool(tokens.access_token, "get_membership_report", {
+			eventId: ev.id,
+		})
+		expect(weeknight).toMatchObject({ isError: true })
+		expect(weeknight.text).toContain("not a season registration")
 		expect(await read("get_event_change_log", { eventId: ev.id })).toMatchObject({ total: 0 })
 		expect(await read("get_event_skins", { eventId: ev.id })).toEqual([])
 		expect(await read("get_event_notes", { eventId: ev.id })).toEqual([])

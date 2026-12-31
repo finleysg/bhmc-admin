@@ -10,7 +10,7 @@ interface PaymentTotals {
 	/** Refunds sent to Stripe. */
 	refunds: number
 	amountRefunded: number
-	/** Payments made another way (cash at check-in, a check, ...). */
+	/** Payments made another way (cash at check-in, a check, ...), without waived ones. */
 	otherPayments: number
 	/** How many online payments were made of each amount, by dollars ("15.00"), smallest first. */
 	amounts: Record<string, number>
@@ -38,6 +38,9 @@ interface SeasonPayment {
 }
 type SeasonRefund = Omit<SeasonPayment, "transactionFee">
 
+/** What adding a player or a fee with payment waived records: a confirmed payment of $0. */
+const isWaived = (code: string) => /^waived\b/i.test(code.trim())
+
 const toCents = (amount: string) => Math.round(Number(amount) * 100)
 
 function addUp(payments: SeasonPayment[], refunds: SeasonRefund[]): PaymentTotals {
@@ -55,7 +58,7 @@ function addUp(payments: SeasonPayment[], refunds: SeasonRefund[]): PaymentTotal
 		transactionFees: online.reduce((sum, p) => sum + toCents(p.transactionFee), 0) / 100,
 		refunds: sent.length,
 		amountRefunded: sent.reduce((sum, r) => sum + toCents(r.amount), 0) / 100,
-		otherPayments: payments.length - online.length,
+		otherPayments: payments.filter((p) => !isPaymentIntentId(p.code) && !isWaived(p.code)).length,
 		amounts: Object.fromEntries(
 			[...byCents]
 				.sort(([a], [b]) => a - b)

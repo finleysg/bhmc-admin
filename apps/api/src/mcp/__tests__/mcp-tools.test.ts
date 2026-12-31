@@ -646,7 +646,9 @@ describe("McpTools", () => {
 			reports.getPaymentReport.mockResolvedValue(
 				Array.from({ length: 30 }, (_, i) => ({
 					paymentId: i + 1,
-					userName: i === 4 ? "Pat Smith" : "Sam Jones",
+					userName: "Sam Jones",
+					details: [{ player: i === 4 ? "Pat Smith" : "", eventFee: "Skins", isPaid: true }],
+					refunds: [{ refundCode: `re_${i + 1}x`, confirmed: true }],
 				})),
 			)
 			const second = await run("get_event_payments", { eventId: 721, page: 2 })
@@ -655,8 +657,12 @@ describe("McpTools", () => {
 
 			const found = await run("get_event_payments", { eventId: 721, search: "pat" })
 			expect(text(found)).toMatchObject({ total: 1, items: [{ paymentId: 5 }] })
-			const none = await run("get_event_payments", { eventId: 721, search: "userName" })
-			expect(text(none)).toMatchObject({ total: 0, items: [] })
+			const refunded = await run("get_event_payments", { eventId: 721, search: "RE_7x" })
+			expect(text(refunded)).toMatchObject({ total: 1, items: [{ paymentId: 7 }] })
+			for (const search of ["userName", "eventFee", "isPaid", "refundCode"]) {
+				const none = await run("get_event_payments", { eventId: 721, search })
+				expect(text(none)).toMatchObject({ total: 0, items: [] })
+			}
 		})
 
 		it("leaves the finance report's entries out unless asked", async () => {
