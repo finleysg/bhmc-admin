@@ -1,6 +1,6 @@
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm"
 
-import { Inject, Injectable } from "@nestjs/common"
+import { Inject, Injectable, NotFoundException } from "@nestjs/common"
 import { toLocalDatetime } from "../common/datetime"
 import { getAge, getFullName, getPlayerStartName, getPlayerTeamName } from "@repo/domain/functions"
 import {
@@ -55,6 +55,7 @@ import {
 	styleHeaderRow,
 } from "./excel.utils"
 import { buildFinanceReport } from "./finance-report"
+import { buildSeasonPayments, type SeasonPayments } from "./season-payments"
 
 const CURRENCY_FORMAT = "$#,##0.00"
 
@@ -105,7 +106,7 @@ export class ReportsService {
 	private async validateEvent(eventId: number): Promise<void> {
 		const exists = await this.events.exists(eventId)
 		if (!exists) {
-			throw new Error(`Event with id ${eventId} does not exist.`)
+			throw new NotFoundException(`Event with id ${eventId} does not exist.`)
 		}
 	}
 
@@ -196,6 +197,46 @@ export class ReportsService {
 		)
 
 		return rows
+	}
+
+	/** Every event of a season with its confirmed payments added up, in date order. */
+	async getSeasonPayments(season: number): Promise<SeasonPayments> {
+		const db = this.drizzle.db
+		const events = await db
+			.select({
+				eventId: event.id,
+				name: event.name,
+				eventType: event.eventType,
+				startDate: event.startDate,
+			})
+			.from(event)
+			.where(eq(event.season, season))
+			.orderBy(event.startDate, event.id)
+
+		const confirmed = and(eq(event.season, season), eq(payment.confirmed, 1))
+		const payments = await db
+			.select({
+				eventId: payment.eventId,
+				code: payment.paymentCode,
+				amount: payment.paymentAmount,
+				transactionFee: payment.transactionFee,
+			})
+			.from(payment)
+			.innerJoin(event, eq(payment.eventId, event.id))
+			.where(confirmed)
+
+		const refunds = await db
+			.select({
+				eventId: payment.eventId,
+				code: refund.refundCode,
+				amount: refund.refundAmount,
+			})
+			.from(refund)
+			.innerJoin(payment, eq(refund.paymentId, payment.id))
+			.innerJoin(event, eq(payment.eventId, event.id))
+			.where(confirmed)
+
+		return buildSeasonPayments(season, events, payments, refunds)
 	}
 
 	async getMembershipReport(season: number): Promise<MembershipReport> {
