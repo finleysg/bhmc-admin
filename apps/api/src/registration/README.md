@@ -54,6 +54,7 @@ Player lookups for admin pickers stay at `GET /registration/players` and `GET|PA
 | POST   | `/payments`                    | Create payment record          |
 | PUT    | `/payments/:id`                | Update payment details         |
 | POST   | `/payments/:id/payment-intent` | Create Stripe PaymentIntent    |
+| POST   | `/payments/:id/complete-free`  | Complete a $0 sign-up          |
 | POST   | `/payments/customer-session`   | Create Stripe customer session |
 | GET    | `/payments/:id/stripe-amount`  | Get amount in cents with fees  |
 

@@ -1162,6 +1162,11 @@ export class EventPlayerService {
 			}),
 		)
 		const amountDue = calculateAmountDue(charges.flat().map((c) => c.amount))
+		if (input.payment === "request" && amountDue.total === 0) {
+			throw new BadRequestException(
+				"Nothing is due, so there is no payment to request. Choose another payment option.",
+			)
+		}
 
 		let courseId: number | null = null
 		let candidateIds: number[] = []

@@ -220,7 +220,7 @@ export class MailService {
 			subject: `Registration Confirmation: ${event.name}`,
 			template: RegistrationConfirmationEmail({
 				...emailProps,
-				paymentConfirmationCode: payment.paymentCode,
+				paymentConfirmationCode: payment.paymentAmount > 0 ? payment.paymentCode : undefined,
 			}),
 		})
 
@@ -251,7 +251,7 @@ export class MailService {
 			subject: `Registration Update: ${event.name}`,
 			template: RegistrationUpdateEmail({
 				...emailProps,
-				paymentConfirmationCode: payment.paymentCode,
+				paymentConfirmationCode: payment.paymentAmount > 0 ? payment.paymentCode : undefined,
 			}),
 		})
 
@@ -281,8 +281,10 @@ export class MailService {
 		// Build a set of slot IDs that have fees in this payment
 		const paymentSlotIds = new Set(payment.details.map((d) => d.registrationSlotId))
 
-		// Only include slots with fees in this payment
-		const relevantSlots = registration.slots.filter((slot) => paymentSlotIds.has(slot.id))
+		// Only include slots with fees in this payment. A free sign-up may have none: include everyone.
+		const relevantSlots = registration.slots.filter(
+			(slot) => paymentSlotIds.size === 0 || paymentSlotIds.has(slot.id),
+		)
 
 		const players = relevantSlots.map((slot) => ({
 			name: `${slot.player.firstName} ${slot.player.lastName}`,

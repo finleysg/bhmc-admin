@@ -31,6 +31,7 @@ export default function ReviewPage() {
 		setError,
 		updateStep,
 		savePayment,
+		completeFreeSignUp,
 		completeRegistration,
 	} = useRegistration()
 
@@ -78,13 +79,13 @@ export default function ReviewPage() {
 	const handleContinue = useCallback(async () => {
 		setIsContinuing(true)
 		try {
+			const result = await savePayment()
+			const paymentId = result?.id ?? payment!.id
 			if (amountDue.total > 0) {
-				const result = await savePayment()
-				const paymentId = result?.id ?? payment?.id
 				updateStep(PaymentStep)
 				router.replace(`${getEventUrl(clubEvent!)}/${paymentId}/payment`)
 			} else {
-				await savePayment()
+				await completeFreeSignUp(paymentId)
 				updateStep(CompleteStep)
 				completeRegistration()
 				router.replace(getEventUrl(clubEvent!))
@@ -94,7 +95,16 @@ export default function ReviewPage() {
 		} finally {
 			setIsContinuing(false)
 		}
-	}, [amountDue, updateStep, router, clubEvent, payment, completeRegistration, savePayment])
+	}, [
+		amountDue,
+		updateStep,
+		router,
+		clubEvent,
+		payment,
+		completeFreeSignUp,
+		completeRegistration,
+		savePayment,
+	])
 
 	const handleExpired = useCallback(() => {
 		toast.error("Registration expired. Please try again.")

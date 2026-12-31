@@ -17,11 +17,13 @@ import { AmountDue } from "@repo/domain/types"
 
 import type {
 	CreatePaymentIntentRequest,
+	CompleteFreeSignUpRequest,
 	CreatePaymentRequest,
 	PaymentWithDetails,
 	UpdatePaymentRequest,
 } from "@repo/domain/types"
 import type { AuthenticatedRequest } from "../../auth"
+import { FreeSignUpService } from "../services/free-sign-up.service"
 import { PaymentsService } from "../services/payments.service"
 import Stripe from "stripe"
 
@@ -39,7 +41,10 @@ interface CustomerSessionResponse {
 export class UserPaymentsController {
 	private readonly logger = new Logger(UserPaymentsController.name)
 
-	constructor(@Inject(PaymentsService) private readonly service: PaymentsService) {}
+	constructor(
+		@Inject(PaymentsService) private readonly service: PaymentsService,
+		@Inject(FreeSignUpService) private readonly freeSignUps: FreeSignUpService,
+	) {}
 
 	/**
 	 * Create a payment record with details.
@@ -108,6 +113,21 @@ export class UserPaymentsController {
 
 		this.logger.log(`Creating payment intent for payment ${paymentId}`)
 		return this.service.createPaymentIntent(paymentId, dto.eventId, dto.registrationId)
+	}
+
+	/**
+	 * Complete a sign-up with nothing to pay, reserving its spots.
+	 * POST /payments/:id/complete-free
+	 */
+	@Post(":id/complete-free")
+	async completeFree(
+		@Req() req: AuthenticatedRequest,
+		@Param("id", ParseIntPipe) paymentId: number,
+		@Body() dto: CompleteFreeSignUpRequest,
+	): Promise<{ success: boolean }> {
+		this.logger.log(`Completing free sign-up ${dto.registrationId} (payment ${paymentId})`)
+		await this.freeSignUps.complete(paymentId, dto.registrationId, req.user)
+		return { success: true }
 	}
 
 	/**

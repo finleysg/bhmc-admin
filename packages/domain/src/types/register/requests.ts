@@ -34,6 +34,13 @@ export interface CreatePaymentIntentRequest {
 }
 
 /**
+ * Request model for completing a sign-up with nothing to pay.
+ */
+export interface CompleteFreeSignUpRequest {
+	registrationId: number
+}
+
+/**
  * Detail for a single payment item.
  */
 export interface PaymentDetailRequest {
