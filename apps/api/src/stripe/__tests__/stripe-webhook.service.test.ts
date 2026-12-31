@@ -8,6 +8,7 @@ import type { ClubEvent, RegistrationWithSlots, CompletePayment } from "@repo/do
 import type Stripe from "stripe"
 
 import { OrphanedRegistrationError } from "../../registration/errors/registration.errors"
+import { SignUpConfirmationService } from "../../registration/services/sign-up-confirmation.service"
 import { StripeWebhookService } from "../stripe-webhook.service"
 
 // =============================================================================
@@ -174,8 +175,13 @@ describe("StripeWebhookService", () => {
 		mockConfigService = createMockConfigService()
 
 		service = new StripeWebhookService(
-			mockAdminRegistrationService as never,
-			mockChangeLogService as never,
+			new SignUpConfirmationService(
+				mockAdminRegistrationService as never,
+				mockChangeLogService as never,
+				mockAuthUserService as never,
+				mockEventsService as never,
+				mockMailService as never,
+			),
 			mockPaymentsService as never,
 			mockRefundService as never,
 			mockAuthUserService as never,

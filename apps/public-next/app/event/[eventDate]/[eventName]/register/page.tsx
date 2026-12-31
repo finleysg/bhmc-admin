@@ -35,7 +35,7 @@ import { BirthDateForm } from "../components/birth-date-form"
 import { CancelButton } from "../components/cancel-button"
 import { FriendPicker } from "../components/friend-picker"
 import { PlayerPicker } from "../components/player-picker"
-import { RegistrationCountdown } from "../components/registration-countdown"
+import { expiredMessage, RegistrationCountdown } from "../components/registration-countdown"
 import { SlotGroup } from "../components/slot-group"
 
 export default function RegisterPage() {
@@ -47,6 +47,7 @@ export default function RegisterPage() {
 		payment,
 		mode,
 		error,
+		isAddingPlayers,
 		selectedStart,
 		selectedSession,
 		addPlayer,
@@ -100,6 +101,8 @@ export default function RegisterPage() {
 	const [needsBirthDate, setNeedsBirthDate] = useState(false)
 	const [underAgeMessage, setUnderAgeMessage] = useState<string | null>(null)
 	useEffect(() => {
+		// Once there is a registration, losing it (canceled, expired) must not start another.
+		if (registration) creatingRef.current = true
 		if (registration || !clubEvent || needsBirthDate) return
 
 		// If a session param is specified but not yet selected, wait for the session selection
@@ -232,11 +235,12 @@ export default function RegisterPage() {
 
 	// Handle expiration
 	const handleExpired = useCallback(() => {
-		void cancelRegistration("timeout", "new").then(() => {
-			toast.error("Registration expired. Please try again.")
+		void cancelRegistration("timeout", mode).then((cancelled) => {
+			if (mode === "edit" && !cancelled) return
+			toast.error(expiredMessage(mode))
 			router.replace(getEventUrl(clubEvent!))
 		})
-	}, [cancelRegistration, clubEvent, router])
+	}, [cancelRegistration, clubEvent, mode, router])
 
 	// Handle cancel
 	const handleCanceled = useCallback(() => {
@@ -367,7 +371,7 @@ export default function RegisterPage() {
 					</CardContent>
 					<CardFooter className="flex flex-col gap-4">
 						{/* Countdown */}
-						{registration.expires && (
+						{(mode === "new" || isAddingPlayers) && registration.expires && (
 							<RegistrationCountdown expires={registration.expires} onExpired={handleExpired} />
 						)}
 

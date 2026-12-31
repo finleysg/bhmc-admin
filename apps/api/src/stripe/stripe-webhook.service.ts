@@ -2,24 +2,15 @@ import { Inject, Injectable, Logger } from "@nestjs/common"
 import { ConfigService } from "@nestjs/config"
 import Stripe from "stripe"
 
-import {
-	type CompletePayment,
-	type CompleteRegistration,
-	EventTypeChoices,
-	NotificationTypeChoices,
-	RegistrationStatusChoices,
-} from "@repo/domain/types"
-
 import { wrapError } from "../common/errors"
 import { AuthUserService } from "../auth"
 import { EventsService } from "../events"
 import { MailService } from "../mail"
 import {
-	AdminRegistrationService,
-	ChangeLogService,
 	OrphanedRegistrationError,
 	PaymentsService,
 	RefundService,
+	SignUpConfirmationService,
 } from "../registration"
 
 @Injectable()
@@ -27,8 +18,7 @@ export class StripeWebhookService {
 	private readonly logger = new Logger(StripeWebhookService.name)
 
 	constructor(
-		@Inject(AdminRegistrationService) private adminRegistrationService: AdminRegistrationService,
-		@Inject(ChangeLogService) private changeLogService: ChangeLogService,
+		@Inject(SignUpConfirmationService) private confirmations: SignUpConfirmationService,
 		@Inject(PaymentsService) private paymentsService: PaymentsService,
 		@Inject(RefundService) private refundService: RefundService,
 		@Inject(AuthUserService) private authUserService: AuthUserService,
@@ -75,7 +65,7 @@ export class StripeWebhookService {
 			throw error
 		}
 
-		await this.sendConfirmationEmail(registrationId, paymentRecord.id)
+		await this.confirmations.send(registrationId, paymentRecord.id)
 	}
 
 	private async alertOrphanedPayment(
@@ -226,104 +216,5 @@ export class StripeWebhookService {
 			const wrapped = wrapError(error, `sendRefundNotification for refund ${refundCode}`)
 			this.logger.error({ message: wrapped.message, cause: wrapped.cause, stack: wrapped.stack })
 		}
-	}
-
-	private async sendConfirmationEmail(registrationId: number, paymentId: number): Promise<void> {
-		try {
-			const { registration, payment } =
-				await this.adminRegistrationService.getCompleteRegistrationAndPayment(
-					registrationId,
-					paymentId,
-				)
-
-			const user = await this.authUserService.findById(payment.userId)
-
-			if (!user) {
-				this.logger.warn(`User ${payment.userId} not found for confirmation email`)
-				return
-			}
-
-			const event = await this.eventsService.getCompleteClubEventById(payment.eventId, false)
-			const year = new Date(event.startDate).getFullYear().toString()
-
-			if (event.eventType === EventTypeChoices.SEASON_REGISTRATION) {
-				const playerIds = registration.slots
-					.filter((s) => s.status === RegistrationStatusChoices.RESERVED && s.playerId)
-					.map((s) => s.playerId!)
-				await this.adminRegistrationService.updateMembershipStatus(playerIds, +year)
-			}
-
-			this.logger.log(
-				`Sending confirmation email for notification type ${payment.notificationType} to ${user.email}.`,
-			)
-
-			switch (payment.notificationType) {
-				case NotificationTypeChoices.RETURNING_MEMBER:
-					await this.mailService.sendWelcomeBackEmail(
-						{ firstName: user.firstName, email: user.email },
-						year,
-					)
-					break
-				case NotificationTypeChoices.NEW_MEMBER:
-					await this.mailService.sendWelcomeEmail(
-						{ firstName: user.firstName, email: user.email },
-						year,
-					)
-					break
-				case NotificationTypeChoices.MATCH_PLAY:
-					await this.mailService.sendMatchPlayEmail(
-						{ firstName: user.firstName, email: user.email },
-						year,
-					)
-					break
-				case NotificationTypeChoices.UPDATED_REGISTRATION:
-					await this.mailService.sendRegistrationUpdate(user, event, registration, payment)
-					void this.logRegistrationUpdate(registration, payment)
-					break
-				case NotificationTypeChoices.SIGNUP_CONFIRMATION:
-					await this.mailService.sendRegistrationConfirmation(user, event, registration, payment)
-					break
-				case NotificationTypeChoices.ADMIN:
-					// The admin flows take care of notifications
-					this.logger.log(`No email sent for admin payment ${payment.id} to ${user.email}.`)
-					break
-				default:
-					this.logger.warn(`Missing notification type for payment ${payment.id} to ${user.email}.`)
-			}
-
-			this.logger.log(`Confirmation email sent for payment ${payment.id} to ${user.email}.`)
-		} catch (error) {
-			const wrapped = wrapError(error, `sendConfirmationEmail for payment ${paymentId}`)
-			this.logger.error({ message: wrapped.message, cause: wrapped.cause, stack: wrapped.stack })
-		}
-	}
-
-	private async logRegistrationUpdate(
-		registration: CompleteRegistration,
-		payment: CompletePayment,
-	): Promise<void> {
-		const paymentSlotIds = new Set(payment.details.map((d) => d.registrationSlotId))
-		const relevantSlots = registration.slots.filter((slot) => paymentSlotIds.has(slot.id))
-
-		const players = relevantSlots.map((slot) => ({
-			name: `${slot.player.firstName} ${slot.player.lastName}`,
-			fees: slot.fees
-				.filter((fee) => fee.paymentId === payment.id)
-				.map((fee) => ({
-					name: fee.eventFee.feeType.name,
-					amount: fee.amount,
-				})),
-		}))
-
-		const startInfo = await this.changeLogService.resolveStartInfo(registration.id, payment.eventId)
-
-		void this.changeLogService.log({
-			eventId: payment.eventId,
-			registrationId: registration.id,
-			action: "update_fees",
-			actorId: payment.userId,
-			isAdmin: false,
-			details: { players, ...startInfo },
-		})
 	}
 }

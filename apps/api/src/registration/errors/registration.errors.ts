@@ -129,6 +129,15 @@ export class PaymentInFlightError extends HttpException {
 	}
 }
 
+export class SpotsReleasedError extends HttpException {
+	constructor() {
+		super(
+			"The time to pay ran out and the spots were released. You have not been charged. Please start again.",
+			HttpStatus.CONFLICT,
+		)
+	}
+}
+
 export class OrphanedRegistrationError extends HttpException {
 	constructor(registrationId: number, paymentId: number) {
 		// Why 500: thrown from the Stripe webhook so Stripe retries delivery

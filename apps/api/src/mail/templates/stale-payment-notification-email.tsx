@@ -8,6 +8,7 @@ interface StalePaymentNotificationEmailProps {
 	eventDate: string
 	registrationDate: string
 	registrationId: number
+	players: string[]
 	paymentCode: string | null
 }
 
@@ -16,6 +17,7 @@ export function StalePaymentNotificationEmail({
 	eventDate,
 	registrationDate,
 	registrationId,
+	players,
 	paymentCode,
 }: StalePaymentNotificationEmailProps) {
 	return (
@@ -24,9 +26,14 @@ export function StalePaymentNotificationEmail({
 				Failed Payment Alert
 			</Heading>
 			<Text style={paragraph}>
-				The registration payment failed. You are NOT signed up for the event below:
+				The registration payment was not completed, and no money was taken. The players below are
+				NOT signed up for this event:
 			</Text>
 
+			<Row style={tableRow}>
+				<Column style={labelCell}>Players:</Column>
+				<Column style={valueCell}>{players.join(", ")}</Column>
+			</Row>
 			<Row style={tableRow}>
 				<Column style={labelCell}>Event:</Column>
 				<Column style={valueCell}>{eventName}</Column>

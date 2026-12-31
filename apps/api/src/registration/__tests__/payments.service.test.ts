@@ -166,7 +166,7 @@ const createMockRegistrationRepository = () => ({
 	updateRegistrationSlots: jest.fn(),
 	updateRegistration: jest.fn(),
 	findRegistrationById: jest.fn(),
-	findRegistrationSlotsByRegistrationId: jest.fn(),
+	findRegistrationSlotsByRegistrationId: jest.fn().mockResolvedValue([{ id: 1, status: "P" }]),
 })
 
 const createMockEventsService = () => ({
@@ -751,8 +751,8 @@ describe("PaymentsService", () => {
 			return mocks
 		}
 
-		it.each(["requires_payment_method", "requires_confirmation", "requires_action"])(
-			"keeps the intent when Stripe says %s",
+		it.each(["requires_payment_method", "requires_confirmation"])(
+			"keeps the intent when Stripe says %s, and dates the payment from the retry",
 			async (status) => {
 				const { service, stripeService, paymentsRepo } = setup(status)
 
@@ -760,9 +760,29 @@ describe("PaymentsService", () => {
 
 				expect(stripeService.updatePaymentIntentAmount).toHaveBeenCalledWith("pi_old", 10320)
 				expect(stripeService.createPaymentIntent).not.toHaveBeenCalled()
+				expect(stripeService.cancelPaymentIntent).not.toHaveBeenCalled()
 				expect(paymentsRepo.updatePaymentIntent).not.toHaveBeenCalled()
+				expect(paymentsRepo.updatePayment).toHaveBeenCalledWith(
+					1,
+					expect.objectContaining({ paymentDate: expect.any(String) }),
+				)
 			},
 		)
+
+		it("replaces an intent left waiting on the member, whose amount Stripe won't change", async () => {
+			const { service, stripeService, paymentsRepo } = setup("requires_action")
+
+			await service.createPaymentIntent(1, 100, 1)
+
+			expect(stripeService.updatePaymentIntentAmount).not.toHaveBeenCalled()
+			expect(stripeService.cancelPaymentIntent).toHaveBeenCalledWith("pi_old")
+			expect(paymentsRepo.updatePaymentIntent).toHaveBeenCalledWith(
+				1,
+				"pi_old",
+				"pi_new",
+				"pi_new_secret",
+			)
+		})
 
 		it.each(["succeeded", "processing"])("refuses when Stripe says %s", async (status) => {
 			const { service, stripeService, paymentsRepo } = setup(status)
@@ -775,9 +795,11 @@ describe("PaymentsService", () => {
 		})
 
 		it("creates a new intent when the old one was canceled", async () => {
-			const { service, paymentsRepo } = setup("canceled")
+			const { service, stripeService, paymentsRepo } = setup("canceled")
 
 			await service.createPaymentIntent(1, 100, 1)
+
+			expect(stripeService.cancelPaymentIntent).not.toHaveBeenCalled()
 
 			expect(paymentsRepo.updatePaymentIntent).toHaveBeenCalledWith(
 				1,

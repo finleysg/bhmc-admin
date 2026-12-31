@@ -21,13 +21,15 @@ interface CancelButtonProps {
 }
 
 export function CancelButton({ mode, onCanceled }: CancelButtonProps) {
-	const { cancelRegistration } = useRegistration()
+	const { cancelRegistration, isAddingPlayers } = useRegistration()
 
 	const title = mode === "new" ? "Cancel Registration?" : "Cancel Changes?"
 	const description =
 		mode === "new"
 			? "This will release your reserved spots and return to the event detail page."
-			: "This will discard your changes and return to the event detail page."
+			: isAddingPlayers
+				? "This will remove the players you added and return to the event detail page."
+				: "This will discard your changes and return to the event detail page."
 
 	const handleConfirm = () => {
 		// Wait for the cancel result before navigating. If the API refuses

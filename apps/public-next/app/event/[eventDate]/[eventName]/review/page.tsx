@@ -15,7 +15,7 @@ import { useRegistration } from "@/lib/registration/registration-context"
 import { CompleteStep, PaymentStep, RegisterStep } from "@/lib/registration/registration-reducer"
 import { AmountDue } from "../components/amount-due"
 import { CancelButton } from "../components/cancel-button"
-import { RegistrationCountdown } from "../components/registration-countdown"
+import { expiredMessage, RegistrationCountdown } from "../components/registration-countdown"
 import { ReviewSlotLineItem } from "../components/review-slot-line-item"
 
 export default function ReviewPage() {
@@ -27,10 +27,13 @@ export default function ReviewPage() {
 		payment,
 		mode,
 		error,
+		isAddingPlayers,
+		cancelRegistration,
 		selectedStart,
 		setError,
 		updateStep,
 		savePayment,
+		completeFreeSignUp,
 		completeRegistration,
 	} = useRegistration()
 
@@ -78,13 +81,13 @@ export default function ReviewPage() {
 	const handleContinue = useCallback(async () => {
 		setIsContinuing(true)
 		try {
+			const result = await savePayment()
+			const paymentId = result?.id ?? payment!.id
 			if (amountDue.total > 0) {
-				const result = await savePayment()
-				const paymentId = result?.id ?? payment?.id
 				updateStep(PaymentStep)
 				router.replace(`${getEventUrl(clubEvent!)}/${paymentId}/payment`)
 			} else {
-				await savePayment()
+				await completeFreeSignUp(paymentId)
 				updateStep(CompleteStep)
 				completeRegistration()
 				router.replace(getEventUrl(clubEvent!))
@@ -94,12 +97,30 @@ export default function ReviewPage() {
 		} finally {
 			setIsContinuing(false)
 		}
-	}, [amountDue, updateStep, router, clubEvent, payment, completeRegistration, savePayment])
+	}, [
+		amountDue,
+		updateStep,
+		router,
+		clubEvent,
+		payment,
+		completeFreeSignUp,
+		completeRegistration,
+		savePayment,
+	])
 
 	const handleExpired = useCallback(() => {
-		toast.error("Registration expired. Please try again.")
-		router.replace(clubEvent ? getEventUrl(clubEvent) : "../")
-	}, [clubEvent, router])
+		const leave = () => {
+			toast.error(expiredMessage(mode))
+			router.replace(clubEvent ? getEventUrl(clubEvent) : "../")
+		}
+		if (mode === "edit") {
+			void cancelRegistration("timeout", mode).then((cancelled) => {
+				if (cancelled) leave()
+			})
+		} else {
+			leave()
+		}
+	}, [cancelRegistration, clubEvent, mode, router])
 
 	const handleCanceled = useCallback(() => {
 		router.replace(clubEvent ? getEventUrl(clubEvent) : "../")
@@ -160,7 +181,7 @@ export default function ReviewPage() {
 			</CardContent>
 			<CardFooter className="flex flex-col gap-4">
 				{/* Countdown */}
-				{mode === "new" && registration.expires && (
+				{(mode === "new" || isAddingPlayers) && registration.expires && (
 					<RegistrationCountdown expires={registration.expires} onExpired={handleExpired} />
 				)}
 

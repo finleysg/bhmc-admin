@@ -176,6 +176,16 @@ describe("getAmount", () => {
 		expect(getAmount(fee, player)).toBe(20)
 	})
 
+	it("returns a $0 override amount", () => {
+		const fee = createEventFee({
+			amount: 25,
+			overrideAmount: 0,
+			overrideRestriction: FeeRestrictionChoices.MEMBERS,
+		})
+		expect(getAmount(fee, createPlayer({ isMember: true }))).toBe(0)
+		expect(getAmount(fee, createPlayer({ isMember: false }))).toBe(25)
+	})
+
 	it("returns override amount for senior when restriction is SENIORS", () => {
 		// Born 65 years ago
 		const birthDate = new Date()
