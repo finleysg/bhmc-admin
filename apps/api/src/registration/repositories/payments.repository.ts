@@ -91,16 +91,27 @@ export class PaymentsRepository {
 		await this.drizzle.db.update(payment).set(data).where(eq(payment.id, paymentId))
 	}
 
-	/** False, saving nothing, when the payment is gone or was paid (its players were dropped, say). */
+	/**
+	 * Saves a new intent on its payment. False, saving nothing, when the payment is gone, was paid,
+	 * or no longer has the code it replaces (its players were dropped, or another window started
+	 * paying, say).
+	 */
 	async updatePaymentIntent(
 		paymentId: number,
+		replacedCode: string,
 		paymentCode: string,
 		paymentKey: string,
 	): Promise<boolean> {
 		const [result] = await this.drizzle.db
 			.update(payment)
 			.set({ paymentCode, paymentKey })
-			.where(and(eq(payment.id, paymentId), eq(payment.confirmed, 0)))
+			.where(
+				and(
+					eq(payment.id, paymentId),
+					eq(payment.paymentCode, replacedCode),
+					eq(payment.confirmed, 0),
+				),
+			)
 		return result.affectedRows > 0
 	}
 

@@ -71,7 +71,10 @@ test("shows Payment Failed on requires_payment_method status", async () => {
 	})
 
 	const retryLink = screen.getByRole("link", { name: /try again/i })
-	expect(retryLink).toBeTruthy()
+	const completeUrl = "https://site.test/registration/1/payment/2/complete?payment_intent=pi_1"
+	expect(new URL(retryLink.getAttribute("href")!, completeUrl).pathname).toBe(
+		"/registration/1/payment/2/",
+	)
 })
 
 test("shows error when client secret is missing", async () => {

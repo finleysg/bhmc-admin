@@ -29,6 +29,7 @@ import {
 	PaymentNotFoundError,
 	SpotsReleasedError,
 } from "../errors/registration.errors"
+import { isPaymentIntentId } from "../inspector/stripe-check"
 import { toPayment, toPaymentWithDetails, toRegistrationFee } from "../mappers"
 import { PaymentsRepository } from "../repositories/payments.repository"
 import { RegistrationRepository } from "../repositories/registration.repository"
@@ -228,7 +229,8 @@ export class PaymentsService {
 	}
 
 	/**
-	 * Create a Stripe PaymentIntent and transition to AWAITING_PAYMENT.
+	 * Create a Stripe PaymentIntent and transition to AWAITING_PAYMENT. A payment already started
+	 * and not finished (a declined card, say) keeps its PaymentIntent, so it can't be paid twice.
 	 */
 	async createPaymentIntent(
 		paymentId: number,
@@ -242,6 +244,12 @@ export class PaymentsService {
 
 		await this.assertSpotsHeld(paymentId, registrationId)
 
+		const started = isPaymentIntentId(payment.paymentCode)
+			? await this.unfinishedStatus(payment.paymentCode)
+			: null
+		// Stripe only lets the amount be set before the payment is confirmed.
+		const canRetry = started === "requires_payment_method" || started === "requires_confirmation"
+
 		const event = await this.events.getCompleteClubEventById(eventId, false)
 		const { amountCents, amountDue } = await this.getStripeAmount(paymentId)
 
@@ -249,7 +257,21 @@ export class PaymentsService {
 		await this.paymentRepository.updatePayment(paymentId, {
 			paymentAmount: amountDue.subtotal.toFixed(2),
 			transactionFee: amountDue.transactionFee.toFixed(2),
+			// The PaymentIntent keeps its first start time, and StalePaymentService goes by the later
+			// of the two: a retry must not be ended as abandoned.
+			...(canRetry ? { paymentDate: toDbString(new Date()) } : {}),
 		})
+
+		if (canRetry) {
+			const intent = await this.stripe.updatePaymentIntentAmount(payment.paymentCode, amountCents)
+			// The first try ended a member's own time limit already; a payment request still has its own.
+			await this.paymentProcessing(registrationId, eventId, { paymentId, keepExpiry: true })
+			return intent
+		}
+
+		// A try left waiting on the member (a bank's check they walked away from) can't take a new
+		// amount. It is ended, so it can't be paid as well as the one that replaces it.
+		if (started !== null) await this.stripe.cancelPaymentIntent(payment.paymentCode)
 
 		// Get user for description and player for Stripe customer
 		let userName = "Unknown"
@@ -289,9 +311,10 @@ export class PaymentsService {
 			email,
 		)
 
-		// Store payment intent ID, unless the payment went away while Stripe created the intent
+		// Store payment intent ID, unless the payment changed while Stripe created the intent
 		const saved = await this.paymentRepository.updatePaymentIntent(
 			paymentId,
+			payment.paymentCode,
 			result.id,
 			result.client_secret!, // This was validated in the `createPaymentIntent` call
 		)
@@ -303,7 +326,7 @@ export class PaymentsService {
 				this.logger.error(`Could not cancel unused payment intent ${result.id}`, error)
 			}
 			throw new ConflictException(
-				"This payment is no longer open. Reload the page, or contact the club.",
+				"This payment just changed. Reload the page and try again, or contact the club.",
 			)
 		}
 
@@ -314,6 +337,25 @@ export class PaymentsService {
 		})
 
 		return result
+	}
+
+	/**
+	 * The status of a started PaymentIntent that wasn't paid, or null when it was canceled. Throws
+	 * when it was paid, or the payment is being processed.
+	 */
+	private async unfinishedStatus(
+		paymentIntentId: string,
+	): Promise<Stripe.PaymentIntent.Status | null> {
+		const { status } = await this.stripe.retrievePaymentIntent(paymentIntentId)
+		if (status === "succeeded") {
+			throw new BadRequestException("This payment has already been made")
+		}
+		if (status === "processing") {
+			throw new BadRequestException(
+				"This payment is being processed. There is no need to pay again.",
+			)
+		}
+		return status === "canceled" ? null : status
 	}
 
 	/**
@@ -497,7 +539,8 @@ export class PaymentsService {
 	}
 
 	/**
-	 * Validate and return admin payment details for the standalone payment flow.
+	 * Validate and return admin payment details for the standalone payment flow. A payment that
+	 * was started stays available until Stripe has the money.
 	 */
 	async getAdminPaymentDetails(
 		paymentId: number,
@@ -519,7 +562,8 @@ export class PaymentsService {
 			throw new ForbiddenException("This payment is not associated with your account")
 		}
 
-		if (payment.paymentCode.toLowerCase() !== "requested") {
+		const started = isPaymentIntentId(payment.paymentCode)
+		if (!started && payment.paymentCode.toLowerCase() !== "requested") {
 			throw new BadRequestException("This payment has already been processed or is not available")
 		}
 
@@ -537,6 +581,8 @@ export class PaymentsService {
 				"This registration has expired. Please contact an administrator.",
 			)
 		}
+
+		if (started) await this.unfinishedStatus(payment.paymentCode)
 
 		const event = await this.events.getEventById(reg.eventId)
 
