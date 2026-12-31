@@ -2,9 +2,18 @@
 
 import { useEffect, useState } from "react"
 
+import type { RegistrationMode } from "@/lib/registration/types"
+
 interface RegistrationCountdownProps {
 	expires: string
 	onExpired: () => void
+}
+
+/** What to tell a member whose time ran out: signing up, or adding players to their group. */
+export function expiredMessage(mode: RegistrationMode): string {
+	return mode === "edit"
+		? "Time ran out, so the players you added were removed. Please try again."
+		: "Registration expired. Please try again."
 }
 
 function parseUtc(timestamp: string): number {

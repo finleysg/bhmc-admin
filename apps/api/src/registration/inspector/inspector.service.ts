@@ -390,7 +390,7 @@ export class InspectorService {
 	 * fee is recorded at $0, so it adds nothing to the money collected.
 	 *
 	 * Only for a Reserved slot of a registration with no Pending or Awaiting payment
-	 * slots: expiry cleanup deletes every payment of such a registration.
+	 * slots, whose payment is still open.
 	 */
 	async addFee(
 		eventId: number,

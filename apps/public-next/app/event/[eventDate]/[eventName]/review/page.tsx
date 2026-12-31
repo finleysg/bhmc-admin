@@ -15,7 +15,7 @@ import { useRegistration } from "@/lib/registration/registration-context"
 import { CompleteStep, PaymentStep, RegisterStep } from "@/lib/registration/registration-reducer"
 import { AmountDue } from "../components/amount-due"
 import { CancelButton } from "../components/cancel-button"
-import { RegistrationCountdown } from "../components/registration-countdown"
+import { expiredMessage, RegistrationCountdown } from "../components/registration-countdown"
 import { ReviewSlotLineItem } from "../components/review-slot-line-item"
 
 export default function ReviewPage() {
@@ -27,6 +27,8 @@ export default function ReviewPage() {
 		payment,
 		mode,
 		error,
+		isAddingPlayers,
+		cancelRegistration,
 		selectedStart,
 		setError,
 		updateStep,
@@ -107,9 +109,18 @@ export default function ReviewPage() {
 	])
 
 	const handleExpired = useCallback(() => {
-		toast.error("Registration expired. Please try again.")
-		router.replace(clubEvent ? getEventUrl(clubEvent) : "../")
-	}, [clubEvent, router])
+		const leave = () => {
+			toast.error(expiredMessage(mode))
+			router.replace(clubEvent ? getEventUrl(clubEvent) : "../")
+		}
+		if (mode === "edit") {
+			void cancelRegistration("timeout", mode).then((cancelled) => {
+				if (cancelled) leave()
+			})
+		} else {
+			leave()
+		}
+	}, [cancelRegistration, clubEvent, mode, router])
 
 	const handleCanceled = useCallback(() => {
 		router.replace(clubEvent ? getEventUrl(clubEvent) : "../")
@@ -170,7 +181,7 @@ export default function ReviewPage() {
 			</CardContent>
 			<CardFooter className="flex flex-col gap-4">
 				{/* Countdown */}
-				{mode === "new" && registration.expires && (
+				{(mode === "new" || isAddingPlayers) && registration.expires && (
 					<RegistrationCountdown expires={registration.expires} onExpired={handleExpired} />
 				)}
 

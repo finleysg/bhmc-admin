@@ -82,3 +82,10 @@ export interface UpdateNotesRequest {
 export interface AddPlayersRequest {
 	players: { id: number }[]
 }
+
+/**
+ * Request model for releasing players added to a registration group and not paid for.
+ */
+export interface ReleasePlayersRequest {
+	players: { id: number }[]
+}

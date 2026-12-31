@@ -24,7 +24,7 @@ const createMockRepository = () => {
 }
 
 const createMockPaymentsRepository = () => ({
-	findPaymentsForRegistration: jest.fn().mockResolvedValue([]),
+	findPaymentsForSlots: jest.fn().mockResolvedValue([]),
 	deletePaymentDetailsByPayment: jest.fn().mockResolvedValue(undefined),
 	deletePayment: jest.fn().mockResolvedValue(undefined),
 })

@@ -53,6 +53,17 @@ export class PaymentsRepository {
 			.then((rows) => rows.map((r) => r.payment))
 	}
 
+	/** Payments with a fee for any of these slots. */
+	async findPaymentsForSlots(slotIds: number[]): Promise<PaymentRow[]> {
+		if (slotIds.length === 0) return []
+		return this.drizzle.db
+			.selectDistinct({ payment })
+			.from(payment)
+			.innerJoin(registrationFee, eq(payment.id, registrationFee.paymentId))
+			.where(inArray(registrationFee.registrationSlotId, slotIds))
+			.then((rows) => rows.map((r) => r.payment))
+	}
+
 	async findPaymentWithDetailsById(paymentId: number): Promise<PaymentRowWithDetails | null> {
 		const results = await this.drizzle.db
 			.select({
