@@ -1,5 +1,6 @@
 import {
 	BadRequestException,
+	ConflictException,
 	ForbiddenException,
 	Inject,
 	Injectable,
@@ -276,12 +277,23 @@ export class PaymentsService {
 			email,
 		)
 
-		// Store payment intent ID
-		await this.paymentRepository.updatePaymentIntent(
+		// Store payment intent ID, unless the payment went away while Stripe created the intent
+		const saved = await this.paymentRepository.updatePaymentIntent(
 			paymentId,
 			result.id,
 			result.client_secret!, // This was validated in the `createPaymentIntent` call
 		)
+		if (!saved) {
+			try {
+				await this.stripe.cancelPaymentIntent(result.id)
+			} catch (error) {
+				// Nobody has its client secret, so it can't be paid.
+				this.logger.error(`Could not cancel unused payment intent ${result.id}`, error)
+			}
+			throw new ConflictException(
+				"This payment is no longer open. Reload the page, or contact the club.",
+			)
+		}
 
 		// Transition slots to AWAITING_PAYMENT
 		await this.paymentProcessing(registrationId, eventId)

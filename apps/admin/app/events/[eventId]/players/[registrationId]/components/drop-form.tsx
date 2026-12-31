@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 
-import type { EventGroupSlot } from "@repo/domain/types"
+import { RegistrationStatusChoices, type EventGroupSlot } from "@repo/domain/types"
 
 import { useFormAction } from "@/components/forms/use-form-action"
 import { Alert, AlertDescription } from "@/components/shadcn/alert"
@@ -40,6 +40,12 @@ export function DropForm({
 	)
 	const toggle = (list: number[], id: number, on: boolean) =>
 		on ? [...list, id] : list.filter((x) => x !== id)
+	// Players who haven't paid yet share one payment request, so they are dropped together.
+	const unpaid = players
+		.filter((s) => s.status !== RegistrationStatusChoices.RESERVED)
+		.map((s) => s.id)
+	const toggleDrop = (id: number, on: boolean) =>
+		(unpaid.includes(id) ? unpaid : [id]).reduce((list, x) => toggle(list, x, on), dropping)
 
 	const refunds = players
 		.filter((s) => dropping.includes(s.id))
@@ -64,13 +70,19 @@ export function DropForm({
 												name="slotId"
 												value={String(slot.id)}
 												checked={on}
-												onCheckedChange={(c) => setDropping(toggle(dropping, slot.id, c === true))}
+												onCheckedChange={(c) => setDropping(toggleDrop(slot.id, c === true))}
 												disabled={isPending}
 											/>
 											<FieldLabel htmlFor={`drop-${slot.id}`} className="font-medium">
 												{slot.playerName}
 											</FieldLabel>
 										</Field>
+										{slot.status !== RegistrationStatusChoices.RESERVED && (
+											<p className="ml-7 text-sm text-muted-foreground">
+												Not paid yet, so there is nothing to refund.
+												{unpaid.length > 1 && " Dropped together with the others not paid yet."}
+											</p>
+										)}
 										{paid.length > 0 && (
 											<ul className="ml-7 space-y-1 text-sm">
 												{paid.map((fee) =>
