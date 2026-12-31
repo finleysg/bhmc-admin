@@ -22,9 +22,12 @@ interface AdminRegistrationNotificationEmailProps {
 	eventHoleOrStart?: string
 	requiredFees: string
 	optionalFees: string
-	transactionFees: string
+	/** Left out when nothing is paid online. */
+	transactionFees?: string
 	totalFees: string
 	paymentUrl?: string
+	/** Where payment stands, when no online payment is requested. */
+	paymentNote?: string
 	players: Player[]
 }
 
@@ -48,6 +51,7 @@ export function AdminRegistrationNotificationEmail({
 	transactionFees,
 	totalFees,
 	paymentUrl,
+	paymentNote,
 	players,
 }: AdminRegistrationNotificationEmailProps) {
 	return (
@@ -90,14 +94,18 @@ export function AdminRegistrationNotificationEmail({
 				<Column style={labelCell}>Optional Fees:</Column>
 				<Column style={paymentCell}>{optionalFees}</Column>
 			</Row>
-			<Row style={tableRow}>
-				<Column style={labelCell}>Transaction Fees:</Column>
-				<Column style={paymentCell}>{transactionFees}</Column>
-			</Row>
+			{transactionFees && (
+				<Row style={tableRow}>
+					<Column style={labelCell}>Transaction Fees:</Column>
+					<Column style={paymentCell}>{transactionFees}</Column>
+				</Row>
+			)}
 			<Row style={tableRow}>
 				<Column style={labelCell}>Total Event Cost:</Column>
 				<Column style={paymentCell}>{totalFees}</Column>
 			</Row>
+
+			{paymentNote && <Text style={paragraph}>{paymentNote}</Text>}
 
 			<Text style={paragraph}>&nbsp;</Text>
 

@@ -1,4 +1,5 @@
 import type { RegistrationStatusValue } from "./choices"
+import type { DirectPaymentMethod } from "./direct-payment"
 
 /** One player on an event's player list: a Reserved slot with a player. */
 export interface EventPlayerRow {
@@ -20,6 +21,8 @@ export interface EventGroupFee {
 	feeTypeName: string
 	amount: number
 	isPaid: boolean
+	/** Not paid, and not owed: the club covers it. */
+	isWaived: boolean
 	paymentId: number
 	/** Paid through Stripe, so it can be refunded from here. Other paid fees are settled directly. */
 	refundable: boolean
@@ -143,6 +146,16 @@ export interface SwapPlayersPlan {
 	playerB: { name: string; from: string; to: string }
 }
 
+/**
+ * How the fees of players an admin adds are settled:
+ * - `request`: not paid; a payment request is emailed and the slots are held until it is paid
+ * - `paid`: already paid outside the site
+ * - `later`: not paid; the slots are reserved and the fees are owed, to be paid at the event, say
+ * - `waived`: not paid; the club covers them
+ */
+export const AddPlayersPayments = ["request", "paid", "later", "waived"] as const
+export type AddPlayersPayment = (typeof AddPlayersPayments)[number]
+
 /** Players an admin adds to an event as one new group. */
 export interface AddPlayersInput {
 	/** Each player with the event fees they pay; required fees are added if left out. */
@@ -150,9 +163,11 @@ export interface AddPlayersInput {
 	/** The start, for events where players choose one. */
 	start?: { holeId: number; startingOrder: number }
 	sessionId?: number | null
-	/** Email a payment request (the slots are held until it is paid); otherwise payment is waived and the slots reserved. */
-	collectPayment: boolean
-	/** How long the slots are held for payment, in hours. */
+	/** One choice for every player added. */
+	payment: AddPlayersPayment
+	/** How the fees were paid; required when they are `paid`. */
+	paidBy?: DirectPaymentMethod
+	/** How long the slots are held for a payment request, in hours. */
 	expiresHours: number
 	notes: string | null
 }
@@ -170,9 +185,9 @@ export interface AddPlayersPlan {
 	start: string | null
 	/** "held" for payment (Awaiting payment or Pending) when payment is requested, else "reserved". */
 	slotsBecome: "held" | "reserved"
-	/** The payment requested, with the online transaction fee; 0 when payment is waived. */
+	/** What is still owed: with the online transaction fee when requested; 0 when paid or waived. */
 	amountDue: number
-	/** Adding to the season registration makes the players members, once any payment is paid. */
+	/** Adding to the season registration makes the players members, once a requested payment is paid. */
 	becomeMembers: boolean
 	/** The event's fees, for choosing optional ones by id. */
 	eventFees: { id: number; feeTypeName: string; amount: number; isRequired: boolean }[]

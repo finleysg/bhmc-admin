@@ -1,7 +1,7 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 
-import { getAmount, parseLocalDate } from "@repo/domain/functions"
+import { getAmount, isTeamFee, parseLocalDate } from "@repo/domain/functions"
 import {
 	RegistrationTypeChoices,
 	type AvailableSlotGroup,
@@ -88,6 +88,7 @@ export default async function AddPlayersPage({
 		id: fee.id,
 		name: fee.feeType?.name ?? `Fee ${fee.id}`,
 		isRequired: fee.isRequired,
+		teamSize: isTeamFee(event, fee.feeType?.name ?? "") ? event.teamSize : 1,
 		amounts: Object.fromEntries(
 			players.map((p) => [p.id, getAmount(fee as EventFeeWithType, p, date)]),
 		),

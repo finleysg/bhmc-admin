@@ -7,7 +7,7 @@ import {
 	Logger,
 	NotFoundException,
 } from "@nestjs/common"
-import { calculateAmountDue, clubWallClock, getStart } from "@repo/domain/functions"
+import { calculateAmountDue, clubWallClock, getStart, isTeamFee } from "@repo/domain/functions"
 import {
 	type CheckInCash,
 	type CheckInEvent,
@@ -20,7 +20,6 @@ import {
 	type EventCheckIn,
 	NotificationTypeChoices,
 	RegistrationStatusChoices,
-	SkinTypeChoices,
 	StartTypeChoices,
 } from "@repo/domain/types"
 import type { MySql2Database } from "drizzle-orm/mysql2"
@@ -42,6 +41,7 @@ import { feeAmountFor } from "../fee-amount"
 import { InspectorRepository } from "../inspector/inspector.repository"
 import { isPaymentIntentId } from "../inspector/stripe-check"
 import { EventPlayerRepository } from "../players/event-player.repository"
+import { PAY_LATER } from "../players/event-player.service"
 import { RegistrationBroadcastService } from "../services/registration-broadcast.service"
 
 import { CheckInRepository } from "./check-in.repository"
@@ -51,6 +51,8 @@ import { teamsOf } from "./teams"
 export const CHECK_IN_KEY = "check-in"
 const CASH = "Cash"
 const REQUESTED = "Requested"
+/** Unpaid payments the club asked for, rather than ones a player started. */
+const ASKED = [REQUESTED, PAY_LATER]
 const HELD: string[] = [
 	RegistrationStatusChoices.PENDING,
 	RegistrationStatusChoices.AWAITING_PAYMENT,
@@ -66,12 +68,6 @@ const cashSchema = z.object({
 })
 
 const COURSE_FEES: string[] = Object.values(CourseFeeNames)
-
-/** One player pays it for the whole team. */
-const isTeamFee = (event: ClubEvent, feeTypeName: string) =>
-	(event.teamSize ?? 1) > 1 &&
-	/skins/i.test(feeTypeName) &&
-	(event.skinsType === SkinTypeChoices.TEAM || /^team\b/i.test(feeTypeName))
 
 const nameOf = (p: { firstName: string; lastName: string }) => `${p.firstName} ${p.lastName}`
 
@@ -109,7 +105,7 @@ export function feeState(
 	}
 	const open = rows.filter((r) => !r.payment.confirmed)
 	if (isRequired || (open.length > 0 && held)) return "owed"
-	if (open.some((r) => r.payment.paymentCode === REQUESTED)) return "owed"
+	if (open.some((r) => ASKED.includes(r.payment.paymentCode))) return "owed"
 	return open.length > 0 ? "started" : "none"
 }
 
@@ -183,6 +179,11 @@ export class CheckInService {
 						paid = theirs[0]
 						paidBy = nameOf(mate.player)
 					}
+					// Waived for one player of the team, it is waived for the team.
+					const teamRows = teammates
+						.flatMap((m) => bySlot.get(m.slot.id) ?? [])
+						.filter((r) => r.fee.eventFeeId === fee.id)
+					if (!paid && feeState(teamRows, false, false) === "waived") state = "waived"
 				}
 				return {
 					eventFeeId: fee.id,
@@ -392,12 +393,15 @@ export class CheckInService {
 			: []
 		const slotIds = [slotId, ...teammates.map((m) => m.slot.id)].sort((a, b) => a - b)
 
-		/** Unpaid online fees this cash replaces: the player's own, and a teammate's team fee. */
+		/**
+		 * Unpaid fees this cash replaces: the player's own, and a teammate's team fee. Fees to be
+		 * settled later are replaced only when they are the ones paid; the rest are still owed.
+		 */
 		const isReplaced = (fee: RegistrationFeeRow, p: PaymentRow) =>
 			!p.confirmed &&
-			(fee.registrationSlotId === slotId
+			(fee.registrationSlotId === slotId && p.paymentCode !== PAY_LATER
 				? !COURSE_FEES.includes(names.get(fee.eventFeeId) ?? "")
-				: teamFeeIds.includes(fee.eventFeeId))
+				: (fee.registrationSlotId === slotId ? eventFeeIds : teamFeeIds).includes(fee.eventFeeId))
 
 		const cash = { event, eventFees, eventFeeIds, amount: input.amount }
 
@@ -465,7 +469,7 @@ export class CheckInService {
 				)
 				await this.repository.updatePayment(tx, p.id, {
 					paymentAmount: due.subtotal.toFixed(2),
-					transactionFee: due.transactionFee.toFixed(2),
+					transactionFee: p.paymentCode === PAY_LATER ? "0.00" : due.transactionFee.toFixed(2),
 					...(isPaymentIntentId(p.paymentCode)
 						? { paymentCode: leftHeld ? REQUESTED : "pending", paymentKey: null }
 						: {}),
@@ -557,12 +561,19 @@ export class CheckInService {
 				held,
 			)
 			const settled = state === "paid" || state === "waived"
-			const teammatePaid =
-				isTeamFee(event, feeTypeName) &&
-				rows.some((r) => r.fee.eventFeeId === fee.id && r.fee.isPaid)
-			if (chosen && teammatePaid && state !== "paid") {
+			const teamState = isTeamFee(event, feeTypeName)
+				? feeState(
+						rows.filter((r) => r.fee.eventFeeId === fee.id && r.fee.registrationSlotId !== slot.id),
+						false,
+						false,
+					)
+				: "none"
+			const teamSettled = teamState === "paid" || teamState === "waived"
+			if (chosen && teamSettled && !settled) {
 				throw new ConflictException(
-					"A teammate already paid that for the team, so nothing was recorded. Reload the page.",
+					teamState === "paid"
+						? "A teammate already paid that for the team, so nothing was recorded. Reload the page."
+						: "That is already waived for the team, so nothing was recorded. Reload the page.",
 				)
 			}
 			if (chosen && settled) {
@@ -570,7 +581,7 @@ export class CheckInService {
 					`A fee is already ${state}, so nothing was recorded. Reload the page.`,
 				)
 			}
-			if (settled || teammatePaid) continue
+			if (settled || teamSettled) continue
 
 			const sessionFee = slot.sessionId
 				? await this.fees.findSessionFee(db, slot.sessionId, fee.id)

@@ -286,7 +286,7 @@ describe("AdminRegistrationService", () => {
 			authService.findById.mockResolvedValue(user)
 			mailService.sendAdminRegistrationNotification.mockResolvedValue(undefined)
 
-			await service.sendAdminRegistrationNotification(100, 1, 1, true)
+			await service.sendAdminRegistrationNotification(100, 1, 1, "request", [])
 
 			expect(mailService.sendAdminRegistrationNotification).toHaveBeenCalled()
 			expect(authService.findById).toHaveBeenCalledWith(10)
@@ -310,7 +310,7 @@ describe("AdminRegistrationService", () => {
 			authService.findById.mockResolvedValue(user)
 			mailService.sendAdminRegistrationNotification.mockResolvedValue(undefined)
 
-			await service.sendAdminRegistrationNotification(100, 1, 1, true)
+			await service.sendAdminRegistrationNotification(100, 1, 1, "request", [])
 
 			expect(authService.findById).toHaveBeenCalledWith(10)
 		})
@@ -330,9 +330,9 @@ describe("AdminRegistrationService", () => {
 			})
 			authService.findById.mockResolvedValue(null)
 
-			await expect(service.sendAdminRegistrationNotification(100, 1, 1, true)).rejects.toThrow(
-				BadRequestException,
-			)
+			await expect(
+				service.sendAdminRegistrationNotification(100, 1, 1, "request", []),
+			).rejects.toThrow(BadRequestException)
 		})
 	})
 

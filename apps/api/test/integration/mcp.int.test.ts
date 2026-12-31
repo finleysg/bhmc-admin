@@ -431,7 +431,7 @@ describe("MCP over OAuth", () => {
 		const { tokens } = await tokensFor(user)
 		const ev = await createEvent({ canChoose: 0 })
 		const guest = await createUser()
-		const args = { eventId: ev.id, players: [{ playerId: guest.playerId }], collectPayment: false }
+		const args = { eventId: ev.id, players: [{ playerId: guest.playerId }], payment: "waived" }
 
 		const preview = await callTool(tokens.access_token, "add_event_players", args)
 		expect(preview.isError).toBe(false)

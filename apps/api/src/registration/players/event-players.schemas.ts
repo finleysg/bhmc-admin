@@ -1,3 +1,4 @@
+import { AddPlayersPayments, DirectPaymentMethods } from "@repo/domain/types"
 import { z } from "zod"
 
 const id = z.number().int().positive()
@@ -51,7 +52,8 @@ export const addSchema = z.object({
 		),
 	start: z.object({ holeId: id, startingOrder: z.number().int().nonnegative() }).optional(),
 	sessionId: id.nullable().optional(),
-	collectPayment: z.boolean(),
+	payment: z.enum(AddPlayersPayments),
+	paidBy: z.enum(DirectPaymentMethods).optional(),
 	expiresHours: z.number().int().min(1).max(336).default(24),
 	notes: z
 		.string()
