@@ -309,6 +309,19 @@ export function RegistrationProvider({
 		},
 	})
 
+	const { mutateAsync: completeFreeMutation } = useMutation({
+		mutationFn: (paymentId: number) => {
+			return apiFetch(`/api/payments/${paymentId}/complete-free`, {
+				method: "POST",
+				body: JSON.stringify({ registrationId: state.registration?.id }),
+				correlationId: state.correlationId,
+			})
+		},
+		onError: (error: Error) => {
+			dispatch({ type: "update-error", payload: { error: error.message } })
+		},
+	})
+
 	const { mutate: updateSlotPlayerMutation } = useMutation({
 		mutationFn: ({ slotId, playerId }: { slotId: number; playerId: number | null }) => {
 			return apiFetch(`/api/registration/slots/${slotId}`, {
@@ -442,9 +455,9 @@ export function RegistrationProvider({
 
 		// Build a FeePlayer from the current user for fee calculation
 		const feePlayer: FeePlayer = {
-			birthDate: user.birthDate ?? null,
-			isMember: true, // user is registering, so they're a member
-			lastSeason: null,
+			birthDate: userSlot.player?.birthDate ?? user.birthDate ?? null,
+			isMember: Boolean(userSlot.player?.isMember ?? true),
+			lastSeason: userSlot.player?.lastSeason ?? null,
 		}
 
 		const sessionOverrides = state.selectedSession?.feeOverrides
@@ -718,6 +731,11 @@ export function RegistrationProvider({
 		return createPaymentIntentMutation()
 	}, [createPaymentIntentMutation])
 
+	const completeFreeSignUp = useCallback(
+		(paymentId: number) => completeFreeMutation(paymentId).then(() => {}),
+		[completeFreeMutation],
+	)
+
 	const savePayment = useCallback(() => {
 		if (!state.payment) {
 			return Promise.reject(new Error("No payment to save"))
@@ -834,6 +852,7 @@ export function RegistrationProvider({
 			addPlayer,
 			cancelRegistration,
 			canRegister,
+			completeFreeSignUp,
 			completeRegistration,
 			createPaymentIntent,
 			createRegistration,
@@ -857,6 +876,7 @@ export function RegistrationProvider({
 			addPlayer,
 			cancelRegistration,
 			canRegister,
+			completeFreeSignUp,
 			completeRegistration,
 			createPaymentIntent,
 			createRegistration,

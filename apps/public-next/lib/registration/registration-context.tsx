@@ -48,6 +48,8 @@ export interface IRegistrationContext {
 		mode: RegistrationMode,
 	) => Promise<boolean>
 	canRegister: () => boolean
+	/** Reserves the spots of a sign-up with nothing to pay. */
+	completeFreeSignUp: (paymentId: number) => Promise<void>
 	completeRegistration: () => void
 	createPaymentIntent: () => Promise<{ client_secret: string }>
 	createRegistration: (
