@@ -37,13 +37,14 @@ import {
 } from "./registration-reducer"
 import { RegistrationContext } from "./registration-context"
 import { getWaveUnlockTimes, transformSSESlots } from "./reserve-utils"
-import type {
-	RegistrationMode,
-	ServerPayment,
-	ServerRegistration,
-	ServerRegistrationFee,
-	ServerRegistrationSlot,
-	SSEUpdateEvent,
+import {
+	RegistrationStatus,
+	type RegistrationMode,
+	type ServerPayment,
+	type ServerRegistration,
+	type ServerRegistrationFee,
+	type ServerRegistrationSlot,
+	type SSEUpdateEvent,
 } from "./types"
 import { getCorrelationId } from "./correlation"
 import { recordSSEVersion, resetSSEVersion } from "./sse-version-tracker"
@@ -309,6 +310,19 @@ export function RegistrationProvider({
 		},
 	})
 
+	const { mutateAsync: completeFreeMutation } = useMutation({
+		mutationFn: (paymentId: number) => {
+			return apiFetch(`/api/payments/${paymentId}/complete-free`, {
+				method: "POST",
+				body: JSON.stringify({ registrationId: state.registration?.id }),
+				correlationId: state.correlationId,
+			})
+		},
+		onError: (error: Error) => {
+			dispatch({ type: "update-error", payload: { error: error.message } })
+		},
+	})
+
 	const { mutate: updateSlotPlayerMutation } = useMutation({
 		mutationFn: ({ slotId, playerId }: { slotId: number; playerId: number | null }) => {
 			return apiFetch(`/api/registration/slots/${slotId}`, {
@@ -358,6 +372,28 @@ export function RegistrationProvider({
 				return
 			}
 			dispatch({ type: "update-error", payload: { error: error.message } })
+		},
+	})
+
+	const { mutateAsync: releasePlayersMutation } = useMutation({
+		mutationFn: () => {
+			return apiFetch(`/api/registration/${state.registration?.id}/release-players`, {
+				method: "PUT",
+				body: JSON.stringify({ players: state.addedPlayerIds.map((id) => ({ id })) }),
+				correlationId: state.correlationId,
+			})
+		},
+		onSuccess: () => {
+			dispatch({ type: "cancel-registration" })
+			for (const key of ["registration", "player-registration"]) {
+				void queryClient.invalidateQueries({ queryKey: [key] })
+			}
+			for (const key of ["event-registrations", "event-registration-slots"]) {
+				void queryClient.invalidateQueries({ queryKey: [key, state.clubEvent?.id] })
+			}
+		},
+		onError: (error: Error) => {
+			toast.error(error.message)
 		},
 	})
 
@@ -442,9 +478,9 @@ export function RegistrationProvider({
 
 		// Build a FeePlayer from the current user for fee calculation
 		const feePlayer: FeePlayer = {
-			birthDate: user.birthDate ?? null,
-			isMember: true, // user is registering, so they're a member
-			lastSeason: null,
+			birthDate: userSlot.player?.birthDate ?? user.birthDate ?? null,
+			isMember: Boolean(userSlot.player?.isMember ?? true),
+			lastSeason: userSlot.player?.lastSeason ?? null,
 		}
 
 		const sessionOverrides = state.selectedSession?.feeOverrides
@@ -574,7 +610,13 @@ export function RegistrationProvider({
 				)
 				if (registration) {
 					const fees: ServerRegistrationFee[] = registration.slots.flatMap((slot) => slot.fees)
-					const playerIdSet = new Set(playerIds)
+					// Players added earlier and still held are paid for together with these.
+					const stillHeld = registration.slots
+						.filter((slot) => slot.status === RegistrationStatus.InProgress && slot.player)
+						.map((slot) => slot.player!.id)
+						.filter((id) => state.addedPlayerIds.includes(id))
+					const addedPlayerIds = [...stillHeld, ...playerIds]
+					const playerIdSet = new Set(addedPlayerIds)
 
 					// Resolve session fee overrides from the registration's session
 					const slotSessionId = registration.slots.find((s) => s.sessionId)?.sessionId
@@ -611,7 +653,7 @@ export function RegistrationProvider({
 						payload: {
 							registration,
 							payment: {
-								id: 0,
+								id: stillHeld.length > 0 ? (state.payment?.id ?? 0) : 0,
 								eventId: state.clubEvent?.id ?? 0,
 								userId: user?.id ?? 0,
 								paymentCode: "",
@@ -623,6 +665,7 @@ export function RegistrationProvider({
 								details: requiredFeeDetails,
 							},
 							existingFees: fees,
+							addedPlayerIds,
 						},
 					})
 					queryClient.setQueryData(["registration", state.clubEvent?.id], registration)
@@ -641,7 +684,7 @@ export function RegistrationProvider({
 				throw error
 			}
 		},
-		[state.clubEvent?.id, queryClient, user?.id],
+		[state.clubEvent?.id, state.addedPlayerIds, state.payment?.id, queryClient, user?.id],
 	)
 
 	const updateRegistrationNotes = useCallback(
@@ -653,6 +696,8 @@ export function RegistrationProvider({
 		},
 		[updateNotesMutation],
 	)
+
+	const isAddingPlayers = state.addedPlayerIds.length > 0
 
 	const cancelRegistration = useCallback(
 		(reason: "user" | "timeout" | "navigation" | "violation", mode: RegistrationMode) => {
@@ -667,15 +712,23 @@ export function RegistrationProvider({
 					},
 				)
 			}
+			if (isAddingPlayers) {
+				// onError toasts. The member stays put, and unpaid players are released in time anyway.
+				return releasePlayersMutation().then(
+					() => true,
+					() => false,
+				)
+			}
 			dispatch({ type: "cancel-registration" })
 			void queryClient.invalidateQueries({ queryKey: ["registration"] })
 			return Promise.resolve(true)
 		},
-		[cancelRegistrationMutation, queryClient],
+		[cancelRegistrationMutation, releasePlayersMutation, isAddingPlayers, queryClient],
 	)
 
 	const completeRegistration = useCallback(() => {
 		void queryClient.invalidateQueries({ queryKey: ["my-player"] })
+		void queryClient.invalidateQueries({ queryKey: ["player-registration"] })
 		void queryClient.invalidateQueries({
 			queryKey: ["event-registrations", state.clubEvent?.id],
 		})
@@ -717,6 +770,11 @@ export function RegistrationProvider({
 	const createPaymentIntent = useCallback(() => {
 		return createPaymentIntentMutation()
 	}, [createPaymentIntentMutation])
+
+	const completeFreeSignUp = useCallback(
+		(paymentId: number) => completeFreeMutation(paymentId).then(() => {}),
+		[completeFreeMutation],
+	)
 
 	const savePayment = useCallback(() => {
 		if (!state.payment) {
@@ -830,10 +888,12 @@ export function RegistrationProvider({
 	const value = useMemo(
 		() => ({
 			...state,
+			isAddingPlayers,
 			addFee,
 			addPlayer,
 			cancelRegistration,
 			canRegister,
+			completeFreeSignUp,
 			completeRegistration,
 			createPaymentIntent,
 			createRegistration,
@@ -853,10 +913,12 @@ export function RegistrationProvider({
 		}),
 		[
 			state,
+			isAddingPlayers,
 			addFee,
 			addPlayer,
 			cancelRegistration,
 			canRegister,
+			completeFreeSignUp,
 			completeRegistration,
 			createPaymentIntent,
 			createRegistration,

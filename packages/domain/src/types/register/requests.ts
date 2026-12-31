@@ -34,6 +34,13 @@ export interface CreatePaymentIntentRequest {
 }
 
 /**
+ * Request model for completing a sign-up with nothing to pay.
+ */
+export interface CompleteFreeSignUpRequest {
+	registrationId: number
+}
+
+/**
  * Detail for a single payment item.
  */
 export interface PaymentDetailRequest {
@@ -73,5 +80,12 @@ export interface UpdateNotesRequest {
  * Request model for adding players to a registration group.
  */
 export interface AddPlayersRequest {
+	players: { id: number }[]
+}
+
+/**
+ * Request model for releasing players added to a registration group and not paid for.
+ */
+export interface ReleasePlayersRequest {
 	players: { id: number }[]
 }

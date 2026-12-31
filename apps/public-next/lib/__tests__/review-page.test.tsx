@@ -126,6 +126,7 @@ jest.mock("next/navigation", () => ({
 const mockSavePayment = jest.fn<Promise<ServerPayment | undefined>, []>(() =>
 	Promise.resolve(undefined),
 )
+const mockCompleteFreeSignUp = jest.fn<Promise<void>, [number]>(() => Promise.resolve())
 const mockCompleteRegistration = jest.fn()
 const mockSetError = jest.fn()
 const mockUpdateStep = jest.fn()
@@ -142,6 +143,7 @@ const mockRegistrationContext = jest.fn(() => ({
 	setError: mockSetError,
 	updateStep: mockUpdateStep,
 	savePayment: mockSavePayment,
+	completeFreeSignUp: mockCompleteFreeSignUp,
 	completeRegistration: mockCompleteRegistration,
 	cancelRegistration: mockCancelRegistration,
 }))
@@ -171,6 +173,7 @@ beforeEach(() => {
 		setError: mockSetError,
 		updateStep: mockUpdateStep,
 		savePayment: mockSavePayment,
+		completeFreeSignUp: mockCompleteFreeSignUp,
 		completeRegistration: mockCompleteRegistration,
 		cancelRegistration: mockCancelRegistration,
 	}))
@@ -199,6 +202,7 @@ test("navigates back to /manage/edit in edit mode", async () => {
 		setError: mockSetError,
 		updateStep: mockUpdateStep,
 		savePayment: mockSavePayment,
+		completeFreeSignUp: mockCompleteFreeSignUp,
 		completeRegistration: mockCompleteRegistration,
 		cancelRegistration: mockCancelRegistration,
 	}))
@@ -238,6 +242,7 @@ test("calls savePayment and navigates to payment when amount > 0", async () => {
 		setError: mockSetError,
 		updateStep: mockUpdateStep,
 		savePayment: mockSavePayment,
+		completeFreeSignUp: mockCompleteFreeSignUp,
 		completeRegistration: mockCompleteRegistration,
 		cancelRegistration: mockCancelRegistration,
 	}))
@@ -258,8 +263,8 @@ test("calls savePayment and navigates to payment when amount > 0", async () => {
 	})
 })
 
-test("calls savePayment and completes when amount is 0", async () => {
-	mockSavePayment.mockResolvedValue(makePayment())
+test("completes the free sign-up when amount is 0", async () => {
+	mockSavePayment.mockResolvedValue(makePayment({ id: 42 }))
 	mockRegistrationContext.mockImplementation(() => ({
 		clubEvent: makeClubEvent(),
 		currentStep: { name: "review", order: 3, title: "Review Registration Details" },
@@ -271,6 +276,7 @@ test("calls savePayment and completes when amount is 0", async () => {
 		setError: mockSetError,
 		updateStep: mockUpdateStep,
 		savePayment: mockSavePayment,
+		completeFreeSignUp: mockCompleteFreeSignUp,
 		completeRegistration: mockCompleteRegistration,
 		cancelRegistration: mockCancelRegistration,
 	}))
@@ -289,6 +295,43 @@ test("calls savePayment and completes when amount is 0", async () => {
 	await waitFor(() => {
 		expect(mockCompleteRegistration).toHaveBeenCalled()
 	})
+	expect(mockCompleteFreeSignUp).toHaveBeenCalledWith(42)
+})
+
+test("stays on the review page when a free sign-up is refused", async () => {
+	mockSavePayment.mockResolvedValue(makePayment({ id: 42 }))
+	mockCompleteFreeSignUp.mockRejectedValueOnce(new Error("refused"))
+	mockRegistrationContext.mockImplementation(() => ({
+		clubEvent: makeClubEvent(),
+		currentStep: { name: "review", order: 3, title: "Review Registration Details" },
+		registration: makeRegistration(),
+		payment: makePayment({ details: [] }),
+		mode: "new",
+		error: null,
+		selectedStart: null,
+		setError: mockSetError,
+		updateStep: mockUpdateStep,
+		savePayment: mockSavePayment,
+		completeFreeSignUp: mockCompleteFreeSignUp,
+		completeRegistration: mockCompleteRegistration,
+		cancelRegistration: mockCancelRegistration,
+	}))
+
+	const { default: ReviewPage } = await import("@/app/event/[eventDate]/[eventName]/review/page")
+
+	render(<ReviewPage />)
+
+	const continueButton = screen.getByRole("button", { name: "Continue" })
+	fireEvent.click(continueButton)
+
+	await waitFor(() => {
+		expect(mockCompleteFreeSignUp).toHaveBeenCalledWith(42)
+	})
+	await waitFor(() => {
+		expect(screen.getByRole<HTMLButtonElement>("button", { name: "Continue" }).disabled).toBe(false)
+	})
+	expect(mockCompleteRegistration).not.toHaveBeenCalled()
+	expect(mockReplace).not.toHaveBeenCalled()
 })
 
 test("redirects when registration is missing", async () => {
@@ -303,6 +346,7 @@ test("redirects when registration is missing", async () => {
 		setError: mockSetError,
 		updateStep: mockUpdateStep,
 		savePayment: mockSavePayment,
+		completeFreeSignUp: mockCompleteFreeSignUp,
 		completeRegistration: mockCompleteRegistration,
 		cancelRegistration: mockCancelRegistration,
 	}))

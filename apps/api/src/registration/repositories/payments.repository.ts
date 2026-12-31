@@ -53,6 +53,17 @@ export class PaymentsRepository {
 			.then((rows) => rows.map((r) => r.payment))
 	}
 
+	/** Payments with a fee for any of these slots. */
+	async findPaymentsForSlots(slotIds: number[]): Promise<PaymentRow[]> {
+		if (slotIds.length === 0) return []
+		return this.drizzle.db
+			.selectDistinct({ payment })
+			.from(payment)
+			.innerJoin(registrationFee, eq(payment.id, registrationFee.paymentId))
+			.where(inArray(registrationFee.registrationSlotId, slotIds))
+			.then((rows) => rows.map((r) => r.payment))
+	}
+
 	async findPaymentWithDetailsById(paymentId: number): Promise<PaymentRowWithDetails | null> {
 		const results = await this.drizzle.db
 			.select({
@@ -80,15 +91,28 @@ export class PaymentsRepository {
 		await this.drizzle.db.update(payment).set(data).where(eq(payment.id, paymentId))
 	}
 
+	/**
+	 * Saves a new intent on its payment. False, saving nothing, when the payment is gone, was paid,
+	 * or no longer has the code it replaces (its players were dropped, or another window started
+	 * paying, say).
+	 */
 	async updatePaymentIntent(
 		paymentId: number,
+		replacedCode: string,
 		paymentCode: string,
 		paymentKey: string,
-	): Promise<void> {
-		await this.drizzle.db
+	): Promise<boolean> {
+		const [result] = await this.drizzle.db
 			.update(payment)
 			.set({ paymentCode, paymentKey })
-			.where(eq(payment.id, paymentId))
+			.where(
+				and(
+					eq(payment.id, paymentId),
+					eq(payment.paymentCode, replacedCode),
+					eq(payment.confirmed, 0),
+				),
+			)
+		return result.affectedRows > 0
 	}
 
 	// TODO: turn this into a soft delete

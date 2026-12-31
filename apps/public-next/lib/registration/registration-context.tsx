@@ -20,6 +20,8 @@ export interface IRegistrationContext {
 	currentStep: RegistrationStep
 	error: string | null
 	existingFees: Map<string, ServerRegistrationFee> | null
+	/** Players were added to an existing group and are held until they are paid for. */
+	isAddingPlayers: boolean
 	mode: RegistrationMode
 	payment: ServerPayment | null
 	registration: ServerRegistration | null
@@ -38,7 +40,8 @@ export interface IRegistrationContext {
 		player: FeePlayer,
 	) => void
 	/**
-	 * Cancel an in-progress registration. Resolves to `true` if the cancel
+	 * Cancel an in-progress registration, or changes to one: players added to
+	 * the group and not paid for are released. Resolves to `true` if the cancel
 	 * succeeded (or no API call was needed), `false` if the API refused with
 	 * 409 (payment in flight or already captured — the registration must be
 	 * preserved). Callers that navigate after cancel should branch on the result.
@@ -48,6 +51,8 @@ export interface IRegistrationContext {
 		mode: RegistrationMode,
 	) => Promise<boolean>
 	canRegister: () => boolean
+	/** Reserves the spots of a sign-up with nothing to pay. */
+	completeFreeSignUp: (paymentId: number) => Promise<void>
 	completeRegistration: () => void
 	createPaymentIntent: () => Promise<{ client_secret: string }>
 	createRegistration: (

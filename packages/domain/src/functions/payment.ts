@@ -85,7 +85,7 @@ export function calculateAmountDueInCents(amounts: number[]): AmountDue {
  * @returns The correct amount for the player
  */
 export function getAmount(eventFee: EventFee, player: Player, eventDate?: Date): number {
-	if (!eventFee.overrideAmount) {
+	if (eventFee.overrideAmount == null) {
 		return eventFee.amount
 	}
 

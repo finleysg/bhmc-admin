@@ -26,6 +26,7 @@ import {
 	registrationFee,
 	registrationSlot,
 } from "../../src/database"
+import { InspectorRepository } from "../../src/registration/inspector/inspector.repository"
 import { StripeWebhookService } from "../../src/stripe"
 import { createTestApp, TestApp } from "./support/app"
 import { closeTestDb, resetDb, testDb } from "./support/db"
@@ -621,6 +622,210 @@ describe("Event player management (admin)", () => {
 				actorId: admin.id,
 			})
 			expect((await changes())[0]).toMatchObject({ action: "drop", isAdmin: 1, actorId: admin.id })
+		})
+
+		describe("a player held for payment", () => {
+			/** Two players an admin added with a payment request. */
+			async function requested(evt: { id: number }, start?: object) {
+				const users = [await createUser(), await createUser()]
+				const res = await t
+					.http(admin)
+					.post(`/events/${evt.id}/players`)
+					.send({
+						players: users.map((u) => ({ playerId: u.playerId, feeIds: [] })),
+						payment: "request",
+						...(start ? { start } : {}),
+					})
+				expect(res.status).toBe(201)
+				const { registrationId, paymentId } = res.body as {
+					registrationId: number
+					paymentId: number
+				}
+				const slots = await db()
+					.select()
+					.from(registrationSlot)
+					.where(eq(registrationSlot.registrationId, registrationId))
+				const drop = (slotIds: number[], path = "drop") =>
+					t
+						.http(admin)
+						.post(`/events/${evt.id}/groups/${registrationId}/${path}`)
+						.send({ slotIds, refundFeeIds: [] })
+				return { users, registrationId, paymentId, slotIds: slots.map((s) => s.id), drop }
+			}
+			const paymentOf = async (id: number) =>
+				(await db().select().from(payment).where(eq(payment.id, id)))[0]
+			const expiresOf = async (id: number) =>
+				(await db().select().from(registration).where(eq(registration.id, id)))[0].expires
+
+			it("drops everyone on the request, and deletes it", async () => {
+				const { evt, hole: h } = await teesheet()
+				const { registrationId, paymentId, slotIds, drop } = await requested(evt, {
+					holeId: h.id,
+					startingOrder: 1,
+				})
+
+				const plan = await drop(slotIds, "drop/preview")
+				expect(plan.body).toMatchObject({
+					refundTotal: 0,
+					withdrawn: [{ amount: 15 }, { amount: 15 }],
+				})
+				expect(await slot(slotIds[0])).toMatchObject({ status: "X" })
+
+				expect((await drop(slotIds)).status).toBe(201)
+				expect(await slot(slotIds[0])).toMatchObject({ status: "A", playerId: null })
+				expect(await slot(slotIds[1])).toMatchObject({ status: "A", playerId: null })
+				expect(await paymentOf(paymentId)).toBeUndefined()
+				expect(await db().select().from(registrationFee)).toHaveLength(0)
+				expect(await expiresOf(registrationId)).toBeNull()
+			})
+
+			it("refuses to drop only some of them", async () => {
+				const evt = await createEvent({ canChoose: 0 })
+				const { paymentId, slotIds, drop } = await requested(evt)
+				const before = await paymentOf(paymentId)
+
+				expect((await drop([slotIds[0]], "drop/preview")).status).toBe(400)
+				const res = await drop([slotIds[0]])
+
+				expect(res.status).toBe(400)
+				expect((res.body as { message: string }).message).toMatch(/dropped together/)
+				expect(await slot(slotIds[0])).toMatchObject({ status: "P" })
+				expect(await paymentOf(paymentId)).toEqual(before)
+				expect(await db().select().from(registrationFee)).toHaveLength(2)
+			})
+
+			it("cancels a payment they started online, and drops nobody when it was paid", async () => {
+				const evt = await createEvent({ canChoose: 0 })
+				const { paymentId, slotIds, drop } = await requested(evt)
+				await db().update(payment).set({ paymentCode: "pi_1" }).where(eq(payment.id, paymentId))
+
+				t.stripe.retrievePaymentIntent.mockResolvedValue({ status: "succeeded" })
+				expect((await drop(slotIds)).status).toBe(409)
+				t.stripe.retrievePaymentIntent.mockRejectedValue(new Error("offline"))
+				expect((await drop(slotIds)).status).toBe(502)
+				expect(await slot(slotIds[0])).toMatchObject({ status: "P" })
+				expect(t.stripe.cancelPaymentIntent).not.toHaveBeenCalled()
+
+				t.stripe.retrievePaymentIntent.mockResolvedValue({ status: "requires_payment_method" })
+				expect((await drop(slotIds)).status).toBe(201)
+				expect(t.stripe.cancelPaymentIntent).toHaveBeenCalledWith("pi_1")
+				expect(await slot(slotIds[0])).toBeUndefined()
+				expect(await paymentOf(paymentId)).toBeUndefined()
+			})
+
+			describe("while a payment is being made", () => {
+				const checkout = (u: TestUser, eventId: number, registrationId: number, id: number) =>
+					t.http(u).post(`/payments/${id}/payment-intent`).send({ eventId, registrationId })
+
+				it("refuses a checkout begun before they were dropped", async () => {
+					const evt = await createEvent({ canChoose: 0 })
+					const { users, registrationId, paymentId, slotIds, drop } = await requested(evt)
+					t.stripe.createPaymentIntent.mockImplementationOnce(async () => {
+						expect((await drop(slotIds)).status).toBe(201)
+						return { id: "pi_old", client_secret: "secret" }
+					})
+
+					const res = await checkout(users[0], evt.id, registrationId, paymentId)
+
+					expect(res.status).toBe(409)
+					expect(t.stripe.cancelPaymentIntent).toHaveBeenCalledWith("pi_old")
+					expect(await paymentOf(paymentId)).toBeUndefined()
+				})
+
+				it("drops nobody when the payment is confirmed during the drop", async () => {
+					const evt = await createEvent({ canChoose: 0 })
+					const { users, registrationId, paymentId, slotIds, drop } = await requested(evt)
+					t.stripe.createPaymentIntent.mockResolvedValueOnce({ id: "pi_1", client_secret: "s" })
+					expect((await checkout(users[0], evt.id, registrationId, paymentId)).status).toBe(201)
+					// Stripe's webhook, after the drop's checks but before it reads the open payments.
+					const inspector = t.app.get(InspectorRepository, { strict: false })
+					const read = inspector.findPaymentsOfSlot.bind(inspector)
+					const spy = jest.spyOn(inspector, "findPaymentsOfSlot")
+					spy.mockImplementationOnce(async (...args) => {
+						await t.app.get(StripeWebhookService, { strict: false }).handlePaymentIntentSucceeded({
+							id: "pi_1",
+							metadata: { registrationId: String(registrationId) },
+						} as unknown as Stripe.PaymentIntent)
+						return read(...args)
+					})
+
+					const res = await drop(slotIds)
+					spy.mockRestore()
+
+					expect(res.status).toBe(409)
+					expect(await slot(slotIds[0])).toMatchObject({ status: "R" })
+					expect(await paymentOf(paymentId)).toMatchObject({ confirmed: 1 })
+				})
+			})
+
+			it("keeps a current member's membership when their new season isn't paid", async () => {
+				const evt = await createEvent({
+					canChoose: 0,
+					eventType: EventTypeChoices.SEASON_REGISTRATION,
+				})
+				const { users, slotIds, drop } = await requested(evt)
+				await db()
+					.update(player)
+					.set({ isMember: 1, lastSeason: 2026 })
+					.where(eq(player.id, users[0].playerId))
+
+				expect((await drop(slotIds)).status).toBe(201)
+				const [row] = await db().select().from(player).where(eq(player.id, users[0].playerId))
+				expect(row).toMatchObject({ isMember: 1, lastSeason: 2026 })
+			})
+
+			it("refuses a member who is still signing up, or a member dropping them", async () => {
+				const { evt, me, reg } = await teesheet()
+				await db()
+					.update(registrationSlot)
+					.set({ status: "P" })
+					.where(eq(registrationSlot.registrationId, reg.id))
+				await db()
+					.update(registration)
+					.set({ expires: "2030-01-01 00:00:00" })
+					.where(eq(registration.id, reg.id))
+				const slotIds = [reg.slotIds[1]]
+
+				const res = await t
+					.http(admin)
+					.post(`/events/${evt.id}/groups/${reg.id}/drop`)
+					.send({ slotIds, refundFeeIds: [] })
+				expect(res.status).toBe(409)
+				const mine = await t.http(me).post(`/events/${evt.id}/my-group/drop`).send({ slotIds })
+				expect(mine.status).toBeGreaterThanOrEqual(400)
+				expect(await slot(slotIds[0])).toMatchObject({ status: "P" })
+			})
+		})
+
+		it("takes off what a player was to settle later", async () => {
+			const evt = await createEvent({ canChoose: 0 })
+			const users = [await createUser(), await createUser()]
+			const added = await t
+				.http(admin)
+				.post(`/events/${evt.id}/players`)
+				.send({
+					players: users.map((u) => ({ playerId: u.playerId, feeIds: [] })),
+					payment: "later",
+				})
+			const { registrationId } = added.body as { registrationId: number }
+			const slots = await db().select().from(registrationSlot)
+			const drop = (id: number) =>
+				t
+					.http(admin)
+					.post(`/events/${evt.id}/groups/${registrationId}/drop`)
+					.send({ slotIds: [id], refundFeeIds: [] })
+
+			expect((await drop(slots[0].id)).status).toBe(201)
+			expect(await db().select().from(payment)).toEqual([
+				expect.objectContaining({
+					paymentCode: "Pay later",
+					paymentAmount: "15.00",
+					transactionFee: "0.00",
+				}),
+			])
+			expect((await drop(slots[1].id)).status).toBe(201)
+			expect(await db().select().from(payment)).toHaveLength(0)
+			expect(await db().select().from(registrationFee)).toHaveLength(0)
 		})
 
 		it("removes the slot where players don't choose slots", async () => {

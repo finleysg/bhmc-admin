@@ -65,6 +65,8 @@ export interface RegistrationState {
 	registration: ServerRegistration | null
 	payment: ServerPayment | null
 	existingFees: Map<string, ServerRegistrationFee> | null
+	/** Players this member added to an existing group and hasn't paid for. */
+	addedPlayerIds: number[]
 	error: string | null
 	currentStep: RegistrationStep
 	selectedStart: string | null
@@ -86,6 +88,7 @@ export type RegistrationAction =
 				registration: ServerRegistration
 				payment: ServerPayment
 				existingFees: ServerRegistrationFee[]
+				addedPlayerIds?: number[]
 			}
 	  }
 	| {
@@ -126,6 +129,7 @@ export const defaultRegistrationState: RegistrationState = {
 	registration: null,
 	payment: null,
 	existingFees: null,
+	addedPlayerIds: [],
 	error: null,
 	currentStep: PendingStep,
 	selectedStart: null,
@@ -144,6 +148,7 @@ export const registrationReducer = produce(
 				draft.registration = null
 				draft.payment = null
 				draft.existingFees = null
+				draft.addedPlayerIds = []
 				draft.error = null
 				draft.mode = "idle"
 				draft.currentStep = PendingStep
@@ -165,6 +170,7 @@ export const registrationReducer = produce(
 					]),
 				)
 				draft.payment = action.payload.payment
+				draft.addedPlayerIds = action.payload.addedPlayerIds ?? []
 
 				// Auto-detect session from registration slots
 				const slotSessionId = action.payload.registration.slots.find((s) => s.sessionId)?.sessionId
@@ -207,6 +213,7 @@ export const registrationReducer = produce(
 				draft.registration = null
 				draft.payment = null
 				draft.existingFees = null
+				draft.addedPlayerIds = []
 				draft.error = null
 				draft.selectedStart = null
 				draft.selectedSession = null
@@ -218,6 +225,7 @@ export const registrationReducer = produce(
 				draft.registration = null
 				draft.payment = null
 				draft.existingFees = null
+				draft.addedPlayerIds = []
 				draft.error = null
 				draft.selectedStart = null
 				draft.selectedSession = null
@@ -232,6 +240,7 @@ export const registrationReducer = produce(
 			}
 			case "add-player": {
 				const { slot, playerId, playerName, player } = action.payload
+				if (draft.mode === "edit") draft.addedPlayerIds.push(playerId)
 				const slotToUpdate = draft.registration?.slots.find((s) => s.id === slot.id)
 				if (slotToUpdate) {
 					slotToUpdate.player = {
@@ -338,6 +347,7 @@ export const registrationReducer = produce(
 				draft.registration = null
 				draft.payment = null
 				draft.existingFees = null
+				draft.addedPlayerIds = []
 				draft.error = null
 				draft.selectedStart = null
 				draft.selectedSession = null

@@ -3,8 +3,11 @@ import {
 	asc,
 	count,
 	eq,
+	gt,
+	gte,
 	inArray,
 	isNotNull,
+	isNull,
 	ne,
 	or,
 	like,
@@ -50,6 +53,16 @@ import {
 import { containing, type Paging } from "../../common"
 import { type FeeWithEventFeeRow } from "../mappers"
 import { RegistrationStatusChoices, RegistrationStatusValue } from "@repo/domain/types"
+
+export interface StaleRegistration {
+	registrationId: number
+	eventName: string
+	eventDate: string
+	paymentUserEmail: string
+	createdDate: string
+	/** The players in the slots awaiting payment. */
+	players: string[]
+}
 
 @Injectable()
 export class RegistrationRepository {
@@ -672,54 +685,76 @@ export class RegistrationRepository {
 		await this.drizzle.db.delete(registrationFee).where(eq(registrationFee.paymentId, paymentId))
 	}
 
-	async findStalePaymentProcessingRegistrations(cutoff: Date): Promise<
-		{
-			registrationId: number
-			eventName: string
-			eventDate: string
-			paymentUserEmail: string
-			createdDate: string
-			paymentCode: string | null
-		}[]
-	> {
+	/**
+	 * Registrations with slots awaiting a payment for too long, and the players in those slots. A
+	 * hold with a time limit (a payment request) counts once that passed before `cutoff`. Starting
+	 * to pay ends a member's own hold's time limit, so those count when they signed up before
+	 * `cutoff`; when they started paying is for the caller to check. Of these, events that are over
+	 * are left alone.
+	 */
+	async findStalePaymentProcessingRegistrations(cutoff: Date): Promise<StaleRegistration[]> {
 		const cutoffStr = toDbString(cutoff)
-		const results = await this.drizzle.db
-			.selectDistinct({
+		const nowStr = toDbString(new Date())
+		const rows = await this.drizzle.db
+			.select({
 				registrationId: registration.id,
 				eventName: event.name,
 				eventDate: event.startDate,
 				paymentUserEmail: authUser.email,
 				createdDate: registration.createdDate,
-				paymentCode: payment.paymentCode,
+				firstName: player.firstName,
+				lastName: player.lastName,
 			})
 			.from(registrationSlot)
 			.innerJoin(registration, eq(registrationSlot.registrationId, registration.id))
 			.innerJoin(event, eq(registrationSlot.eventId, event.id))
 			.innerJoin(authUser, eq(registration.userId, authUser.id))
-			.leftJoin(registrationFee, eq(registrationFee.registrationSlotId, registrationSlot.id))
-			.leftJoin(payment, eq(registrationFee.paymentId, payment.id))
+			.leftJoin(player, eq(registrationSlot.playerId, player.id))
 			.where(
 				and(
 					eq(registrationSlot.status, RegistrationStatusChoices.AWAITING_PAYMENT),
-					lt(registration.expires, sql`${cutoffStr}`),
+					or(
+						lt(registration.expires, sql`${cutoffStr}`),
+						and(
+							isNull(registration.expires),
+							lt(registration.createdDate, sql`${cutoffStr}`),
+							or(gte(event.startDate, nowStr.slice(0, 10)), gt(event.signupEnd, sql`${nowStr}`)),
+						),
+					),
 				),
 			)
+			.orderBy(asc(registrationSlot.id))
 
-		return results.map((r) => ({
-			registrationId: r.registrationId,
-			eventName: r.eventName,
-			eventDate: r.eventDate,
-			paymentUserEmail: r.paymentUserEmail,
-			createdDate: r.createdDate,
-			paymentCode: r.paymentCode,
-		}))
+		const found = new Map<number, StaleRegistration>()
+		for (const { firstName, lastName, ...reg } of rows) {
+			const stale = found.get(reg.registrationId) ?? { ...reg, players: [] }
+			if (firstName !== null) stale.players.push(`${firstName} ${lastName}`)
+			found.set(reg.registrationId, stale)
+		}
+		return [...found.values()]
 	}
 
-	async resetStaleRegistrations(registrationIds: number[]): Promise<void> {
-		if (registrationIds.length === 0) return
-		await this.drizzle.db
-			.update(registrationSlot)
-			.set({ status: RegistrationStatusChoices.PENDING })
-			.where(inArray(registrationSlot.registrationId, registrationIds))
+	/**
+	 * Puts a registration's slots awaiting payment back to Pending with their hold expired, for the
+	 * cleanup job to release. False when none are awaiting payment any more.
+	 */
+	async expireAwaitingSlots(registrationId: number): Promise<boolean> {
+		return this.drizzle.db.transaction(async (tx) => {
+			const [result] = await tx
+				.update(registrationSlot)
+				.set({ status: RegistrationStatusChoices.PENDING })
+				.where(
+					and(
+						eq(registrationSlot.registrationId, registrationId),
+						eq(registrationSlot.status, RegistrationStatusChoices.AWAITING_PAYMENT),
+					),
+				)
+			if (result.affectedRows === 0) return false
+			await tx
+				.update(registration)
+				.set({ expires: toDbString(new Date()) })
+				.where(eq(registration.id, registrationId))
+			return true
+		})
 	}
 }
