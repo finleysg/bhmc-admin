@@ -296,7 +296,9 @@ export class PaymentsService {
 		}
 
 		// Transition slots to AWAITING_PAYMENT
-		await this.paymentProcessing(registrationId, eventId)
+		await this.paymentProcessing(registrationId, eventId, {
+			keepExpiry: payment.paymentCode.toLowerCase() === "requested",
+		})
 
 		return result
 	}
@@ -336,9 +338,14 @@ export class PaymentsService {
 	}
 
 	/**
-	 * Transition slots from PENDING to AWAITING_PAYMENT.
+	 * Transition slots from PENDING to AWAITING_PAYMENT. A payment request keeps the time limit the
+	 * admin gave it (`keepExpiry`).
 	 */
-	async paymentProcessing(registrationId: number, eventId?: number): Promise<void> {
+	async paymentProcessing(
+		registrationId: number,
+		eventId?: number,
+		{ keepExpiry = false } = {},
+	): Promise<void> {
 		const slots = await this.registrationRepository.findSlotsWithStatusByRegistration(
 			registrationId,
 			[RegistrationStatusChoices.PENDING],
@@ -351,8 +358,10 @@ export class PaymentsService {
 			status: RegistrationStatusChoices.AWAITING_PAYMENT,
 		})
 
-		// Clear expiry since payment is in progress
-		await this.registrationRepository.updateRegistration(registrationId, { expires: null })
+		// Clear expiry since payment is in progress. StalePaymentService releases it if abandoned.
+		if (!keepExpiry) {
+			await this.registrationRepository.updateRegistration(registrationId, { expires: null })
+		}
 
 		// Notify listeners for canChoose events
 		if (eventId) {
@@ -401,6 +410,8 @@ export class PaymentsService {
 			await this.registrationRepository.updateRegistrationSlots(slotIds, {
 				status: RegistrationStatusChoices.RESERVED,
 			})
+			// The hold is over. A payment request still has its time limit.
+			await this.registrationRepository.updateRegistration(registrationId, { expires: null })
 		}
 
 		// Mark payment as confirmed
