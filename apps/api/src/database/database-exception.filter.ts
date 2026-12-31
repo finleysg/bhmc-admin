@@ -47,7 +47,8 @@ export class DatabaseExceptionFilter implements ExceptionFilter {
 		if (exception instanceof HttpException) {
 			const res = exception.getResponse()
 			const st = exception.getStatus()
-			response.status(st).json(res)
+			// As Nest's own filter does: an exception made with just a text gets a body with a message.
+			response.status(st).json(typeof res === "string" ? { statusCode: st, message: res } : res)
 			return
 		}
 

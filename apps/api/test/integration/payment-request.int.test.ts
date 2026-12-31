@@ -104,7 +104,8 @@ describe("paying an emailed payment request", () => {
 			.set({ status: "A", registrationId: null, playerId: null })
 			.where(eq(registrationSlot.registrationId, registrationId))
 
-		await pay().expect(409)
+		const res = await pay().expect(409)
+		expect((res.body as { message: string }).message).toContain("You have not been charged")
 		expect(t.stripe.updatePaymentIntentAmount).not.toHaveBeenCalled()
 	})
 
