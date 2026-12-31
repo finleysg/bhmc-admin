@@ -37,6 +37,7 @@ import {
 	RegistrationConfirmationEmail,
 	RegistrationUpdateEmail,
 	StalePaymentNotificationEmail,
+	UnrecordedPaymentAlertEmail,
 	WelcomeEmail,
 } from "./templates"
 import { WelcomeBackEmail } from "./templates/welcome-back-email"
@@ -667,6 +668,23 @@ export class MailService {
 				...details,
 				detectedAt: new Date().toISOString(),
 			}),
+		})
+	}
+
+	async sendUnrecordedPaymentAlert(
+		recipients: string[],
+		details: {
+			eventName: string
+			players: string[]
+			registrationId: number
+			paymentId: number
+			paymentCode: string
+		},
+	): Promise<void> {
+		await this.sendEmail({
+			to: recipients,
+			subject: `Unrecorded Payment Alert: ${details.eventName}`,
+			template: UnrecordedPaymentAlertEmail(details),
 		})
 	}
 }

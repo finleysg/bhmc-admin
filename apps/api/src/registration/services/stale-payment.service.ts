@@ -14,6 +14,8 @@ import {
 @Injectable()
 export class StalePaymentService {
 	private readonly logger = new Logger(StalePaymentService.name)
+	/** The paid but unrecorded payments the admin was told of, so each is emailed once per run of the API. */
+	private readonly alerted = new Set<string>()
 
 	constructor(
 		@Inject(RegistrationRepository) private readonly repository: RegistrationRepository,
@@ -42,7 +44,7 @@ export class StalePaymentService {
 				const open = payments.filter((p) => !p.confirmed)
 				// Paid or waived, so not abandoned.
 				if (payments.length > 0 && open.length === 0) continue
-				if (!(await this.closePayments(reg.registrationId, open, cutoff))) continue
+				if (!(await this.closePayments(adminEmail, reg, open, cutoff))) continue
 				if (!(await this.repository.expireAwaitingSlots(reg.registrationId))) continue
 				count++
 				await this.notify(
@@ -61,22 +63,34 @@ export class StalePaymentService {
 
 	/**
 	 * Cancels a registration's unfinished payments at Stripe. False, canceling nothing, when one was
-	 * started after `cutoff`, was paid, or is being processed.
+	 * started after `cutoff`, was paid, or is being processed. The admin is emailed about one that
+	 * was paid, which isn't recorded here: its spots stay held until someone settles it.
 	 */
 	private async closePayments(
-		registrationId: number,
+		adminEmail: string,
+		reg: StaleRegistration,
 		open: PaymentRow[],
 		cutoff: Date,
 	): Promise<boolean> {
 		if (open.some((p) => p.paymentDate !== null && p.paymentDate > toDbString(cutoff))) return false
 
 		const toCancel: string[] = []
-		for (const { paymentCode } of open.filter((p) => isPaymentIntentId(p.paymentCode))) {
+		for (const { id, paymentCode } of open.filter((p) => isPaymentIntentId(p.paymentCode))) {
 			const intent = await this.stripe.retrievePaymentIntent(paymentCode)
 			if (intent.status === "succeeded") {
 				this.logger.error(
-					`Payment ${paymentCode} of registration ${registrationId} was paid but isn't recorded`,
+					`Payment ${paymentCode} of registration ${reg.registrationId} was paid but isn't recorded`,
 				)
+				if (!this.alerted.has(paymentCode)) {
+					await this.mail.sendUnrecordedPaymentAlert([adminEmail], {
+						eventName: reg.eventName,
+						players: reg.players,
+						registrationId: reg.registrationId,
+						paymentId: id,
+						paymentCode,
+					})
+					this.alerted.add(paymentCode)
+				}
 				return false
 			}
 			if (intent.status === "processing" || intent.created * 1000 > cutoff.getTime()) return false

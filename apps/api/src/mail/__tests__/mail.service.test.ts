@@ -701,6 +701,32 @@ describe("MailService", () => {
 		})
 	})
 
+	describe("sendUnrecordedPaymentAlert", () => {
+		it("sends the payment's details to the admin", async () => {
+			const service = new MailService(createMockConfigService() as unknown as ConfigService)
+			const sendEmailSpy = jest.spyOn(service, "sendEmail").mockResolvedValue(undefined)
+
+			await service.sendUnrecordedPaymentAlert(["admin@bhmc.org"], {
+				eventName: "Wednesday Event",
+				players: ["John Smith"],
+				registrationId: 42,
+				paymentId: 7,
+				paymentCode: "pi_abc123",
+			})
+
+			expect(sendEmailSpy).toHaveBeenCalledWith(
+				expect.objectContaining({
+					to: ["admin@bhmc.org"],
+					subject: "Unrecorded Payment Alert: Wednesday Event",
+				}),
+			)
+			const json = JSON.stringify(sendEmailSpy.mock.calls[0][0].template)
+			expect(json).toContain("John Smith")
+			expect(json).toContain("pi_abc123")
+			jest.restoreAllMocks()
+		})
+	})
+
 	describe("sendMoveNotification", () => {
 		let service: MailService
 		let mockConfigService: ReturnType<typeof createMockConfigService>

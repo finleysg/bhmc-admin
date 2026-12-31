@@ -39,7 +39,7 @@ describe("StalePaymentService", () => {
 	}
 	const payments = { findPaymentsForRegistration: jest.fn() }
 	const stripe = { retrievePaymentIntent: jest.fn(), cancelPaymentIntent: jest.fn() }
-	const mail = { sendStalePaymentNotification: jest.fn() }
+	const mail = { sendStalePaymentNotification: jest.fn(), sendUnrecordedPaymentAlert: jest.fn() }
 	const config = { getOrThrow: () => "admin@bhmc.org" }
 	let service: StalePaymentService
 
@@ -108,6 +108,32 @@ describe("StalePaymentService", () => {
 	])("leaves a payment that %s", async (_, found) => {
 		stripe.retrievePaymentIntent.mockResolvedValue(found)
 		await expectNothingDone()
+	})
+
+	it("emails the admin once about a payment that was paid but isn't recorded", async () => {
+		stripe.retrievePaymentIntent.mockResolvedValue(intent("succeeded"))
+
+		await service.notifyStalePayments()
+		await service.notifyStalePayments()
+
+		expect(mail.sendUnrecordedPaymentAlert).toHaveBeenCalledTimes(1)
+		expect(mail.sendUnrecordedPaymentAlert).toHaveBeenCalledWith(["admin@bhmc.org"], {
+			eventName: "Event 1",
+			players: ["John Smith"],
+			registrationId: 1,
+			paymentId: 1,
+			paymentCode: "pi_abc123",
+		})
+	})
+
+	it("tries the alert again when it couldn't be sent", async () => {
+		stripe.retrievePaymentIntent.mockResolvedValue(intent("succeeded"))
+		mail.sendUnrecordedPaymentAlert.mockRejectedValueOnce(new Error("SMTP error"))
+
+		await service.notifyStalePayments()
+		await service.notifyStalePayments()
+
+		expect(mail.sendUnrecordedPaymentAlert).toHaveBeenCalledTimes(2)
 	})
 
 	it("leaves a group with another payment begun within the hour", async () => {

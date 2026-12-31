@@ -37,6 +37,7 @@ describe("payments started and never finished", () => {
 	beforeEach(async () => {
 		await resetDb()
 		t.mail.sendStalePaymentNotification.mockReset().mockResolvedValue(undefined)
+		t.mail.sendUnrecordedPaymentAlert.mockReset().mockResolvedValue(undefined)
 		t.stripe.cancelPaymentIntent.mockReset().mockResolvedValue(undefined)
 		t.stripe.createPaymentIntent
 			.mockReset()
@@ -149,6 +150,29 @@ describe("payments started and never finished", () => {
 		await runJobs()
 
 		await expectUntouched(registrationId)
+	})
+
+	it("tells the admin, once, about a payment that was paid but isn't recorded", async () => {
+		// Its own payment: the admin is told of each just once while the API runs.
+		t.stripe.createPaymentIntent.mockResolvedValue({ id: "pi_unrecorded", client_secret: "s" })
+		const registrationId = await abandonPayment()
+		const [open] = await testDb().select().from(payment)
+		stripeSays("succeeded", -2)
+
+		await runJobs()
+		await runJobs()
+
+		await expectUntouched(registrationId)
+		expect(t.mail.sendUnrecordedPaymentAlert).toHaveBeenCalledTimes(1)
+		expect(t.mail.sendUnrecordedPaymentAlert).toHaveBeenCalledWith(
+			["admin@example.com"],
+			expect.objectContaining({
+				registrationId,
+				paymentId: open.id,
+				paymentCode: "pi_unrecorded",
+				players: [expect.any(String)],
+			}),
+		)
 	})
 
 	it("keeps the spots when Stripe can't cancel the payment, and tries again next time", async () => {
