@@ -689,6 +689,7 @@ export function RegistrationProvider({
 
 	const completeRegistration = useCallback(() => {
 		void queryClient.invalidateQueries({ queryKey: ["my-player"] })
+		void queryClient.invalidateQueries({ queryKey: ["player-registration"] })
 		void queryClient.invalidateQueries({
 			queryKey: ["event-registrations", state.clubEvent?.id],
 		})
