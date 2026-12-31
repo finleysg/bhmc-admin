@@ -27,7 +27,7 @@ import {
 	toDbString,
 	DrizzleService,
 } from "../../database"
-import { and, eq, inArray, isNotNull, sql } from "drizzle-orm"
+import { and, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm"
 import { EventsService } from "../../events"
 import { SettingsService } from "../../settings"
 
@@ -58,6 +58,12 @@ import { CleanupService } from "./cleanup.service"
 // Expiry times in minutes
 const CHOOSABLE_EXPIRY_MINUTES = 5
 const NON_CHOOSABLE_EXPIRY_MINUTES = 15
+
+/** When a hold on spots that starts now runs out. */
+function holdExpiry(canChoose: boolean): Date {
+	const minutes = canChoose ? CHOOSABLE_EXPIRY_MINUTES : NON_CHOOSABLE_EXPIRY_MINUTES
+	return new Date(Date.now() + minutes * 60 * 1000)
+}
 
 @Injectable()
 export class RegistrationService {
@@ -116,9 +122,7 @@ export class RegistrationService {
 			}
 		}
 
-		// Calculate expiry
-		const expiryMinutes = event.canChoose ? CHOOSABLE_EXPIRY_MINUTES : NON_CHOOSABLE_EXPIRY_MINUTES
-		const expires = new Date(Date.now() + expiryMinutes * 60 * 1000)
+		const expires = holdExpiry(event.canChoose)
 
 		let registrationId: number
 		if (event.canChoose) {
@@ -219,7 +223,8 @@ export class RegistrationService {
 	}
 
 	/**
-	 * Add players to a registration group.
+	 * Add players to a registration group, held for as long as a new sign-up until they are paid
+	 * for. The hold is the group's: one already running is only ever extended.
 	 * Any group member can add players.
 	 */
 	async addPlayersToRegistration(
@@ -328,7 +333,11 @@ export class RegistrationService {
 				for (; i < Math.min(playerIds.length, emptySlots.length); i++) {
 					await this.repository.updateRegistrationSlot(
 						emptySlots[i].id,
-						{ playerId: playerIds[i], sessionId: existingSessionId },
+						{
+							playerId: playerIds[i],
+							sessionId: existingSessionId,
+							status: RegistrationStatusChoices.PENDING,
+						},
 						tx,
 					)
 				}
@@ -349,10 +358,61 @@ export class RegistrationService {
 					}
 				}
 			}
+
+			const expires = toDbString(holdExpiry(event.canChoose))
+			await tx
+				.update(registration)
+				.set({ expires })
+				.where(
+					and(
+						eq(registration.id, registrationId),
+						or(isNull(registration.expires), lt(registration.expires, sql`${expires}`)),
+					),
+				)
 		})
 
 		this.broadcast.notifyChange(regWithSlots.eventId)
 		return await this.findRegistrationById(registrationId)
+	}
+
+	/**
+	 * Release players added to a group who aren't paid for, when the member adding them cancels.
+	 * Ones already released are skipped. Refuses, like cancelRegistration, once paying has started.
+	 * Returns the ids of the players released.
+	 */
+	async releaseAddedPlayers(
+		registrationId: number,
+		playerIds: number[],
+		playerId: number,
+	): Promise<number[]> {
+		const reg = await this.findRegistrationById(registrationId, playerId)
+		const slots = reg.slots.filter(
+			(s) =>
+				!!s.playerId &&
+				s.playerId !== playerId &&
+				playerIds.includes(s.playerId) &&
+				s.status !== RegistrationStatusChoices.RESERVED,
+		)
+		if (slots.length === 0) return []
+
+		const slotIds = slots.map((s) => s.id)
+		const payments = await this.payments.findPaymentsForSlots(slotIds)
+		const blocking = payments.find((p) => p.confirmed || p.paymentCode !== "pending")
+		if (blocking) throw new PaymentInFlightError(registrationId, blocking.id)
+
+		for (const p of payments) {
+			await this.payments.deletePaymentAndFees(p.id)
+		}
+		const canChoose = await this.events.isCanChooseHolesEvent(reg.eventId)
+		await this.slotCleanup.releaseSlots(slotIds, canChoose)
+
+		const stillHeld = reg.slots.some(
+			(s) => s.status === RegistrationStatusChoices.PENDING && !slotIds.includes(s.id),
+		)
+		if (!stillHeld) await this.repository.updateRegistration(registrationId, { expires: null })
+
+		this.broadcast.notifyChange(reg.eventId)
+		return slots.map((s) => s.playerId!)
 	}
 
 	/**

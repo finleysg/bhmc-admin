@@ -31,8 +31,9 @@ export class CleanupService {
 		this.logger.log(`Cleaning up ${expired.length} expired registrations`)
 
 		for (const reg of expired) {
-			// Delete related payment data
-			const payments = await this.paymentsRepository.findPaymentsForRegistration(reg.id)
+			// Delete the payments of the slots being released, not those of players already reserved
+			const slotIds = reg.slots.map((s) => s.id)
+			const payments = await this.paymentsRepository.findPaymentsForSlots(slotIds)
 			this.logger.log(`Found ${payments.length} payments to delete.`)
 			for (const payment of payments) {
 				// Money taken for one player of the group (cash at check-in) outlives the others' hold.
@@ -47,7 +48,6 @@ export class CleanupService {
 			const playerNames = await this.changeLog.resolvePlayerNames(playerIds)
 
 			const canChoose = await this.events.isCanChooseHolesEvent(reg.eventId)
-			const slotIds = reg.slots.map((s) => s.id)
 			await this.releaseSlots(slotIds, canChoose)
 
 			// Null out userId/expires instead of deleting (preserves changelog FK). Players already

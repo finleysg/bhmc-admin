@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { AlertCircle } from "lucide-react"
+import { toast } from "sonner"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -18,6 +19,7 @@ import { useRegistration } from "@/lib/registration/registration-context"
 import { ReviewStep } from "@/lib/registration/registration-reducer"
 import { AmountDue } from "../../components/amount-due"
 import { CancelButton } from "../../components/cancel-button"
+import { expiredMessage, RegistrationCountdown } from "../../components/registration-countdown"
 import { SlotGroup } from "../../components/slot-group"
 
 export default function EditRegistrationPage() {
@@ -27,6 +29,8 @@ export default function EditRegistrationPage() {
 		registration: contextRegistration,
 		payment,
 		error,
+		isAddingPlayers,
+		cancelRegistration,
 		startEditRegistration,
 		initiateStripeSession,
 		setError,
@@ -117,6 +121,14 @@ export default function EditRegistrationPage() {
 		router.replace(clubEvent ? `${getEventUrl(clubEvent)}/manage` : "../")
 	}, [clubEvent, router])
 
+	const handleExpired = useCallback(() => {
+		void cancelRegistration("timeout", "edit").then((cancelled) => {
+			if (!cancelled) return
+			toast.error(expiredMessage("edit"))
+			handleCanceled()
+		})
+	}, [cancelRegistration, handleCanceled])
+
 	// No-op for slot group's onPickPlayer — players are fixed in edit mode
 	const handlePickPlayer = useCallback(() => {}, [])
 
@@ -172,6 +184,12 @@ export default function EditRegistrationPage() {
 					</div>
 				</CardContent>
 				<CardFooter className="flex flex-col gap-4">
+					{isAddingPlayers && contextRegistration.expires && (
+						<RegistrationCountdown
+							expires={contextRegistration.expires}
+							onExpired={handleExpired}
+						/>
+					)}
 					<div className="flex w-full justify-end gap-2">
 						<CancelButton mode="edit" onCanceled={handleCanceled} />
 						<Button onClick={() => void handleContinue()} disabled={isContinuing}>

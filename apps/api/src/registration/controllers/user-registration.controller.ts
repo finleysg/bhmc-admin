@@ -20,6 +20,7 @@ import type {
 	AddPlayersRequest,
 	CancelRegistrationRequest,
 	Player,
+	ReleasePlayersRequest,
 	ReserveRequest,
 	UpdateNotesRequest,
 	UpdateSlotPlayerRequest,
@@ -211,5 +212,35 @@ export class UserRegistrationController {
 		})
 
 		return result
+	}
+
+	/**
+	 * Release players added to a registration group who aren't paid for yet.
+	 * PUT /registration/:id/release-players
+	 */
+	@Put(":id/release-players")
+	async releasePlayers(
+		@Req() req: AuthenticatedRequest,
+		@Param("id", ParseIntPipe) registrationId: number,
+		@Body() dto: ReleasePlayersRequest,
+	): Promise<{ success: boolean }> {
+		const released = await this.flowService.releaseAddedPlayers(
+			registrationId,
+			dto.players.map((p) => p.id),
+			req.user.playerId,
+		)
+		if (released.length > 0) {
+			const reg = await this.flowService.findRegistrationById(registrationId)
+			void this.changeLog.log({
+				eventId: reg.eventId,
+				registrationId,
+				action: "cancel",
+				actorId: req.user.id,
+				isAdmin: false,
+				details: { players: await this.changeLog.resolvePlayerNames(released) },
+			})
+		}
+
+		return { success: true }
 	}
 }

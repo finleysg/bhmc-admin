@@ -164,7 +164,7 @@ const createMockRegistrationRepository = () => ({
 	updateRegistrationSlots: jest.fn(),
 	updateRegistration: jest.fn(),
 	findRegistrationById: jest.fn(),
-	findRegistrationSlotsByRegistrationId: jest.fn(),
+	findRegistrationSlotsByRegistrationId: jest.fn().mockResolvedValue([{ id: 1, status: "P" }]),
 })
 
 const createMockEventsService = () => ({
