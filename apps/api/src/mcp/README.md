@@ -7,7 +7,7 @@
 - **claude.ai:** Customize → Connectors → Add custom connector, URL `https://<api host>/mcp`. Leave the OAuth settings at their defaults. Connect, then sign in with your bhmc.org email and password. Connectors added on claude.ai are also available in the Claude mobile app.
 - **Claude Code:** `claude mcp add --transport http bhmc https://<api host>/mcp` (locally `http://localhost:3333/mcp`). Then run `/mcp` to sign in.
 
-Only Event Admins, Club Admins, Board members, and superusers can connect, and each sees only the tools their roles allow. Board alone gets `whoami` and the library tools. Club content tools (documents, club documents, photos, tags) live in `club-tools.ts`; club records (aces, board members, Dam Cup, fee types, policies) and `find_players` in `record-tools.ts`; pre-event preparation in `golf-genius-tools.ts`; results and closeout in `closeout-tools.ts`.
+Only Event Admins, Club Admins, Board members, and superusers can connect, and each sees only the tools their roles allow. Board alone gets `whoami` and the library tools. Club content tools (documents, club documents, photos, tags) live in `club-tools.ts`; club records (aces, board members, Dam Cup, fee types, policies) and `find_players` in `record-tools.ts`; pre-event preparation in `golf-genius-tools.ts`; results and closeout in `closeout-tools.ts`; the admin's other reports in `report-tools.ts`.
 
 ## Tools
 
@@ -30,6 +30,10 @@ Only Event Admins, Club Admins, Board members, and superusers can connect, and e
 | `post_results_pdf`                                                      | Event Admin             | `results-pdf`                                   |
 | `get_event_results`, `get_event_points`                                 | Event Admin             | `results`, `points`                             |
 | `list_low_scores`, `list_champions`                                     | Event Admin             | `low-scores`, `champions`                       |
+| `get_season_payments`                                                   | Event Admin             | MCP only                                        |
+| `get_event_payments`, `get_event_finances`, `get_event_report`          | Event Admin             | admin site only                                 |
+| `get_event_skins`, `get_event_change_log`, `get_event_notes`            | Event Admin             | admin site only                                 |
+| `get_membership_report`                                                 | Club Admin              | admin site only                                 |
 | `list_event_players`, `get_event_group`                                 | Event Admin             | `event-players`, `group show`                   |
 | `add_event_players`                                                     | Event Admin             | admin site only                                 |
 | `list_open_spots`                                                       | Event Admin             | `open-spots`                                    |

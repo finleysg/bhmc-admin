@@ -40,6 +40,7 @@ import { golfGeniusTools } from "./golf-genius-tools"
 import { payoutTools } from "./payout-tools"
 import { playerTools } from "./player-tools"
 import { recordTools } from "./record-tools"
+import { reportTools } from "./report-tools"
 
 import {
 	apply,
@@ -625,6 +626,7 @@ export class McpTools {
 				jobs: this.golfGeniusJobs,
 				reports: this.reports,
 			}),
+			...reportTools(this.reports),
 			...payoutTools(this.payouts),
 			...directPaymentTools(this.directPayments),
 			...playerTools({ eventPlayers: this.eventPlayers, publicSite: this.publicSite }),
