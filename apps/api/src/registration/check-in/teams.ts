@@ -29,9 +29,13 @@ export function teamsOf(
 		const sorted = [...group].sort((a, b) => a.slot - b.slot || a.slotId - b.slotId)
 		// Players an admin adds can all have position 0, so positions can't tell their teams apart.
 		const distinct = new Set(sorted.map((m) => m.slot)).size === sorted.length
+		// Whole teams side by side pair up in order wherever they start: two players added to a tee
+		// time that already had three are one team, though their places are 3 and 4.
+		const sideBySide =
+			sorted.length % teamSize === 0 && sorted.every((m, i) => m.slot === sorted[0].slot + i)
 		const byTeam = new Map<number, TeamMember[]>()
 		sorted.forEach((m, i) => {
-			const n = Math.floor((distinct ? m.slot : i) / teamSize)
+			const n = Math.floor((distinct && !sideBySide ? m.slot : i) / teamSize)
 			byTeam.set(n, [...(byTeam.get(n) ?? []), m])
 		})
 		byTeam.forEach(setTeam)

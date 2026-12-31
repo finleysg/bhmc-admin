@@ -19,6 +19,14 @@ describe("teamsOf", () => {
 		])
 	})
 
+	it("keeps pairs together when they start at an odd place in a partly filled tee time", () => {
+		expect(teams([member(1, 1, 3), member(2, 1, 4)])).toEqual([[1, 2]])
+		expect(teams([1, 2, 3, 4].map((id) => member(id, 1, id)))).toEqual([
+			[1, 2],
+			[3, 4],
+		])
+	})
+
 	it("keeps teams by position when a player has dropped", () => {
 		expect(teams([member(2, 1, 1), member(3, 1, 2), member(4, 1, 3)])).toEqual([[2], [3, 4]])
 	})
